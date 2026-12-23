@@ -1,0 +1,166 @@
+import type { Role } from '../../game/roster.ts'
+import type { Note } from './synth.ts'
+
+export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
+  'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
+  'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'
+
+// The bright partials die first, leaving a warmer bronze tail.
+function bell(note: Note, hz: number, delay: number, volume: number, length = 1.2) {
+  note('skin', hz, length, volume, { delay, attack: .008 })
+  note('skin', hz * 2.67, length * .32, volume * .37, { delay, pan: .09 })
+  note('wood', hz * 1.005, length * .78, volume * .4, { delay: delay + .009, pan: -.1 })
+}
+
+function strike(note: Note, force: number, delay = 0) {
+  note('skin', 232, .21 * force, .34, { delay, end: 92 / force, slide: .055 })
+  note('noise', 4600, .087, .31, { end: 480, delay, attack: .001 })
+  note('wood', 509, .083, .185, { end: 115, delay: delay + .016, slide: .03 })
+  note('noise', 780, .29 * force, .33, { end: 124, delay: delay + .015 })
+}
+
+function growl(note: Note, delay: number, hz: number) {
+  note('vowel', hz, 1.11, .245, { delay, attack: .15, end: hz * .49 })
+  note('bow', hz * 1.035, 1.34, .154, { delay, attack: .23, end: hz * .47 })
+  note('noise', 1010, 1.25, .29, { delay, attack: .14, end: 217, q: 2 })
+}
+
+export function effect(cue: Cue, note: Note) {
+  const jitter = .92 + Math.random() * .16
+  switch (cue) {
+    case 'step':
+    case 'land': {
+      const land = cue === 'land'
+      note('noise', 850 * jitter, land ? .33 : .14, land ? .25 : .15, { end: 165 })
+      note('noise', 3150 * jitter, .11, land ? .103 : .065, { delay: .029 })
+      note('skin', 155 * jitter, land ? .25 : .12, land ? .155 : .079, { end: 64, slide: .048 })
+      break
+    }
+    case 'splash':
+      note('noise', 350, .65, .214, { end: 3700, attack: .035 })
+      note('noise', 4400, .44, .12, { end: 660, delay: .07 })
+      for (let i = 0; i < 4; i++) {
+        const hz = 366 + Math.random() * 550
+        note('skin', hz, .082, .06, { delay: i * .067, end: hz * 1.57, pan: Math.random() - .5 })
+      }
+      break
+    case 'jump':
+      note('wood', 129, .27, .122, { end: 348, slide: .154 })
+      note('noise', 310, .31, .112, { end: 2350, attack: .047 })
+      break
+    case 'punch':
+    case 'dash': {
+      const dash = cue === 'dash'
+      note('noise', 3100 * jitter, dash ? .45 : .22, .24, { attack: dash ? .068 : .036, end: 245 })
+      note('skin', 257 * jitter, dash ? .28 : .17, .142, { end: 59, attack: .037 })
+      if (dash) note('noise', 790, .32, .16, { end: 4700, delay: .04, pan: .28 })
+      break
+    }
+    case 'hit': strike(note, jitter); break
+    case 'slam':
+    case 'heavy':
+      strike(note, cue === 'slam' ? 2 : 1.56)
+      note('bow', 105, .51, .208, { end: 42, slide: .147, delay: .023 })
+      if (cue === 'slam') {
+        note('noise', 415, .92, .404, { end: 89, delay: .048 })
+        note('noise', 3400, .56, .139, { delay: .082, end: 870 })
+      }
+      break
+    case 'guard':
+    case 'perfect':
+      note('noise', 3890, .19, .186, { end: 600 })
+      note('wood', 226, .14, .216, { end: 141 })
+      bell(note, cue === 'guard' ? 353 : 587, .007, .129, cue === 'guard' ? .38 : 1.16)
+      if (cue === 'perfect') bell(note, 880, .074, .112)
+      break
+    case 'hurt':
+      note('vowel', 245 * jitter, .34, .219, { end: 98, slide: .213 })
+      note('noise', 1480, .24, .18, { end: 441 })
+      note('skin', 137, .32, .21, { end: 49, slide: .079 })
+      break
+    case 'spell':
+    case 'charge':
+    case 'fusion': {
+      const fusion = cue === 'fusion'
+      const length = cue === 'spell' ? .46 : 1.16
+      note('noise', 170, length, .18, { end: 3450, attack: length * .5, q: 1.55 })
+      note('reed', 110, length, .136, { end: 440, attack: length * .49, slide: length * .67 })
+      if (cue !== 'charge') {
+        bell(note, 440, length * .49, .122)
+        bell(note, 659, length * .57, .093)
+      }
+      if (fusion) {
+        strike(note, 1.72, .72)
+        bell(note, 880, .77, .101, 1.92)
+      }
+      break
+    }
+    case 'bell': bell(note, 293.66, 0, .16, 3.25); break
+    case 'coin':
+    case 'chime':
+      bell(note, cue === 'coin' ? 659 : 440, 0, .088, .36)
+      bell(note, 880, .075, .079, cue === 'coin' ? .5 : 1.56)
+      break
+    case 'quest':
+    case 'chest':
+    case 'heal':
+    case 'win': {
+      const win = cue === 'win'
+      const melody = win ? [294, 330, 494, 440, 587, 880] : cue === 'heal' ? [392, 494, 587] :
+        cue === 'chest' ? [220, 330, 440, 659] : [294, 330, 494, 587]
+      if (cue === 'chest') note('wood', 205, .29, .204, { end: 114 })
+      melody.forEach((hz, i) => {
+        const delay = i * (win ? .186 : .113)
+        note('silk', hz, 1.44, .135, { delay, pan: i % 2 ? .21 : -.21 })
+        note('reed', hz / 2, 1.07, .079, { delay, attack: .105 })
+      })
+      if (win) bell(note, 587, .753, .12, 2.47)
+      break
+    }
+    case 'defeat':
+      for (const [i, hz] of [293.66, 220, 174.61, 146.83].entries()) {
+        note('bow', hz, 1.65, .123, { delay: i * .32, attack: .138, end: hz * .97 })
+      }
+      break
+    case 'roar': growl(note, 0, 123 * jitter); break
+    case 'boss':
+      growl(note, .14, 91)
+      strike(note, 1.86)
+      bell(note, 146.83, .096, .16, 2.81)
+      break
+    case 'break':
+      strike(note, .81)
+      for (let i = 0; i < 6; i++) {
+        note('noise', 870 + 4140 * Math.random(), .19, .183, { delay: i * .039, q: 3, pan: Math.random() - .5 })
+      }
+      break
+    case 'talk':
+    case 'ui':
+    case 'back': {
+      const hz = cue === 'talk' ? 337 * jitter : cue === 'ui' ? 494 : 294
+      note('wood', hz, .138, .111, { end: hz * .94 })
+      note('silk', hz * 1.5, .16, .051, { delay: .019 })
+      break
+    }
+    case 'page':
+      note('noise', 1450, .21, .104, { end: 5400, attack: .045 })
+      note('noise', 3000, .164, .107, { delay: .088, end: 540 })
+      break
+  }
+}
+
+// Register and answering inflection of each character's two-syllable greeting.
+const voices: Record<Role, [number, number]> = {
+  frog: [183, 1.33], egg: [316, 1.18], dog: [138, .82], rooster: [265, 1.52],
+  fish: [233, 1.09], sigma: [91, .75], trickster: [167, 1.61], veil: [218, .89],
+  mouse: [371, 1.33], little: [335, 1.49], bean: [312, .81], powder: [144, 1.16],
+  cat: [289, .73], rabbit: [359, 1.15], soy: [157, .95], tea: [211, 1.31], bottle: [262, .94],
+}
+export function greeting(role: Role, note: Note) {
+  const [base, reply] = voices[role]
+  const hz = base * (.97 + Math.random() * .06)
+  const length = role === 'sigma' ? .29 : .126
+  note('vowel', hz * .83, length, .121, { end: hz * 1.06, attack: .016, slide: length * .47 })
+  note('noise', 1730, .137, .064, { end: 610 })
+  note('vowel', hz * reply, length * 1.44, .105, { end: hz * reply * .79, attack: .023, delay: length + .019 })
+}
