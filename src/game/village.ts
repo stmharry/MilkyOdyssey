@@ -1,8 +1,9 @@
 import * as T from 'three'
-import type { Actor } from '../art/contracts.ts'
+import { Locality,type PointOfInterest } from './locality.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
 import { dogArt } from '../art/companions/travelers.ts'
+import { ready } from './travel.ts'
 import { eggArt } from '../art/companions/egg.ts'
 import { placard } from '../art/placard.ts'
 import { Sites } from '../art/sites.ts'
@@ -10,26 +11,13 @@ import { seconds } from './trial.ts'
 import { sigmaArt } from '../art/companions/echoes.ts'
 import { cairn, chest, guardian } from '../art/town.ts'
 import { spire, ledge } from '../world/ridge.ts'
-import { dropShadow, MeshBuilder } from '../art/mesh.ts'
-import { distance, heading, turn, decay, smooth, type XZ } from '../engine/math.ts'
-import { el } from '../ui/shell.ts'
-import { icon } from '../ui/icons.ts'
+import { MeshBuilder } from '../art/mesh.ts'
+import { distance, smooth } from '../engine/math.ts'
 import type { Adventure } from './adventure.ts'
 import { glow } from './dew.ts'
-import { line, prose, type Line } from './director.ts'
+import { line, prose } from './director.ts'
 import '../ui/quest.css'
 
-export type PointOfInterest={
-  id:string
-  label:string
-  root:T.Object3D
-  actor?:Actor
-  height:number
-  radius:number
-  use:()=>void
-  enabled:()=>boolean
-}
-export interface Objective { label:string; point?:PointOfInterest }
 export const memories=[
   {title:'第十八雙筷子',say:'長桌只有十七張椅子。抽屜最裡面，有一雙筷子刻著你的名字。手上這雙也是。'},
   {title:'沒有寄出的明信片',say:'「奶粉，妳說沙子很燙。我把冬天裝進信封。信到的時候，請趕快拆。」郵戳比今天晚了七年。'},
@@ -45,30 +33,19 @@ const letters=[
   ['寄給今天的信','「叫大家起床的事就交給你。」信紙背面畫了個戴圍巾的圓圈。'],
   ['寄給明天的信','「我們一起坐在草坡上。你扔出一根樹枝。這一次我沒有去撿，因為我怕回來的時候，你又不在了。」'],
 ]
-export class Village {
-  root=new T.Group()
+export class Village extends Locality {
   watcher=sigmaArt()
   private highland:ReturnType<typeof spire>
   egg=eggArt()
-  points:PointOfInterest[]=[]
-  active?:PointOfInterest
-  objective:Objective={label:''}
-  private book
-  private lastActive=''
-  private frameAt=-1
-  private marker=new T.Vector3()
-  private local:{point:PointOfInterest;animate?:(dt:number)=>void}[]=[]
   private served=false
   private steam={value:0}
   private tone=0
-  private ground:Adventure['world']['land']
   private echo=new T.Group()
   private sign=glow(0xffde74,2.6)
   private plaques:PointOfInterest[]=[]
-  view:Sites
-  constructor(private game:Adventure) {
+  constructor(game:Adventure) {
+    super(game)
     this.view=new Sites(game)
-    this.book=game.book;this.ground=game.world.land
     this.highland=spire(game.world.meadow.time)
     game.world.root.add(this.highland.root)
     this.root.add(this.watcher.root)
@@ -116,7 +93,7 @@ export class Village {
     this.sign.position.y=.85;this.echo.add(plinth.mesh(new T.MeshStandardMaterial({vertexColors:true})),this.sign)
     this.point('echo','查看爪印',this.echo,-14.67,-20.67,()=>this.checkEcho(),1.25,2.35)
     const gateway=new T.Group()
-    this.point('gate','查看山門',gateway,11,-35.7,()=>this.talk('gate',[
+    this.point('gate','查看山門',gateway,11,-35.7,()=>this.book.has('chapter0')&&ready(1)?void game.travel.go(1):this.talk('gate',[
       prose('山門告示','通往迷霧森林的山路已封。告示下方的小字寫著「請勿自行深入昨天」。','far'),
     ]),2.5,2.92)
     const signs:[string,string,number,number][]=[
@@ -130,41 +107,7 @@ export class Village {
       p.enabled=()=>this.book.has(type==='town'?'chapter0':'met')
       this.plaques.push(p)
     }
-    this.setupMarker()
     this.refresh()
-  }
-  private point(id:string,label:string,root:T.Object3D,x:number,z:number,use:()=>void,height=1.48,radius=2.73) {
-    const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
-    root.position.set(x,this.ground.floor(x,z),z)
-    this.root.add(root);this.points.push(point)
-    if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59)
-    return point
-  }
-  private guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
-    const point=this.point(id,label,actor.root,x,z,use,height,3.16)
-    point.actor=actor
-    const shadow=dropShadow()
-    shadow.position.y=.025
-    shadow.scale.setScalar(.81)
-    actor.root.add(shadow)
-    this.local.push({point})
-    return point
-  }
-  get(id:string) {return this.points.find(p=>p.id===id)!}
-  private talk(id:string,lines:Line[],done?:()=>void){
-    const point=this.get(id)
-    this.game.director.begin(point.root,lines,()=>{
-      done?.()
-      this.refresh()
-    },point.height)
-  }
-  private reward(id:string,coins:number,text:string){
-    if(this.book.has(id))return
-    this.book.mark(id);this.book.data.coins+=coins
-    const g=this.game
-    g.effects.burst('quest',g.motor.position.clone().add(new T.Vector3(0,1.25,0)))
-    g.audio.play('quest');g.ui.toast(`${text}　＋${coins} 蛙幣`)
-    this.refresh();g.status();g.save()
   }
   meetEgg() {
     if(this.book.has('met')){
@@ -351,8 +294,10 @@ export class Village {
       goal(waiting?'擊退鐘野的守衛':'在爪印石臺喚醒村鐘','echo')
     }else if(!b.has('rescued0'))goal('去鐘野中央接奶狗回家','dog')
     else if(!b.has('chapter0'))goal('回日照祠吃早飯','table')
+    else if(!b.has('chapter1')&&ready(1))goal('穿過北方山門，前往迷霧森林','gate')
     else if(!b.has('post'))goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
     else goal('探索白河流域，收集晨露與木匣')
+    this.get('gate').label=b.has('chapter0')&&ready(1)?'前往迷霧森林':'查看山門'
     this.get('egg').root.visible=(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
     this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')
     const table=this.get('table').root
@@ -386,59 +331,8 @@ export class Village {
         `<div class="record"><h3>未拆的木匣</h3><p class="dim">${['竹窗後院的草叢','日照祠後方，朝向河岸','西邊河岸，一棵紅樹以西'][i]}</p></div>`).join('')}
     </div>`
   }
-  near(pos:XZ) {
-    let range=Infinity
-    this.active=undefined
-    for(const p of this.points){
-      if(!p.enabled()||!p.root.visible)continue
-      const d=distance(pos,p.root.position)
-      if(d<p.radius&&d<range){range=d;this.active=p}
-    }
-    const key=this.active?.id??''
-    if(this.lastActive!==key||key&&el('interact').hidden){
-      this.lastActive=key
-      const elmt=el('interact')
-      elmt.hidden=!key
-      elmt.innerHTML=this.active?`<button type="button" data-do="interact"><b class="keycap">E</b>${icon('interact')} ${this.active.label}</button>`:''
-    }
-  }
-  private setupMarker() {
-    el('markers').innerHTML='<div id="waypoint" hidden></div>'
-  }
-  guide(t:number){
-    const p=this.objective.point,marker=el('waypoint'),scent=this.game.party.trace
-    const at=scent?.position??p?.root.position
-    if(!at||(!scent&&!this.book.data.settings.guides)||(scent?scent.id===this.active?.id:p===this.active)){
-      marker.hidden=true;return
-    }
-    marker.hidden=false
-    const {camera}=this.game.display
-    const d=distance(at,this.game.motor.position)
-    this.marker.copy(at);this.marker.y+=(scent?.94:p!.height)+1.17+Math.sin(t*2.8)*.069
-    camera.updateMatrixWorld()
-    this.marker.project(camera)
-    const off=Math.abs(this.marker.x)>.855||Math.abs(this.marker.y)>.78||this.marker.z>1||
-      (Math.abs(this.marker.x)<.196/camera.aspect&&this.marker.y<.048)
-    let x=50+this.marker.x*50,y=50-this.marker.y*50,theta=0
-    if(off){
-      const a=heading(this.game.motor.position,at)-this.game.camera.yaw
-      theta=Math.atan2(Math.sin(a),-Math.cos(a))
-      const right=Math.sin(theta)>.001
-      x=right?90.5:9.5
-      y=45-Math.cos(theta)*10
-    }
-    marker.style.left=x+'%';marker.style.top=y+'%'
-    if(this.frameAt<t||marker.classList.contains('edge')!==off||marker.classList.contains('scent')!==!!scent){
-      marker.classList.toggle('scent',!!scent)
-      this.frameAt=t+.128
-      marker.classList.toggle('edge',off)
-      marker.innerHTML=`<span class="mark">${Math.ceil(d)} m</span>${icon(off?'arrow':'diamond')}`
-    }
-    if(off)marker.querySelector('svg')!.style.transform=`rotate(${theta-Math.PI/2}rad)`
-  }
   animate(t:number,dt:number) {
     const g=this.game,player=g.motor.position
-    const scene=g.director?.current
     this.highland.detailed.visible=g.display.camera.position.distanceToSquared(this.watcher.root.position)<24*24
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible)return
@@ -454,14 +348,6 @@ export class Village {
       root.quaternion.copy(g.display.camera.quaternion)
     }
     this.watcher.animate(dt,{stance:'proud',look:.22})
-    for(const {point,animate}of this.local){
-      animate?.(dt)
-      if(point.actor&&point.root.visible){
-        const d=distance(point.root.position,player)
-        if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
-        point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})
-      }
-    }
-    this.guide(t)
+    this.people(t,dt)
   }
 }

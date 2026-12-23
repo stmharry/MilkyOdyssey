@@ -2,6 +2,7 @@ import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { Wardrobe } from '../art/gear.ts'
+import { Powers } from './powers.ts'
 import { Fusion } from './fusion.ts'
 import { Tracking } from '../art/tracking.ts'
 import type { Actor } from '../art/contracts.ts'
@@ -11,7 +12,7 @@ import { befriend, bondLevel, chooseRole, createActor, souls } from './souls.ts'
 import { names, type Role } from './roster.ts'
 import { el,action } from '../ui/shell.ts'
 import { Album } from '../ui/album.ts'
-import type { PointOfInterest } from './village.ts'
+import type { PointOfInterest } from './locality.ts'
 import type { Enemy } from './enemy.ts'
 
 interface Trace {id:string;position:T.Vector3;name:string}
@@ -23,6 +24,7 @@ export class Party {
   buddy?:Actor
   album:Album
   fusion:Fusion
+  powers:Powers
   wardrobe?:Wardrobe
   leadId:Role='frog'
   buddyId?:Role
@@ -66,6 +68,7 @@ export class Party {
     this.trophy=el('mate')
     this.album=new Album(this)
     this.fusion=new Fusion(this)
+    this.powers=new Powers(this)
   }
   get state(){return this.g.saveData}
   has(r:Role){return this.leadId===r||this.buddyId===r}
@@ -156,7 +159,7 @@ export class Party {
   }
   reset(){
     this.spent=false;this.nearTime=this.delay=this.cooldown=this.supportPending=this.castTime=0
-    this.calm=0;this.fusion.stop();this.place()
+    this.calm=0;this.fusion.stop();this.place();this.powers.clear()
   }
   rescue(){
     if(!this.has('egg')||this.spent)return false
@@ -186,7 +189,7 @@ export class Party {
     else g.ui.toast('奶狗繞了一圈，聞到了自己的尾巴。')
     g.village.refresh()
   }
-  private strike(from:T.Vector3,foe:Enemy,power:number,guard:number){
+  strike(from:T.Vector3,foe:Enemy,power:number,guard:number){
     const g=this.g,f=g.fight
     const n=foe.damage(power*f.damageMultiplier,guard,heading(from,foe.position),7.3)
     if(n){
@@ -198,21 +201,27 @@ export class Party {
     }
   }
   cast(role:Role,partner:boolean){
+    const mimic=role==='little'
+    const voice=role
+    // Little borrows the travelling partner's action but spends its own cooldown.
+    if(mimic)role=partner?this.leadId:this.buddyId??'frog'
     const g=this.g,f=g.fight,m=g.motor,p=m.position
     const foe=f.target(role==='dog'?13:7.69)
     const target=foe?.position??p
-    const strength=1+(bondLevel(this.state,role)-1)*.095
+    const strength=(1+(bondLevel(this.state,voice)-1)*.095)*(mimic?.91:1)
     const yaw=foe?heading(p,target):m.facing
     const area=(origin:T.Vector3,r:number,damage:number,guard:number)=>{
       for(const e of f.foes)if(e.alive&&distance(e.position,origin)<r+e.radius*.54)this.strike(p,e,damage*strength,guard)
     }
     if(partner){
       this.castTime=.71;this.cooldown=(role==='egg'?10:7.8)*f.supportScale/strength
-      g.audio.voice(role)
+      g.audio.voice(voice)
       this.origin.copy(this.buddy?.root.position??p)
       this.aim.copy(target)
       this.leap=foe&&role!=='egg'?.61:0
     }
+    if(mimic)g.effects.burst('shock',p,yaw,.82,0xd0ef7f)
+    if(g.village.tap(role,partner))return
     switch(role){
       case 'egg':
         f.shield=(partner?4.3:3.55)*strength
@@ -235,8 +244,18 @@ export class Party {
         area(target,5.12,32,32)
         g.effects.burst('slam',target,yaw,1.37)
         break
+      case 'rooster':
+        area(p,6.8,partner?24:35,51)
+        for(const e of f.foes)if(e.alive&&distance(e.position,p)<7)e.slow=Math.max(e.slow,1.26)
+        g.effects.burst('petals',p,yaw,1.4,0xffffba)
+        g.effects.burst('uppercut',p,yaw,1.54,0xffffba)
+        if(!partner&&!m.grounded)m.velocity.y=Math.max(m.velocity.y,6.5)
+        break
+      case 'trickster':
+        this.powers.mine(strength)
+        break
     }
-    if(partner)f.signal(names[role]+'　·　'+souls[role].skill,1.06)
+    if(partner||mimic)f.signal(names[voice]+'　·　'+souls[role].skill,1.06)
   }
   step(dt:number){
     const g=this.g
@@ -244,6 +263,7 @@ export class Party {
     if(this.trace&&(this.trailTime<=0||this.state.found.includes(this.trace.id))){
       this.trace=undefined;g.village.refresh()
     }
+    this.powers.step(dt)
     if(!this.buddyId)return
     this.fusion.step(dt)
     if(g.input.pressed('partner'))this.supportPending=.26
@@ -288,8 +308,12 @@ export class Party {
     const d=distance(position,this.follow)
     const speed=snap||d>8.5?1:Math.min(1,dt*(d>.41?clamp(4+d*2,4,12)/d:6))
     this.last.copy(position)
+    const flying=m.gliding&&this.buddyId==='rooster'
     if(this.fusion.active){
       this.fusion.guide(position)
+    }else if(flying){
+      this.follow.copy(p);this.follow.y+=1.84
+      position.lerp(this.follow,d>5?1:decay(17,dt))
     }else if(this.leap>0){
       const t=1-this.leap/.61,amount=Math.sin(t*Math.PI)
       position.lerpVectors(this.origin,this.aim,amount)
@@ -299,15 +323,16 @@ export class Party {
       position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
-    const yaw=this.fusion.active?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const yaw=this.fusion.active||flying?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     this.shadow.scale.setScalar(.74)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
-    c.animate(dt,{speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:cast>.4?'proud':'walk',mouth:cast*.46})
+    c.animate(dt,{speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
   }
   animate(dt:number){
     const g=this.g,playing=g.ui.mode==='playing'
+    this.powers.animate(dt,playing)
     this.bubble.visible=playing&&g.fight.shield>0
     if(this.bubble.visible){
       this.bubble.position.copy(g.motor.position);this.bubble.position.y+=1.05

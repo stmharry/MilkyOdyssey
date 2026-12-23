@@ -15,6 +15,7 @@ import { lotWalls, village, type Land, type Wall } from './valley.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { bellSquare } from '../art/bellSquare.ts'
 import { structure } from '../art/village.ts'
+import type { Region } from './region.ts'
 import type { Prop } from '../art/contracts.ts'
 
 export class Landscape {
@@ -28,7 +29,7 @@ export class Landscape {
   wake=new Wake()
   water:ReturnType<typeof water>
   props:Prop[]=[]
-  constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring) {
+  constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring,readonly region?:Region) {
     const l=land
     scene.add(this.root)
     this.air=new Atmosphere(scene,climate,l.seed,small)
@@ -48,6 +49,7 @@ export class Landscape {
       this.walls.push(...lotWalls(lot))
     }
     if(l.id===0)this.root.add(stonework(l,this.contacts),market(l,this.meadow.time),cascade(this.meadow.time,reflected),outflow(this.meadow.time,reflected))
+    if(region)this.buildRegion(region)
     this.walls.forEach(w=>this.contacts.wall(w))
     if(l.id===0){
       this.contacts.stamp(52.15,10.61,6.3,13.5,0,2.7,.684)
@@ -58,6 +60,25 @@ export class Landscape {
     this.mirror=new BankReflection(l,climate,this.props,reflected)
     this.water=water(l,climate,this.mirror,this.contacts,this.wake)
     this.root.add(this.water)
+  }
+  private buildRegion(r:Region){
+    const {land,arena}=r
+    for(const piece of r.decorate(land,this.walls))this.add(piece)
+    const {x,z}=arena.center
+    const dais=r.landmark('altar',land.seed)
+    dais.root.position.set(x,land.floor(x,z)+.034,z)
+    this.add(dais)
+    for(const dir of [-1,1]){
+      const [u,v]=dir>0?r.points.next:r.points.back
+      const y=land.floor(u,v)
+      const portal=r.landmark('portal',land.seed+dir)
+      portal.root.position.set(u,y,v)
+      portal.root.rotation.y=dir===1?0:Math.PI
+      this.add(portal)
+      const gap=land.id===5?3.55:3
+      for(const side of [-1,1])this.walls.push({x:u+side*gap,z:v,y:y+2.68,width:1.54,height:5.4,depth:1.54,round:true})
+      if(land.id!==5)this.walls.push({x:u,z:v,y:y+(land.id===3?4:5.8),width:6.33,height:1.04,depth:1.44})
+    }
   }
   add(prop:Prop) {
     this.root.add(prop.root)

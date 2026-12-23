@@ -18,7 +18,12 @@ import { chart } from '../ui/map.ts'
 import { Dew } from './dew.ts'
 import { Director } from './director.ts'
 import { Village } from './village.ts'
-import { Combat } from './combat.ts'
+import { Combat,meadowArena } from './combat.ts'
+import { regions } from './roster.ts'
+import { Travel,stopName,type Passage } from './travel.ts'
+import { Expedition } from './expedition.ts'
+import type { Locality } from './locality.ts'
+import { disposeTree } from '../art/mesh.ts'
 import { Workshop } from '../ui/workshop.ts'
 import { reward,unclaimed } from './economy.ts'
 import { Journal } from './save.ts'
@@ -40,7 +45,8 @@ export class Adventure {
   ui:Shell
   book=new Journal()
   workshop=new Workshop(this)
-  village:Village
+  village:Locality
+  travel=new Travel(this)
   director:Director
   fight:Combat
   dew:Dew
@@ -59,12 +65,7 @@ export class Adventure {
     const settings=this.book.data.settings
     if(settings.quality!==-1)this.display.select(settings.quality)
     this.world=new Landscape(scene,small)
-    // Low walkable structures have overhanging roofs beyond their
-    // movement colliders. Include the eaves when composing the camera.
-    for(const {root} of this.world.props){
-      if(root.name==='well')this.camera.lookPast(root,3.82,1.46)
-      if(root.name==='stall')this.camera.lookPast(root,3.66,1.62)
-    }
+    this.sightlines()
     this.physics=new Collision(this.world.land,this.world.walls)
     this.motor=new Motor(this.physics,e=>this.motion(e))
     this.life=new Breeze(this.world.land.seed)
@@ -111,31 +112,75 @@ export class Adventure {
     this.draw(0)
     requestAnimationFrame(this.tick)
   }
+  private sightlines(){
+    // Exclude roof overhangs from foot collision. The orbit still has to see them.
+    for(const {root} of this.world.props){
+      if(root.name==='well')this.camera.lookPast(root,3.82,1.46)
+      if(root.name==='stall')this.camera.lookPast(root,3.66,1.62)
+    }
+  }
+  install(pack?:Passage){
+    const {display:d,fight:f}=this
+    const next=pack?.region
+    if(this.world.land.id===(next?.land.id??0))return
+    f.clear(true)
+    this.effects.clear()
+    this.party.reset()
+    this.physics.dispose()
+    disposeTree(this.village.root)
+    disposeTree(this.dew.root)
+    disposeTree(this.life.root)
+    this.world.dispose()
+    this.world=new Landscape(d.scene,d.small,next?.land,next?.climate,next)
+    this.camera=new Chase(d.camera)
+    this.sightlines()
+    const land=this.world.land
+    this.physics=new Collision(land,this.world.walls)
+    this.motor=new Motor(this.physics,e=>this.motion(e))
+    this.life=new Breeze(land.seed)
+    this.dew=new Dew(this.book,land,next?.dew)
+    d.scene.add(this.dew.root,this.life.root)
+    f.arena=next?.arena??meadowArena
+    f.load()
+    this.village=pack?new Expedition(this,pack):new Village(this)
+    d.scene.add(this.village.root)
+    this.ui.arrive(0)
+    this.accumulator=0;this.last=0
+    d.pace.clear()
+    d.renderer.shadowMap.needsUpdate=true
+    d.dirty=true
+  }
   get saveData(){return this.book.data}
+  get here(){return this.world.land.id}
+  get place(){return regions[this.here]}
   configure() {
     const cfg=this.saveData.settings
     this.audio.setVolume(cfg.sound?.87:0,cfg.music,cfg.effects)
     this.ui.syncVolume(cfg.sound)
   }
   start(){
-    const {at,started}=this.saveData
+    const {at,started,region}=this.saveData
+    if(region!==this.here){
+      void this.travel.go(region,true)
+      return
+    }
     if(started)this.motor.reset(this.physics.resume(at))
     this.camera.reset(at.yaw)
     if(!started&&!this.saveData.settings.reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.camera.enter()
     this.ui.arrive(this.camera.opening)
     this.display.pace.clear()
     this.saveData.started=true
-    this.played=0;this.guided=false
+    this.played=0;this.elapsedSinceSave=0;this.guided=false
     this.ui.screen('playing',this.input)
     this.party.sync()
     this.party.reset()
-    this.audio.scene(0,'explore')
+    this.audio.scene(this.here,'explore')
     this.audio.play('chime')
     this.village.refresh();this.save();this.status()
     this.dew.root.visible=true
   }
   save(){
-    if(this.ui.mode!=='title'){
+    if(this.ui.mode!=='title'&&!this.travel.busy&&this.here===this.saveData.region){
       const {x,z}=this.motor.position
       this.saveData.at={x,z,yaw:this.camera.yaw}
     }
@@ -147,30 +192,31 @@ export class Adventure {
   private elapsedSinceSave=0
   status(){
     const task=this.village.objective.label
-    el('status').innerHTML=`<div class="place">${icon('hill')} 奶蛙村 <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
+    el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
   }
   pause(page='menu') {
     this.display.pace.pause()
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
-      this.ui.panel('map','奶蛙村','小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met')))
+      this.ui.panel('map',this.place,'小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective))
       return
     }
     const state=this.saveData
-    this.ui.panel('menu','旅途手札',`奶蛙村　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
+    this.ui.panel('menu','旅途手札',`${this.place}　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
       option('close','繼續旅程','play'),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
       option('journal','委託與回憶','scroll'),
+      this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
       option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
       option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
       option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
-      option('return','回到風起坡','home'),option('title','回到標題畫面','back'),
+      option('return','回到'+stopName[this.here],'home'),option('title','回到標題畫面','back'),
     ].join(''))
   }
   command(id:string) {
     this.audio.play('ui',0,.7)
-    if(this.party.album.command(id)||this.workshop.command(id))return
+    if(this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
       this.draw(0)
@@ -183,7 +229,7 @@ export class Adventure {
         else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
         break
       case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
-      case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.active?.use();break
+      case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.interact();break
       case 'lock':this.fight.toggle();break
       case 'settings':this.ui.settings(this.saveData.settings,this.display.snapshot());break
       case 'controls':this.ui.controls();break
@@ -200,6 +246,7 @@ export class Adventure {
         break
       case 'title':
         this.save()
+        if(this.here!==0)this.install()
         this.motor.reset(this.world.land.spawn)
         this.party.story(true)
         this.hero.root.rotation.y=-.977
@@ -213,7 +260,8 @@ export class Adventure {
   }
   motion(e:MotionEvent) {
     const p=this.motor.position
-    if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回白河看看吧。');return}
+    this.village.event(e)
+    if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回到小路上吧。');return}
     if(e==='step'){
       this.audio.play('step',0,.67,.92+Math.random()*.16)
       if(this.motor.speed>4.6)this.effects.burst('dust',p,this.motor.facing,.52)
@@ -241,12 +289,13 @@ export class Adventure {
       el('interact').hidden=true
     }
     else this.village.near(m.position)
-    if(!el('interact').hidden&&!this.fight.boss&&h.pressed('interact')&&this.village.active){this.village.active.use();return}
+    if(!el('interact').hidden&&!this.fight.boss&&h.pressed('interact')&&this.village.active){this.village.interact();return}
     this.played+=dt
     this.elapsedSinceSave+=dt
     const dx=h.x*Math.cos(c.yaw)+h.z*Math.sin(c.yaw)
     const dz=h.z*Math.cos(c.yaw)-h.x*Math.sin(c.yaw)
     this.fight.step(dt,dx,dz)
+    if(this.ui.mode==='playing'&&!this.travel.busy)this.village.step(dt)
     if(this.ui.mode!=='playing')return
     this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
       this.party.gain()
@@ -255,7 +304,7 @@ export class Adventure {
       this.status()
       if(this.dew.count===this.dew.items.length){
         this.audio.play('win')
-        this.ui.toast('白河的第一道光　·　晨露已集齊',3900)
+        this.ui.toast(this.place+'　·　晨露已集齊',3900)
       }else this.ui.toast(`${label}的晨露　+${reward(this.saveData,8)} 蛙幣`,1850,true)
       this.save()
     })
@@ -263,7 +312,7 @@ export class Adventure {
   }
   tick=(now:number)=>{
     requestAnimationFrame(this.tick)
-    if(document.hidden)return
+    if(document.hidden||this.travel.busy)return
     const still=this.ui.mode==='paused'||this.ui.mode==='title'&&!!this.ui.page
     if(still)this.display.pace.pause()
     else if(!this.display.sample(now))return
@@ -317,12 +366,13 @@ export class Adventure {
       this.director.frame(dt)
       pose.stance='ponder';pose.speed=0
       pose.mouth=this.director.current?.actor==='frog'?this.director.mouth:0
-      if(this.director.focus===this.village.egg.root)pose.glance=this.director.current?.shot==='summit'?-.82:1
+      if(this.village.egg&&this.director.focus===this.village.egg.root)pose.glance=this.director.current?.shot==='summit'?-.82:1
     }else{
       this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
+      if(m.gliding)pose.stance='glide'
     }
     this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
     this.shadow.visible=this.hero.root.visible
@@ -337,13 +387,13 @@ export class Adventure {
     if(m.grounded&&m.roll===0&&p.y>=land.water&&this.hero instanceof Hero)this.hero.incline(hx,hz)
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),this.normal.set(-hx,1,-hz).normalize())
     this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
-    this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher.root.position:p)
+    this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher?.root.position??p:p)
     this.life.update(t)
     this.village.animate(t,dt)
     this.fight.animate(dt)
     this.party.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
-    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
+    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.gliding?.92:.38,this.here===1?.7:0)
     this.world.mirror.render(d.renderer,d.camera,d.quality,t)
     if(this.ui.mode==='scene')d.draw(this.director.distance,this.director.aperture)
     else d.draw()

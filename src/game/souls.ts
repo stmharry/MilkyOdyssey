@@ -6,7 +6,14 @@ import type { Save } from './save.ts'
 
 export const createActor=(role:Role):Actor=>role==='frog'||role==='powder'?new Hero(role==='powder'):companionArt(role)
 
-export const taller=(role:Role)=>role==='frog'||role==='powder'||role==='sigma'?1.61:role==='egg'?1.16:role==='little'?1.02:1.33
+// Composition marks from each rig's standing pose, in metres above the
+// terrain. Keep combs, bottle necks and ears below the top letterbox bar.
+const eyes:Record<Role,number>={
+  frog:1.62,egg:1.16,dog:1.51,rooster:1.69,fish:1.39,sigma:1.82,
+  trickster:1.36,veil:1.54,mouse:1.37,little:1.1,bean:1.13,powder:1.59,
+  cat:1.48,rabbit:1.73,soy:1.46,tea:1.53,bottle:1.39,
+}
+export const taller=(role:Role)=>eyes[role]
 
 /** Bond points are shared between travelling on foot and fighting together. */
 export function bondLevel(s:Save,role:Role) {

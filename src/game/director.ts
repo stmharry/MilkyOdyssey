@@ -77,7 +77,7 @@ export class Director{
   }
   private show(l:Line) {
     const last=this.current
-    this.first=!last||l.actor!==last.actor||l.shot!==last.shot
+    this.first=this.first||!last||l.actor!==last.actor||l.shot!==last.shot
     this.current=l;this.age=0;this.choice=0
     const g=this.game
     g.audio.play('page',0,.51)
@@ -147,19 +147,24 @@ export class Director{
     const close=l.shot==='hero'||(!l.shot&&l.actor==='frog')
     const summit=l.shot==='summit',wide=l.shot==='far',vista=summit&&!!l.actor
     const portrait=c.aspect<1.12
-    const viewSubject=summit?g.village.watcher.root:focus
+    const viewSubject=summit?(g.village.watcher?.root??focus):focus
     this.anchor.copy(close?hero:viewSubject.position)
     this.anchor.y+=close?1.61:summit?1.44:this.actorHeight
     const delta=(summit?0:close?g.motor.facing:g.motor.facing+Math.PI)
     const drift=g.saveData.settings.reduced?0:.31*Math.exp(-this.age*.787)
     let dolly=portrait?3.67:clamp(hero.distanceTo(focus.position)*1.457,2.883,3.27)
+    if(g.here&&this.actorHeight>1.6&&!close)dolly+=.49
     if(close)dolly=3.7
-    if(wide)dolly=6.36
+    if(wide)dolly=g.here?7.48:6.36
     if(summit)dolly=vista?10.93:7.15
     if(l.shot==='prop')dolly=3.2
-    if(l.shot==='boss')dolly=10.35
+    if(l.shot==='boss')dolly=g.here?11.76:10.35
     const distance=dolly+drift
-    const side=close?.501:wide?-.96:l.shot==='prop'||l.shot==='boss'?-.54:-.788
+    // On long two-shots orbit the space between both faces. Orbiting
+    // just the speaker can put the listener right up against the lens.
+    const pair=wide&&g.here>0&&hero.distanceTo(focus.position)>4.32
+    if(pair)this.anchor.lerp(this.alternate.copy(hero).setY(hero.y+1.36),.5)
+    const side=close?.501:wide?pair?1.1:-.96:l.shot==='prop'||l.shot==='boss'?-.54:-.788
     let angle=delta+(summit?vista?-.31:-.21:side)
     const dir=this.cam.set(Math.sin(angle),l.shot==='boss'?-.018:summit?vista?.009:-.066:wide?.283:.102,Math.cos(angle)).normalize()
     let length=summit||l.shot==='boss'?distance:g.physics.clearLength(this.anchor,dir,distance)
@@ -170,9 +175,9 @@ export class Director{
       if(alt>length){length=alt;dir.copy(other);angle=turn}
     }
     this.target.copy(this.anchor)
-    if(wide)this.target.lerp(this.alternate.copy(hero).setY(hero.y+1.05),.427)
+    if(wide&&!pair)this.target.lerp(this.alternate.copy(hero).setY(hero.y+1.05),.427)
     const drop=dolly<3.34&&!l.shot ? .165:.273
-    this.target.y-=wide?.386:summit?vista?.477:.236:l.choices?.213:drop
+    this.target.y-=wide?pair?.14:.386:summit?vista?.477:.236:l.choices?.213:drop
     const prop=l.shot==='prop'||l.shot==='boss'
     const pan=portrait||prop?0:summit?vista?-1.12:-.616:wide?0:(angle>delta?-.274:.271)
     this.target.x+=Math.cos(angle)*pan
@@ -183,7 +188,7 @@ export class Director{
     c.position.lerp(this.cam,alpha)
     this.center.lerp(this.target,alpha)
     c.lookAt(this.center)
-    c.fov=mix(c.fov,clamp(portrait?wide?62:54:wide?46:vista?43:39,32,65),alpha)
+    c.fov=mix(c.fov,clamp(portrait?wide?62:54:wide?pair?52:46:vista?43:39,32,65),alpha)
     this.distance=c.position.distanceTo(this.anchor)
     this.aperture=wide||vista?.28:l.shot==='boss'?.22:summit?.73:1
     c.updateProjectionMatrix();c.updateMatrixWorld()

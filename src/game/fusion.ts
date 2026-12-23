@@ -4,18 +4,9 @@ import type { Party } from './party.ts'
 import { active } from './economy.ts'
 import { bondLevel } from './souls.ts'
 import { action,el } from '../ui/shell.ts'
-import type { Role } from './roster.ts'
 import type { Pose } from '../art/hero.ts'
 
-const moves={
-  dawn:{title:'雙星破曉',strength:59,guard:73,reach:5.9,color:0xffcd54},
-  courier:{title:'風信快遞',strength:74,guard:48,reach:4.5,color:0x76ffe6},
-  patrol:{title:'巡日小隊',strength:46,guard:52,reach:6.4,color:0x7fc3ff},
-}
-export function together(a:Role,b:Role){
-  if(a==='dog'||b==='dog')return a==='egg'||b==='egg'?'patrol':'courier'
-  return 'dawn'
-}
+import { moves,together } from './resonance.ts'
 
 /** One charge per pair. Successful contact, guarding and perfect rolls
  * earn it. Switching order preserves it, changing the team starts over. */
@@ -83,10 +74,12 @@ export class Fusion {
     f.signal('合鳴　·　'+this.move.title,1.4)
     if(this.move===moves.courier)m.push(this.yaw,Math.min(37,6*distance(this.start,this.aim)))
   }
-  private land(){
+  private land(echo=false){
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.morning)g.effects.burst('petals',this.aim,this.yaw,2.4,0xffe38f)
+    if(move===moves.compost)g.effects.burst('dust',this.aim,this.yaw,2.22,0xcefa7f)
     if(move===moves.dawn)f.shield=Math.max(f.shield,3.93)
     else if(move===moves.patrol){
       f.shield=Math.max(f.shield,2.24)
@@ -95,6 +88,8 @@ export class Fusion {
     }
     for(const foe of f.foes){
       if(!foe.alive||distance(foe.position,this.aim)>move.reach+foe.radius*.6)continue
+      if(move===moves.morning)foe.slow=Math.max(foe.slow,2.7)
+      if(move===moves.compost)foe.poison=Math.max(foe.poison,6)
       const n=foe.damage(move.strength*f.damageMultiplier*(g.saveData.gear[1]==='star'?1.3:1),move.guard,heading(this.start,foe.position),10)
       if(n>0){f.float(foe.position,String(n),'strong',foe.top);f.hits++;f.comboTimer=2.21}
     }
@@ -102,6 +97,7 @@ export class Fusion {
     g.effects.burst('critical',this.aim,this.yaw,1.76)
     g.audio.play('heavy')
     g.camera.shake=.142;f.stopped=.082
+    if(echo)return
     this.party.gain(1);this.party.gain(1,this.party.leadId)
   }
   step(dt:number){
@@ -111,6 +107,10 @@ export class Fusion {
     if(!this.active)return
     this.age+=dt
     if(this.age>=.624&&!this.struck)this.land()
+    if(this.move===moves.call&&this.age>=.934&&this.age-dt<.934){
+      this.aim.copy(g.fight.target(7)?.position??this.aim)
+      this.land(true)
+    }
     if(this.age>=1.145)this.stop()
   }
   pose(dt:number,pose:Pose){

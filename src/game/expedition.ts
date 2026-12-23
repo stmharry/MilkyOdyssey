@@ -1,0 +1,181 @@
+import * as T from 'three'
+import { chest } from '../art/town.ts'
+import type { Prop } from '../art/contracts.ts'
+import { distance } from '../engine/math.ts'
+import type { Blow } from './attacks.ts'
+import type { MotionEvent } from '../engine/physics.ts'
+import type { Adventure } from './adventure.ts'
+import type { Line } from './director.ts'
+import { prose } from './director.ts'
+import { Locality,type PointOfInterest } from './locality.ts'
+import { ready,type Passage } from './travel.ts'
+import { createActor,taller } from './souls.ts'
+import { names,regions,chapters,type Role } from './roster.ts'
+import { glow } from './dew.ts'
+import { el } from '../ui/shell.ts'
+
+export type Goal=[label:string,id?:string]
+export interface Story {
+  objective():Goal|undefined
+  step?:(dt:number)=>void
+  event?:(action:MotionEvent|Blow)=>void
+  animate?:(t:number,dt:number)=>void
+  useSkill?:(role:Role,partner:boolean)=>boolean
+  finish?:()=>void
+}
+export interface Chapter{
+  id:number
+  start:string
+  title:string
+  intro:Line[]
+  boss:Line[]
+  outro:Line[]
+  memories:[string,string,string]
+  play:(r:Expedition)=>Story
+}
+export class Expedition extends Locality {
+  readonly story:Story
+  readonly id:number
+  private actors:{role:Role;poi:PointOfInterest}[]=[]
+  private animation:Prop[]=[]
+  private pulse=new T.Group()
+  private bell=glow(0xffcb58,3.8)
+  get region(){return this.pack.region}
+  get ch(){return this.pack.chapter}
+  get g(){return this.game}
+  get state(){return this.book.data}
+  get complete(){return this.book.has('chapter'+this.id)}
+  get defeated(){return this.book.has('boss'+this.id)}
+  get bossName(){return this.region.points.seal[2]}
+  get next(){return this.id===6?0:this.id+1}
+  get battleLines(){return this.ch.boss}
+  private key(k:string){return 'r'+this.id+'/'+k}
+  has(k:string){return this.book.has(this.key(k))}
+  mark(k:string){this.book.mark(this.key(k))}
+  constructor(g:Adventure,readonly pack:Passage){
+    super(g)
+    this.id=this.ground.id
+    const {points,arena}=this.region
+    const door=(id:'back'|'next',label:string,dest:number)=>{
+      const [x,z]=points[id]
+      const mark=this.point(id,label,new T.Group(),x,z,()=>void g.travel.go(dest),1.54,3.43)
+      mark.enabled=()=>id==='back'||(this.complete&&ready(dest))
+      g.camera.forget(mark.root)
+    }
+    door('back','返回'+regions[this.id-1],this.id-1)
+    door('next','前往'+regions[this.next],this.next)
+    this.pulse.add(this.bell)
+    this.bell.position.y=.82
+    const sigil=this.point('seal','喚醒守護者',this.pulse,points.seal[0],points.seal[1],()=>g.fight.invite(),.71,3.25)
+    sigil.enabled=()=>!this.complete&&!this.defeated&&!this.story.objective()
+    const finish=this.region.landmark('relic',this.id+781)
+    this.animation.push(finish)
+    const last=this.point('sealAfter','查看封印',finish.root,arena.center.x,arena.center.z,()=>this.won(),1.33,3.13)
+    last.enabled=()=>this.defeated&&!this.complete&&!g.fight.boss
+    for(const [i,[x,z,title]] of this.region.secrets.entries()){
+      const key='memory'+this.id+'/'+i
+      const item=chest(this.state.found.includes(key))
+      item.root.rotation.y=Math.atan2(-x,-z)
+      const poi=this.point(key,'打開木匣',item.root,x,z,()=>{
+        if(!this.book.find(key,32))return
+        g.audio.play('chest')
+        g.effects.burst('coin',item.root.position,0,1.1)
+        this.talk(key,[prose(title,this.ch.memories[i],'prop')],()=>g.ui.toast('回憶收進手札　＋32 蛙幣'))
+      },1.07,2.52)
+      poi.enabled=()=>!this.state.found.includes(key)
+      this.local.push({point:poi,animate:dt=>item.animate(dt,!poi.enabled())})
+    }
+    this.story=this.ch.play(this)
+    this.refresh()
+  }
+  friend(role:Role,talk:()=>void,at:string=role){
+    const [x,z]=this.region.points[at]
+    const actor=createActor(role)
+    actor.root.rotation.y=Math.atan2(-x,z<0?-z:9)
+    const point=this.guest(at,names[role],actor,x,z,talk,taller(role))
+    this.actors.push({role,poi:point})
+    return point
+  }
+  spot(id:string,label:string,use:()=>void,prop?:Prop,enabled?:()=>boolean,height=1.26,radius=2.59){
+    const [x,z]=this.region.points[id]
+    const model=prop??this.region.landmark('relic',this.id*125+this.points.length)
+    const p=this.point(id,label,model.root,x,z,use,height,radius)
+    if(enabled)p.enabled=enabled
+    if(model.update)this.animation.push(model)
+    return p
+  }
+  say(id:string,lines:Line[],done?:()=>void){this.talk(id,lines,done)}
+  award(key:string,n:number,label:string){this.reward(this.key(key),n,label)}
+  notice(s:string){this.g.ui.toast(s,2900)}
+  recruit(role:Role,auto=true){
+    this.g.party.recruit(role,auto)
+    this.g.party.gain(2,role)
+    this.award('join-'+role,38,names[role]+'歸隊')
+  }
+  joined(r:Role){return this.state.party.includes(r)}
+  travelling(r:Role){return this.g.party.has(r)}
+  range(id:string){return distance(this.g.motor.position,this.get(id).root.position)}
+  update(){this.refresh();this.g.status();this.g.save()}
+  arrive(){
+    const door=this.get(this.ch.start)
+    this.g.director.begin(door.root,this.ch.intro,()=>this.update(),1.4)
+  }
+  won(){
+    if(this.complete||!this.defeated||this.g.fight.boss)return
+    this.refresh()
+    this.g.audio.play('quest')
+    this.g.effects.burst('portal',this.get('sealAfter').root.position,0,2.1)
+    this.talk('sealAfter',this.ch.outro,()=>{
+      this.story.finish?.()
+      this.reward('chapter'+this.id,90,'第'+(this.id+1)+'章完成　·　'+this.ch.title)
+      this.g.party.gain(3)
+      this.g.party.gain(3,this.state.lead)
+      this.g.audio.play('win')
+      this.update()
+    })
+  }
+  tap(role:Role,partner:boolean){return this.story.useSkill?.(role,partner)??false}
+  step(dt:number){this.story.step?.(dt)}
+  event(action:MotionEvent|Blow){this.story.event?.(action)}
+  refresh(){
+    if(!this.story)return
+    for(const {role,poi} of this.actors){
+      poi.root.visible=!this.joined(role)||!this.g.party.has(role)||this.g.director.focus===poi.root
+    }
+    const task=this.story.objective()
+    const battle=!this.g.fight.boss&&!this.complete&&!this.defeated&&!task
+    this.pulse.visible=battle
+    this.get('sealAfter').root.visible=this.defeated&&!this.complete
+    const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
+    if(this.complete){
+      if(ready(this.next))goal('前往'+regions[this.next],'next')
+      else goal('探訪各處，或由山河驛路回村')
+    }else if(this.defeated)goal('到祭壇中央查看封印','sealAfter')
+    else if(task)goal(...task)
+    else if(this.g.fight.canBegin())goal('在'+this.bossName+'喚醒守護者','seal')
+    else goal('擊退'+this.bossName+'的守衛','seal')
+    this.lastActive='@refresh'
+  }
+  journal(){
+    const roles=chapters[this.id]
+    return `<div id="questNotes">
+      <div class="record"><h3>第 ${this.id+1} 章　${this.ch.title}</h3><p>${this.complete?'已完成　·　':''}${this.objective.label}</p></div>
+      <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
+      ${this.region.secrets.map(([,,name],i)=>{
+        const open=this.state.found.includes('memory'+this.id+'/'+i)
+        return `<div class="record"><h3>${open?name:'未拆的木匣'}</h3><p>${open?this.ch.memories[i]:name}</p></div>`
+      }).join('')}
+      ${this.book.has('rescued0')&&!this.book.has('post')?'<div class="record"><h3>白河支線　奶狗的郵局</h3><p>回村後，帶著奶狗尋找三封信。</p></div>':''}
+    </div>`
+  }
+  animate(t:number,dt:number){
+    this.root.visible=this.g.ui.mode!=='title'
+    if(!this.root.visible)return
+    this.bell.position.y=.83+.116*Math.sin(t*2.66)
+    this.pulse.visible=this.get('seal').enabled()&&!this.g.fight.boss
+    for(const p of this.animation)if(p.root.visible)p.update?.(t)
+    this.people(t,dt)
+    this.story.animate?.(t,dt)
+    if(this.g.fight.boss)el('waypoint').hidden=true
+  }
+}

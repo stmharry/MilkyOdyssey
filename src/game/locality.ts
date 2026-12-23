@@ -1,0 +1,150 @@
+import * as T from 'three'
+import { dropShadow } from '../art/mesh.ts'
+import type { Blow } from './attacks.ts'
+import type { MotionEvent } from '../engine/physics.ts'
+import type { Actor } from '../art/contracts.ts'
+import type { Sites } from '../art/sites.ts'
+import { distance, heading, turn, decay, type XZ } from '../engine/math.ts'
+import { el } from '../ui/shell.ts'
+import { icon } from '../ui/icons.ts'
+import type { Adventure } from './adventure.ts'
+import type { Line } from './director.ts'
+
+export type PointOfInterest={
+  id:string
+  label:string
+  root:T.Object3D
+  actor?:Actor
+  height:number
+  radius:number
+  use:()=>void
+  enabled:()=>boolean
+}
+export interface Objective { label:string; point?:PointOfInterest }
+
+export abstract class Locality {
+  root=new T.Group()
+  abstract refresh():void
+  abstract journal():string
+  abstract animate(t:number,dt:number):void
+  protected ground:Adventure['world']['land']
+  view?:Sites
+  egg?:Actor
+  watcher?:Actor
+  points:PointOfInterest[]=[]
+  active?:PointOfInterest
+  objective:Objective={label:''}
+  protected book
+  protected lastActive=''
+  private frameAt=-1
+  private marker=new T.Vector3()
+  protected local:{point:PointOfInterest;animate?:(dt:number)=>void}[]=[]
+  constructor(protected game:Adventure){
+    this.book=game.book;this.ground=game.world.land
+    this.setupMarker()
+    el('interact').hidden=true
+  }
+  arrive(){}
+  step(_dt:number){}
+  tap(_role:import('./roster.ts').Role,_partner:boolean){return false}
+  get battleLines():Line[]{return []}
+  won(){}
+  event(_action:MotionEvent|Blow){}
+  get exploration(){return ''}
+  interact(){this.active?.use()}
+  protected point(id:string,label:string,root:T.Object3D,x:number,z:number,use:()=>void,height=1.48,radius=2.73) {
+    const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
+    root.position.set(x,this.ground.floor(x,z),z)
+    this.root.add(root);this.points.push(point)
+    if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59)
+    return point
+  }
+  protected guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
+    const point=this.point(id,label,actor.root,x,z,use,height,3.16)
+    point.actor=actor
+    const shadow=dropShadow()
+    shadow.position.y=.025
+    shadow.scale.setScalar(.81)
+    actor.root.add(shadow)
+    this.local.push({point})
+    return point
+  }
+  get(id:string) {return this.points.find(p=>p.id===id)!}
+  protected talk(id:string,lines:Line[],done?:()=>void){
+    const point=this.get(id)
+    this.game.director.begin(point.root,lines,()=>{
+      done?.()
+      this.refresh()
+    },point.height)
+  }
+  protected reward(id:string,coins:number,text:string){
+    if(this.book.has(id))return
+    this.book.mark(id);this.book.data.coins+=coins
+    const g=this.game
+    g.effects.burst('quest',g.motor.position.clone().add(new T.Vector3(0,1.25,0)))
+    g.audio.play('quest');g.ui.toast(`${text}　＋${coins} 蛙幣`)
+    this.refresh();g.status();g.save()
+  }
+  near(pos:XZ) {
+    let range=Infinity
+    this.active=undefined
+    for(const p of this.points){
+      if(!p.enabled()||!p.root.visible||Math.abs(p.root.position.y-this.game.motor.position.y)>3.1)continue
+      const d=distance(pos,p.root.position)
+      if(d<p.radius&&d<range){range=d;this.active=p}
+    }
+    const key=this.active?.id??''
+    if(this.lastActive!==key||key&&el('interact').hidden){
+      this.lastActive=key
+      const elmt=el('interact')
+      elmt.hidden=!key
+      elmt.innerHTML=this.active?`<button type="button" data-do="interact"><b class="keycap">E</b>${icon('interact')} ${this.active.label}</button>`:''
+    }
+  }
+  private setupMarker() {
+    el('markers').innerHTML='<div id="waypoint" hidden></div>'
+  }
+  guide(t:number){
+    const p=this.objective.point,marker=el('waypoint'),scent=this.game.party.trace
+    const at=scent?.position??p?.root.position
+    if(!at||(!scent&&!this.book.data.settings.guides)||(scent?scent.id===this.active?.id:p===this.active)){
+      marker.hidden=true;return
+    }
+    marker.hidden=false
+    const {camera}=this.game.display
+    const d=distance(at,this.game.motor.position)
+    this.marker.copy(at);this.marker.y+=(scent?.94:p!.height)+1.17+Math.sin(t*2.8)*.069
+    camera.updateMatrixWorld()
+    this.marker.project(camera)
+    const off=Math.abs(this.marker.x)>.855||Math.abs(this.marker.y)>.78||this.marker.z>1||
+      (Math.abs(this.marker.x)<.196/camera.aspect&&this.marker.y<.048)
+    let x=50+this.marker.x*50,y=50-this.marker.y*50,theta=0
+    if(off){
+      const a=heading(this.game.motor.position,at)-this.game.camera.yaw
+      theta=Math.atan2(Math.sin(a),-Math.cos(a))
+      const right=Math.sin(theta)>.001
+      x=right?90.5:9.5
+      y=45-Math.cos(theta)*10
+    }
+    marker.style.left=x+'%';marker.style.top=y+'%'
+    if(this.frameAt<t||marker.classList.contains('edge')!==off||marker.classList.contains('scent')!==!!scent){
+      marker.classList.toggle('scent',!!scent)
+      this.frameAt=t+.128
+      marker.classList.toggle('edge',off)
+      marker.innerHTML=`<span class="mark">${Math.ceil(d)} m</span>${icon(off?'arrow':'diamond')}`
+    }
+    if(off)marker.querySelector('svg')!.style.transform=`rotate(${theta-Math.PI/2}rad)`
+  }
+  protected people(t:number,dt:number){
+    const g=this.game,player=g.motor.position,scene=g.director.current
+    for(const {point,animate}of this.local){
+      animate?.(dt)
+      if(point.actor&&point.root.visible){
+        const d=distance(point.root.position,player)
+        if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
+        point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})
+      }
+    }
+    this.guide(t)
+  }
+}

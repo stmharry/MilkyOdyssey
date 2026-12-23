@@ -4,7 +4,7 @@ import { piece } from './economy.ts'
 import { spawn } from '../world/valley.ts'
 
 export const SAVE_KEY='milky-odyssey:journey'
-export const SCHEMA=4
+export const SCHEMA=5
 export interface Settings {
   sound:boolean
   music:number
@@ -22,7 +22,8 @@ export function fresh(now=Date.now()) {
     party:['frog'] as Role[], lead:'frog' as Role, partner:'egg' as Role,
     bonds:{} as Partial<Record<Role,number>>, skills:[0,0,0],talents:[0,0,0],
     inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now, reserve:0,
-    trials:0, fastest:0,
+    trials:0, fastest:0, visits:[0],
+    times:{} as Record<string,number>,
     settings:{sound:true,music:.68,effects:.85,quality:-1,sensitivity:1,reduced:false,guides:true,invert:false} as Settings,
   }
 }
@@ -44,6 +45,9 @@ export function migrate(input:unknown,now=Date.now()):Save {
   s.started=input.started===true
   s.seconds=int(input.seconds);s.run=Math.max(1,int(input.run,1,999))
   s.region=int(input.region,0,6)
+  if(Array.isArray(input.visits))s.visits=[...new Set([0,...input.visits.filter(n=>Number.isInteger(n)&&n>0&&n<=6)])]
+  if(!s.visits.includes(s.region))s.visits.push(s.region)
+  if(dict(input.times))for(const k of ['race','ledge','clock'])if(int(input.times[k]))s.times[k]=int(input.times[k],0,86400000)
   if(dict(input.at)) {
     const x=num(input.at.x,spawn.x,-51,51),z=num(input.at.z,spawn.z,-51,51)
     if(Math.hypot(x,z)<=50)s.at={x,z,yaw:num(input.at.yaw,0,-1e5,1e5)}

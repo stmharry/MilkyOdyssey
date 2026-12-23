@@ -1,0 +1,23 @@
+#overlay[data-page=crossing]{background:radial-gradient(ellipse at 50% 70%,#234d4e,#0b2029 75%);pointer-events:all}
+#overlay[data-page=crossing] .panel{border:0;background:none;box-shadow:none}
+#overlay[data-page=crossing] #head{justify-content:center}
+#overlay[data-page=crossing] .pageTitle{flex-direction:column-reverse;align-items:center;gap:1em}
+#overlay[data-page=crossing] h2{font:normal clamp(46px,13vmin,104px) Brush,Song,serif;letter-spacing:.18em;text-indent:.18em;color:#ffe6bb}
+#overlay[data-page=crossing] .round{display:none}
+.passage{display:flex;flex-direction:column;align-items:center;gap:1em;font-size:.9em;letter-spacing:.22em;color:#c6d3cc}
+.passage svg{width:4em;height:4em;stroke-width:.67px;color:#fce6b5;animation:hillRise 2.5s ease-in-out infinite alternate}
+@keyframes hillRise{to{opacity:.45;transform:translateY(.2em)}}
+.waystops{position:relative;margin:0 0 1em;display:grid}
+.waystops:before{content:"";position:absolute;left:1.44em;top:2em;bottom:2em;width:1px;background:#badac975}
+.waystop{gap:1em;padding:.66em .5em;position:relative;border-bottom:1px solid #d6d29c29}
+.waystop i{border:1px solid #f7db9e80;display:grid;width:1.9em;height:1.9em;place-items:center;border-radius:50%;font-style:normal;background:#142e30;color:var(--gold)}
+.waystop span{flex:1;text-align:left;font:1.18em/1.35 var(--serif);letter-spacing:.07em;color:#ffebc5}
+.waystop b{font-weight:400;color:var(--gold);font-size:.93em}
+.waystop small{display:block;color:#c5d8cf;font:normal .75em/1.6 system-ui,Text,sans-serif;letter-spacing:.05em}
+.waystop.here{background:linear-gradient(90deg,#e7cd8821,transparent);opacity:1}
+.waystop.here i{color:#14383b;background:var(--gold)}
+#provision{color:#f4d99e}
+@media(prefers-reduced-motion:reduce){.passage svg{animation:none}}
+#overlay[data-page=map] .panel{width:min(720px,100%)}
+.atlasOpen{padding:.62em .88em;border-radius:6px;border:1px solid #edd4987d;color:var(--gold);background:#3d503f6e;min-height:44px}
+@media(orientation:portrait){.atlasOpen{width:100%}}

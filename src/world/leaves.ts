@@ -164,6 +164,12 @@ export class Sprays {
       shader.fragmentShader='varying vec3 vein;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           vec4 cutout=texture2D(map,vMapUv);
+          // Card corners several metres from their trunks can cross
+          // a free camera. Dissolve the near part in depth, leaving
+          // the far canopy whole behind the player.
+          float depth=1./max(gl_FragCoord.w,.0001);
+          float opacity=smoothstep(5.78,6.88,depth);
+          if(opacity<1.&&opacity<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
           diffuseColor.a*=cutout.a;
         `)
         .replace('#include <alphatest_fragment>',`

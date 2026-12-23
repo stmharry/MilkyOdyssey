@@ -9,6 +9,7 @@ import { FightHUD } from '../ui/fight.ts'
 import type { Adventure } from './adventure.ts'
 import { blows, chain, targetScore, type Blow } from './attacks.ts'
 import { active, reward } from './economy.ts'
+import { stopName } from './travel.ts'
 import { Trial } from './trial.ts'
 import { Enemy } from './enemy.ts'
 import { prose } from './director.ts'
@@ -134,7 +135,7 @@ export class Combat {
     const g=this.game
     if(this.boss)return
     if(!this.canBegin()){
-      this.signal('先擊退鐘野附近的守衛',2.2)
+      this.signal(g.here?'先擊退封印附近的守衛':'先擊退鐘野附近的守衛',2.2)
       const next=this.foes.filter(e=>e.alive&&distance(e.home,this.arena.center)<this.arena.radius+1)
         .sort((a,b)=>distance(a.position,g.motor.position)-distance(b.position,g.motor.position))[0]
       if(next)this.lock=next
@@ -151,7 +152,7 @@ export class Combat {
     g.audio.play('boss');g.effects.burst('bell',root.position,root.rotation.y,2.2)
     g.director.begin(root,again?[
       prose('鐘野　｜　回聲試煉','這一次裡面是空的。裡面的回音說，它不這麼認為。','boss'),
-    ]:[
+    ]:g.here?g.village.battleLines:[
       prose('鐘野　｜　初鳴','草地一沉。埋在土裡的村鐘站了起來，輕輕抖掉背上的苔蘚。','boss'),
       prose(boss.name,'鐘腹裡傳來細小的抓撓聲。先擊破外殼，聽清楚裡面的動靜。','boss'),
     ],()=>{
@@ -160,7 +161,7 @@ export class Combat {
       this.lock=boss;this.danger=5
       this.lastMusic=''
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
-      this.signal('紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
+      this.signal(g.here?'避開紅光　·　趁破勢使出終式':'紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
     },2.59)
   }
   clear(removeAll=false) {
@@ -176,6 +177,7 @@ export class Combat {
       for(const c of this.crates){this.game.camera.forget(c.model);disposeTree(c.model)}
       this.crates=[]
     }
+    this.lure=undefined
     this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.stopped=0
     this.danger=this.comboWindow=this.comboTimer=this.skillTime=this.hits=this.red=this.winAt=0
     this.queued=this.skillBuffer=this.counter=this.breakWindow=0
@@ -271,7 +273,7 @@ export class Combat {
     const g=this.game
     this.defeated=true;g.audio.play('defeat')
     g.ui.screen('paused',g.input)
-    g.ui.panel('defeat','暫歇一刻','白河仍在等你',`<article><p>鐘聲把你震回了風起坡。收集的物品、委託和蛙幣都還在。</p></article>${option('return','回到風起坡','home')}`,'return')
+    g.ui.panel('defeat','暫歇一刻',g.place,`<article><p>旅伴扶著你，一起往回走。收集的物品、委託和蛙幣都還在。</p></article>${option('return','回到'+stopName[g.here],'home')}`,'return')
   }
   vanquished(foe:Enemy) {
     const g=this.game,isBoss=foe.boss
@@ -322,6 +324,7 @@ export class Combat {
   }
   private connect(kind:Blow) {
     const g=this.game,m=g.motor
+    g.village.event(kind)
     const spec=blows[kind],strong=['heavy','finish','air','skill','rise'].includes(kind)
     if(kind==='skill'&&g.saveData.lead!=='frog'){
       g.party.cast(g.saveData.lead,false)
@@ -449,11 +452,11 @@ export class Combat {
     }
     if(!dodge&&!fused)this.advance(playerTime,dx,dz)
     const before=m.roll
-    const rapid=active(g.saveData,2,1)
+    const rapid=active(g.saveData,2,1)||g.party.has('rabbit')
     const speed=this.active?2.58:this.charge>.36?3.24:6.32*(rapid?1.12:1)
     m.update(playerTime,{
       x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
-      speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
+      canGlide:g.party.has('rooster'),doubleJump:g.party.has('rabbit'),speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })
     if(!before&&m.roll>0){
       for(const foe of this.foes)if(foe.testDodge())break
@@ -479,10 +482,15 @@ export class Combat {
         this.boss=undefined
         this.health=this.maxHP
         if(this.trial)g.ui.toast(this.trial.result,5100)
+        else if(g.here){
+          this.danger=0
+          g.village.won()
+        }
         else g.ui.toast('鐘野恢復寧靜　·　村鐘上傳來三聲輕響',3e3)
         this.trial=undefined
       }
     }
+    if(g.ui.mode!=='playing')return
     if(!this.activeFight&&this.health<this.maxHP)this.health=Math.min(this.maxHP,this.health+dt*7)
     if(this.activeFight)this.tutorial=Math.max(0,this.tutorial-real)
     const music=this.boss?.alive?'boss':this.danger>0?'battle':'explore'

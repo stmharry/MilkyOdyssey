@@ -2,9 +2,41 @@
 const version = '__CACHE__'
 const assets = __ASSETS__
 const integrity = __INTEGRITY__
+const routes = __ROUTES__
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
+
+// A terrain module and its quest module are one offline unit. Cache the
+// full pair with integrity. Parallel dynamic imports share a single fetch.
+const preparing = new Map()
+function prepare(id,cache){
+  if(preparing.has(id))return preparing.get(id)
+  const batch=(async()=>{
+    const group=routes[id]
+    const matches=await Promise.all(group.map(([file])=>cache.match(new URL(file,base))))
+    if(matches.every(Boolean))return
+    const requests=group.map(([file,integrity])=>new Request(new URL(file,base),{
+      integrity,cache:'no-cache',credentials:'same-origin',
+    }))
+    await cache.addAll(requests)
+  })().finally(()=>preparing.delete(id))
+  preparing.set(id,batch)
+  return batch
+}
+self.addEventListener('message',event=>{
+  if(event.data?.type!=='journey'||!event.ports[0])return
+  event.waitUntil((async()=>{
+    const port=event.ports[0]
+    try{
+      const cache=await caches.open(version)
+      const id=String(event.data.region)
+      if(!Object.hasOwn(routes,id))throw Error()
+      await prepare(id,cache)
+      port.postMessage(true)
+    }catch{port.postMessage(false)}
+  })())
+})
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -22,6 +54,14 @@ self.addEventListener('install', event => {
       try{await cache.addAll(files(false))}catch{
         // A stale HTTP entry must not block a valid release indefinitely.
         await cache.addAll(files(true))
+      }
+      // Retain the user's previous offline journey through an update.
+      // Never install later regions for a first-time visitor.
+      const previous=(await caches.keys()).filter(k=>k.startsWith(scopePrefix)&&k!==version).at(-1)
+      if(previous){
+        const used=new Set((await (await caches.open(previous)).keys()).map(req=>
+          new URL(req.url).pathname.match(/\/assets\/region-(\d+)-/)?.[1]).filter(Boolean))
+        for(const id of used)if(routes[id])await prepare(id,cache)
       }
     }catch(error){
       await caches.delete(version)
@@ -61,6 +101,17 @@ self.addEventListener('fetch', event => {
     const cache=await caches.open(version)
     const cached=await cache.match(url,{ignoreSearch:true})
     if(cached)return cached
+    const id=Object.keys(routes).find(i=>routes[i].some(([name])=>name===path))
+    if(id){
+      try{
+        await prepare(id,cache)
+        return await cache.match(url,{ignoreSearch:true})||Response.error()
+      }catch{
+        // Storage quotas can prevent caching. Return only verified bytes.
+        const [,integrity]=routes[id].find(([name])=>name===path)
+        return fetch(request,{integrity})
+      }
+    }
     // A tab can already have the previous HTML when clients.claim() runs.
     // Look up its content-hashed modules before trying the new deployment.
     if(path.startsWith('assets/')&&!assets.includes(path)){
