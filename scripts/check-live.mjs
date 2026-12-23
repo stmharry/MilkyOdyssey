@@ -25,6 +25,7 @@ for (let i=0;i<files.length;i+=3)await Promise.all(files.slice(i,i+3).map(async 
   const bytes=Buffer.from(await res.arrayBuffer())
   assert.equal(hash(bytes),hash(readFileSync('dist/'+path)),path)
   if(path.endsWith('.js'))assert.match(res.headers.get('content-type'),/javascript/)
+  if(path.endsWith('.wasm'))assert.match(res.headers.get('content-type'),/^application\/wasm(?:$|;)/i)
   completed++
 }))
 console.log(live.id,home.url,completed,'deployed assets match the build and executable MIME types')

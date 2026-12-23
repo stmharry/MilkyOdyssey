@@ -1,4 +1,5 @@
-import { el,option } from '../ui/shell.ts'
+import { Offline } from './offline.ts'
+import { option } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
 import type { Region } from '../world/region.ts'
 import type { Adventure } from './adventure.ts'
@@ -21,7 +22,7 @@ const subtitles=['清晨的河是白色的','忘記叫醒太陽的鳥','風沙�
 export class Travel {
   busy=false
   private cache=new Map<number,Passage>()
-  private downloading=false
+  readonly offline=new Offline(()=>this.s.region)
   constructor(private g:Adventure){}
   get s(){return this.g.saveData}
   get current(){return this.g.world.land.id}
@@ -39,34 +40,6 @@ export class Travel {
     const result={region,chapter}
     this.cache.set(i,result)
     return result
-  }
-  private reserve(i:number){
-    return new Promise<void>((resolve,reject)=>{
-      const sw=navigator.serviceWorker?.controller
-      if(!sw)return reject()
-      const channel=new MessageChannel()
-      const timeout=setTimeout(()=>{channel.port1.close();reject()},20000)
-      channel.port1.onmessage=e=>{
-        clearTimeout(timeout);channel.port1.close()
-        if(e.data===true)resolve()
-        else reject()
-      }
-      sw.postMessage({type:'journey',region:i},[channel.port2])
-    })
-  }
-  async preload(){
-    if(this.downloading||!navigator.serviceWorker?.controller)return
-    this.downloading=true
-    try{
-      for(let i=1;i<regions.length;i++){
-        if(!ready(i))continue
-        if(this.g.ui.page==='routes')el('provision').textContent='準備中　'+regions[i]
-        await this.reserve(i)
-      }
-      if(this.g.ui.page==='routes')el('provision').textContent='已備妥目前的旅程'
-    }catch{
-      if(this.g.ui.page==='routes')el('provision').textContent='重新連線後，請重新開啟遊戲再試。'
-    }finally{this.downloading=false}
   }
   open(){
     const g=this.g
@@ -88,12 +61,13 @@ export class Travel {
     g.ui.panel('routes','山河驛路','第 '+this.s.run+' 趟旅程',`
       <div class="waystops">${routes}</div>
       <p class="dim">${g.fight.activeFight?'先脫離戰鬥，再使用驛路。':'旅程由區域入口開始。第一次前往新地方，需要網路連線。'}</p>
-      ${navigator.serviceWorker?.controller?`<div id="provision">${option('provision','準備離線旅程','map')}</div>`:''}`,'menu')
+      ${this.offline.markup()}`,'menu')
+    void this.offline.refresh()
   }
   command(id:string){
     if(this.busy)return true
     if(id==='routes'){this.open();return true}
-    if(id==='provision'){void this.preload();return true}
+    if(id==='provision'){void this.offline.prepare();return true}
     if(id==='reconnect'){location.reload();return true}
     if(id==='reopen'){this.g.ui.screen('title',this.g.input);return true}
     if(id.startsWith('ride:')){void this.go(Number(id.split(':')[1]));return true}

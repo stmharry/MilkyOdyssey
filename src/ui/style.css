@@ -78,6 +78,8 @@ h1,h2,h3,h4,p{margin:0}
 .touch #guide{bottom:auto;top:calc(var(--top) + var(--round) + 13px);max-width:65vw}
 #toast,#alert{position:absolute;z-index:15;left:50%;transform:translateX(-50%);pointer-events:none;top:22%;font:600 clamp(14px,2.4vmin,19px)/1.6 var(--serif);width:max-content;max-width:84%;text-align:center;letter-spacing:.09em;padding:.45em 2.35em;background:linear-gradient(90deg,transparent,#112831df 14%,#112831df 86%,transparent);text-shadow:var(--shadow);color:#fff2c1;animation:appear .24s ease both}
 #alert{top:auto;bottom:var(--bottom);color:#ffdfb5;background:#542c2be8;font-size:14px}
+#alert:has(button){display:flex;align-items:center;justify-content:center;gap:1em;padding:.28em .42em .28em 1em;border-radius:9px;letter-spacing:.01em;max-width:min(88%,560px)}
+#alert button{pointer-events:auto;background:#ffebc4;color:#562a24;padding:.4em .81em;min-height:40px;flex-shrink:0;border-radius:6px}
 #overlay{z-index:10;display:grid;place-items:center;background:#0719248c;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:var(--top) var(--right) var(--bottom) var(--left);animation:appear .18s ease both}
 .panel{background:linear-gradient(149deg,#244649fa,#112730fa 65%,#152f36fa);box-shadow:0 15px 65px #07101573,inset 0 0 0 4px #173237,inset 0 0 0 5px #e2c18340;border:1px solid #c3b58899;border-radius:12px;max-width:100%;max-height:100%;width:min(540px,100%);padding:clamp(17px,3.3vmin,30px);display:flex;flex-direction:column;overflow:hidden}
 #head{display:flex;align-items:center;justify-content:space-between;gap:1em;margin-bottom:clamp(8px,2vmin,19px)}

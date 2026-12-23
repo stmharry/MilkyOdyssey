@@ -102,6 +102,7 @@ export class Journal {
   data=fresh()
   error=''
   protected=false
+  stale=false
   private leaving=false
   // Compare the active key verbatim, even when data came from a migrated backup.
   private expected:string|null=null
@@ -131,7 +132,7 @@ export class Journal {
   }
   private changed(live:string|null){
     if(live===this.expected)return false
-    this.protected=true
+    this.protected=this.stale=true
     this.error='這個分頁的進度已過期，請重新開啟遊戲。'
     if(live){
       try{

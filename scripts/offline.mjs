@@ -33,6 +33,12 @@ for(const path of all){
   total+=file.length
   gzip+=Math.min(file.length,gzipSync(file).length)
 }
+const binaries=assets.filter(p=>p.endsWith('.wasm'))
+if(binaries.length!==1||!binaries[0].includes('rapier_wasm3d_bg-'))throw new Error('Expected a single Rapier WebAssembly module')
+if(!readFileSync('dist/'+binaries[0]).equals(readFileSync('node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm')))throw new Error('Rapier binary differs from the installed package')
+if(readFileSync('dist/index.html','utf8').includes(binaries[0]))throw new Error('WebKit can download a preloaded WASM file twice')
+const physics=assets.find(p=>/^assets\/physics-[^/]+\.js$/.test(p))
+if(!physics||!readFileSync('dist/'+physics,'utf8').includes(binaries[0]))throw new Error('Missing physics URL in the packaged initializer')
 if(materials.size)throw new Error('Scene texture missing from build')
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
 if(!readFileSync('dist/index.html','utf8').includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')

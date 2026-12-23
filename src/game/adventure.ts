@@ -30,7 +30,7 @@ import type { Locality } from './locality.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { Workshop } from '../ui/workshop.ts'
 import { reward,unclaimed } from './economy.ts'
-import { Journal } from './save.ts'
+import { Journal, SAVE_KEY } from './save.ts'
 
 const DT=1/60
 export class Adventure {
@@ -102,15 +102,25 @@ export class Adventure {
     this.configure()
     this.ui.alert(this.book.error)
     this.ui.screen('title',this.input)
+    const checkSave=()=>{
+      if(!this.book.checkForChanges())return
+      if(this.ui.mode==='playing'&&!this.travel.busy)this.pause()
+      this.storageWarning()
+    }
+    addEventListener('storage',event=>{
+      if(event.key===SAVE_KEY||event.key===null)checkSave()
+    })
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
         this.display.pace.pause()
         if(this.ui.mode==='playing')this.pause()
-        this.save();this.audio.pause(true)
-      }else{this.last=0;this.audio.pause(false)}
+        else if(this.ui.mode!=='title')this.save()
+        this.audio.pause(true)
+      }else{checkSave();this.last=0;this.audio.pause(false)}
     })
-    addEventListener('pagehide',()=>{this.save();this.audio.pause(true)})
-    addEventListener('pageshow',()=>{this.last=0;this.audio.pause(false)})
+    // Leaving an idle title must not claim an active journey from another tab.
+    addEventListener('pagehide',()=>{if(this.ui.mode!=='title')this.save();this.audio.pause(true)})
+    addEventListener('pageshow',()=>{checkSave();this.last=0;this.audio.pause(false)})
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault();this.save();this.ui.alert('正在恢復畫面，進度已保留。')
     })
@@ -196,7 +206,15 @@ export class Adventure {
     this.saveData.seconds+=Math.floor(this.played)-Math.floor(this.played-this.elapsedSinceSave)
     this.elapsedSinceSave=0
     this.nextSave=this.played+7
-    if(!this.book.write())this.ui.alert(this.book.error)
+    if(!this.book.write())this.storageWarning()
+  }
+  private storageWarning(){
+    this.ui.alert(this.book.error)
+    if(!this.book.stale)return
+    const reload=document.createElement('button')
+    reload.dataset.do='reconnect'
+    reload.textContent='讀取新進度'
+    el('alert').appendChild(reload)
   }
   private elapsedSinceSave=0
   status(){
@@ -216,7 +234,8 @@ export class Adventure {
     }
     const state=this.saveData
     this.ui.panel('menu','旅途手札',`${this.place}　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
-      option('close','繼續旅程','play'),option('map','區域地圖','map'),
+      this.book.stale?option('reconnect','讀取新進度','book'):'',
+      option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play'),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
       option('journal','委託與回憶','scroll'),
       this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
@@ -234,7 +253,10 @@ export class Adventure {
       this.draw(0)
     }
     switch(id){
-      case 'begin':this.start();break
+      case 'begin':
+        if(this.book.stale)location.reload()
+        else this.start()
+        break
       case 'sound':this.saveData.settings.sound=!this.saveData.settings.sound;this.configure();this.save();break
       case 'fullscreen':
         if(document.fullscreenElement)void document.exitFullscreen()
@@ -251,7 +273,10 @@ export class Adventure {
         break
       }
       case 'lock':this.fight.toggle();break
-      case 'settings':this.ui.settings(this.saveData.settings,this.display.snapshot());break
+      case 'settings':
+        this.ui.settings(this.saveData.settings,this.display.snapshot(),this.travel.offline.markup())
+        void this.travel.offline.refresh()
+        break
       case 'controls':this.ui.controls();break
       case 'changes':this.ui.changes();break
       case 'menu':case 'map':this.pause(id);break

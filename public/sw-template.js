@@ -25,7 +25,31 @@ function prepare(id,cache){
   return batch
 }
 self.addEventListener('message',event=>{
-  if(event.data?.type!=='journey'||!event.ports[0])return
+  if(!event.ports[0])return
+  if(event.data?.type==='inventory'||event.data?.type==='restore'){
+    event.waitUntil((async()=>{
+      const port=event.ports[0]
+      try{
+        const cache=await caches.open(version)
+        const urls=new Set((await cache.keys()).map(request=>request.url))
+        const has=file=>urls.has(new URL(file,base).href)
+        if(event.data.type==='restore'){
+          // A browser may evict only part of this installation. Replace
+          // missing files with bytes belonging to this exact release.
+          const missing=assets.flatMap((file,i)=>has(file)?[]:[new Request(new URL(file,base),{
+            integrity:integrity[i],cache:'reload',
+          })])
+          if(missing.length)await cache.addAll(missing)
+          port.postMessage(true)
+          return
+        }
+        const stored=Object.keys(routes).filter(i=>routes[i].every(([file])=>has(file))).map(Number)
+        port.postMessage({version,village:assets.every(has),stored})
+      }catch{port.postMessage(null)}
+    })())
+    return
+  }
+  if(event.data?.type!=='journey')return
   event.waitUntil((async()=>{
     const port=event.ports[0]
     try{

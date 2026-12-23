@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 聽步出拳 · v0.7.5
+## 輕裝上路 · v0.7.6
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -46,7 +46,9 @@
 
 蓄力時留意角色旁的光弧。過了刻度可出重拳，頂端亮起時力道最大。跳躍鍵也可以邊按邊轉鏡頭。支援震動的手機或手把可在設定裡開啟戰鬥震動。
 
-遊戲以瀏覽器的本機儲存空間自動存檔，無需註冊。首次載入請保持連線直到快取完成。清除網站資料、使用無痕瀏覽或更換瀏覽器會影響存檔。
+遊戲以瀏覽器的本機儲存空間自動存檔，無需註冊。首次載入請保持連線。開啟「遊戲設定」可查看已儲存的離線區域，或選「備妥全部區域」一次下載七地。離線前請先確認顯示「全境可離線遊玩」。
+
+同一份進度請在一個分頁裡遊玩。若在較舊的分頁看到過期提醒，選「讀取新進度」就會重開遊戲。清除網站資料、使用無痕瀏覽或更換瀏覽器會影響存檔。
 
 ## Development
 
@@ -75,6 +77,10 @@ Run `node tests/handling.mjs` to drive two simultaneous touch identifiers, hold,
 For production checks, `ZONE=6 node tests/crossing.mjs` exercises the last region's stream, cache, map and offline return trip. Substitute 1 through 5 for the other destinations. `node tests/plus.mjs` starts with a completed save in a temporary browser profile, goes offline, declines the first confirmation and switches between two journeys. Both tests accept the site URL as an optional argument. Set `WEBKIT_BIN` to use a compatible Playwright WebKit launch script.
 
 Run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/festival.mjs` after the lantern walk to carry the last save onto the bridge, replay the night, equip the gift, visit the forest, and return. Use `LIGHTS=3 CHOICE=2 LOGIC_ONLY=1 node tests/festival.mjs` to try the earliest invitation separately. In a production preview, `node tests/bridge.mjs` takes a family of seventeen offline on the bridge and checks the chosen note, gift and time of day after a reload.
+
+The production build streams Rapier’s original WebAssembly binary alongside the terrain textures. An extra HTML preload can make WebKit fetch it twice. The Vite plugin checks it against the embedded bytes in the pinned package before passing its URL to the packaged initializer. Development and Node.js keep using the original compatibility module. If the initializer changes, inspect the new package before updating the guard.
+
+Run `LOGIC_ONLY=1 node tests/menus.mjs` for keyboard and controller focus, scrolling and settings. `LOGIC_ONLY=1 node tests/tabs.mjs` opens a second browser tab to check stale writes and recovery. In the production preview, `node tests/supply.mjs` preloads the seven areas on the title screen, deletes one cached response in an isolated profile, repairs the chapter and launches offline. `node tests/transfer.mjs` checks the initial transfer and offline copy. `node tests/wasm.mjs` counts requests at a test server under two cache policies. Set `WEBKIT_BIN` for the WebKit run.
 
 Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
 

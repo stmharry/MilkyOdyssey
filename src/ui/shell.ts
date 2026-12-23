@@ -106,7 +106,7 @@ export class Shell {
     el('content').scrollTop=0
     this.navigation.restore(id)
   }
-  settings(s:Settings,snapshot:ReturnType<Display['snapshot']>) {
+  settings(s:Settings,snapshot:ReturnType<Display['snapshot']>,offline='') {
     const levels=['自動','省電','平衡','精緻']
     const {count,fps,p95,width,height,quality,capped}=snapshot
     const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms${capped?'<br>自動調節　·　目標 30 fps':''}</output>`:''
@@ -122,6 +122,7 @@ export class Shell {
       ${toggle('haptics','戰鬥震動（支援的裝置）')}
       ${toggle('sound','開啟音效與音樂')}
       ${range('music','音樂音量')}${range('effects','音效音量')}
+      ${offline}
       ${option('controls','操作說明','compass')}
       ${option('changes','版本紀錄','scroll')}
     `,this.mode==='title'?'close':'menu')
@@ -134,7 +135,7 @@ export class Shell {
       <p>攻擊命中、格擋、瞬隙會累積默契。支援鍵外圈滿了，在敵人身旁點亮起的 ${icon('fusion')} 使出合鳴技。夥伴不同，招式也會變化。</p>
       <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按住滑鼠右鍵拖曳，鬆開打出蓄力拳。按 V 鎖定滑鼠，C 重設視角。</p>
       <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，R 同伴支援，G 合鳴，T 邀請任務夥伴，F 鎖定，E 互動，M 地圖，Esc 旅途手札。選單中用方向鍵或 Tab 移動，左右鍵調整設定，Page Up、Page Down 捲動內容。</p>
-      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，Y 技能，LB 同伴支援，LT 合鳴，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。行走時按方向鍵右邀請任務夥伴。選單用方向鍵移動，左右調整設定，A 確認，B 返回，右搖桿捲動內容。</p>
+      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 或 RT 出拳，長按配合右搖桿瞄準。Y 技能，LB 同伴支援，LT 合鳴，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。行走時按方向鍵右邀請任務夥伴。選單用方向鍵移動，左右調整設定，A 確認，B 返回，右搖桿捲動內容。</p>
       </article>`,this.page==='settings'||this.mode==='title'?'settings':'menu')
   }
   changes() {

@@ -31,6 +31,19 @@ try{
   const docStats=await page.evaluate(()=>performance.getEntriesByType('navigation')
     .concat(performance.getEntriesByType('resource')).filter(r=>r.name.startsWith(location.origin))
     .map(r=>({path:new URL(r.name).pathname.split('/').at(-1),encoded:r.encodedBodySize,transfer:r.transferSize})))
+  const physics=expected.assets.find(f=>f.endsWith('.wasm'))
+  if(physics){
+    const wasm=docStats.filter(r=>physics.endsWith('/'+r.path))
+    assert.equal(wasm.length,1,'WebAssembly should load once')
+    assert.equal(rows.filter(r=>!r.worker&&r.url===physics).length,1,'duplicate browser WebAssembly request')
+    const cached=await page.evaluate(async({key,physics})=>{
+      const res=await (await caches.open(key)).match(new URL(physics,location.href))
+      return [res.headers.get('content-type'),(await res.arrayBuffer()).byteLength]
+    },{key,physics})
+    assert.match(cached[0],/^application\/wasm(?:$|;)/i)
+    assert.equal(cached[1],readFileSync('dist/'+physics).length)
+    console.log('Streamed once, stored offline',wasm[0],cached)
+  }
   const total=rs=>rs.reduce((n,r)=>n+(r.bytes??0),0)
   const worker=rows.filter(r=>r.worker)
   const unknown=rows.filter(r=>r.bytes===null).length

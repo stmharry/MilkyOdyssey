@@ -16,7 +16,10 @@
 .waystop small{display:block;color:#c5d8cf;font:normal .75em/1.6 system-ui,Text,sans-serif;letter-spacing:.05em}
 .waystop.here{background:linear-gradient(90deg,#e7cd8821,transparent);opacity:1}
 .waystop.here i{color:#14383b;background:var(--gold)}
-#provision{color:#f4d99e}
+#provision{color:#f4d99e;margin:.7em 0;font-size:.93em}
+#provision output{display:block;padding:.68em .5em}
+#provision button{font-size:1em;margin:0}
+#provision[data-count="7"] output{color:#b8eacc}
 @media(prefers-reduced-motion:reduce){.passage svg{animation:none}}
 #overlay[data-page=map] .panel{width:min(720px,100%)}
 .atlasOpen{padding:.62em .88em;border-radius:6px;border:1px solid #edd4987d;color:var(--gold);background:#3d503f6e;min-height:44px}

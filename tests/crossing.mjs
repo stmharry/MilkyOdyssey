@@ -72,6 +72,7 @@ try{
   assert.ok((await cached()).every(p=>!/\/region-\d+-/.test(p)))
   console.log('Opening transfer contains zero streamed regions',manifest.id)
   await roads()
+  await page.locator('#provision[data-count="1"]').waitFor()
   if(!process.env.WEBKIT_BIN&&!process.env.FAST){
     const start=await save()
     closed=true
@@ -120,8 +121,11 @@ try{
   await check(zone)
   await ctx.setOffline(false)
   await roads()
+  await page.locator('#provision[data-count="2"]').waitFor()
+  assert.ok((await page.locator('#provision output').textContent()).includes(badges[zone]))
   await pick('provision')
   await page.waitForFunction(()=>document.getElementById('provision').innerText.includes('已備妥'))
+  await page.locator('#provision[data-count="7"]').waitFor()
   const complete=await cached()
   for(const path of manifest.streamed)assert.ok(complete.includes(root+path),path)
   console.log('Offline resume, return trip, manual cache passed',root,badges[zone],reloaded.at,complete.length)
