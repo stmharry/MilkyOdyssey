@@ -1,4 +1,4 @@
-import{a as e,m as t,p as n,t as r}from"./mesh-DfXYZo-F.js";import{F as i,L as a,P as o,R as s,T as c,U as l,V as u,X as d,d as f,et as p,o as m,ot as h,v as g,x as _,y as v}from"./three-CuNbATcN.js";import{g as y,m as b,n as x,r as S}from"./index-DlJxxlQ8.js";function C(){let e=new _,t={value:0},r=n(17044),i=new o(new u(110,110),new d({uniforms:{time:t},side:2,depthWrite:!0,vertexShader:`varying vec3 world;
+import{a as e,m as t,p as n,t as r}from"./mesh-DfXYZo-F.js";import{F as i,L as a,P as o,R as s,T as c,U as l,V as u,X as d,d as f,et as p,o as m,ot as h,v as g,x as _,y as v}from"./three-CuNbATcN.js";import{g as y,m as b,n as x,r as S}from"./index-Cv0xYbRL.js";function C(){let e=new _,t={value:0},r=n(17044),i=new o(new u(110,110),new d({uniforms:{time:t},side:2,depthWrite:!0,vertexShader:`varying vec3 world;
       void main(){
         vec4 p=modelMatrix*vec4(position,1.);
         world=p.xyz;
