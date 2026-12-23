@@ -16,6 +16,7 @@ import { chart } from '../ui/map.ts'
 import { Dew } from './dew.ts'
 import { Director } from './director.ts'
 import { Village } from './village.ts'
+import { Combat } from './combat.ts'
 import { Journal } from './save.ts'
 
 const DT=1/60
@@ -35,15 +36,13 @@ export class Adventure {
   book=new Journal()
   village:Village
   director:Director
+  fight:Combat
   dew:Dew
   elapsed=0
   played=0
   last=0
   accumulator=0
   nextSave=7
-  punchTime=0
-  punchSide=1
-  punchQueue=false
   guided=false
   private look=new T.Vector3()
   constructor(canvas:HTMLCanvasElement) {
@@ -67,6 +66,7 @@ export class Adventure {
     this.director=new Director(this)
     this.village=new Village(this)
     scene.add(this.village.root)
+    this.fight=new Combat(this)
     el('ui').addEventListener('input',e=>{
       const node=e.target as HTMLInputElement
       const key=node.dataset.pref
@@ -153,13 +153,15 @@ export class Adventure {
         else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
         break
       case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
-      case 'interact':if(this.ui.mode==='playing')this.village.active?.use();break
+      case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.active?.use();break
+      case 'lock':this.fight.toggle();break
       case 'settings':this.ui.settings(this.saveData.settings);break
       case 'controls':this.ui.controls();break
       case 'changes':this.ui.changes();break
       case 'menu':case 'map':this.pause(id);break
       case 'center':this.camera.reset(this.motor.facing-Math.PI);break
       case 'return':
+        this.fight.clear()
         this.motor.reset(this.world.land.spawn);this.camera.reset();this.effects.clear()
         this.ui.screen('playing',this.input);this.save();break
       case 'close':
@@ -170,7 +172,7 @@ export class Adventure {
         this.motor.reset(this.world.land.spawn)
         this.hero.root.rotation.y=-.977
         this.effects.clear()
-        this.punchQueue=false;this.punchTime=0
+        this.fight.clear()
         this.audio.scene(0,'title')
         this.ui.screen('title',this.input)
         document.querySelector('.begin span')!.textContent='繼續旅程'
@@ -201,21 +203,18 @@ export class Adventure {
   }
   simulate(dt:number) {
     const m=this.motor,h=this.input,c=this.camera
-    this.village.near(m.position)
-    if(h.pressed('interact')&&this.village.active){this.village.active.use();return}
+    if(this.fight.boss||this.fight.foes.some(e=>e.aggro&&e.position.distanceToSquared(m.position)<20)){
+      this.village.active=undefined
+      el('interact').hidden=true
+    }
+    else this.village.near(m.position)
+    if(!el('interact').hidden&&!this.fight.boss&&h.pressed('interact')&&this.village.active){this.village.active.use();return}
     this.played+=dt
     this.elapsedSinceSave+=dt
     const dx=h.x*Math.cos(c.yaw)+h.z*Math.sin(c.yaw)
     const dz=h.z*Math.cos(c.yaw)-h.x*Math.sin(c.yaw)
-    if(h.pressed('attack'))this.punchQueue=true
-    if(this.punchTime>0)this.punchTime=Math.max(0,this.punchTime-dt)
-    if(this.punchQueue&&this.punchTime<=0){
-      this.punchQueue=false;this.punchTime=.346;this.punchSide*=-1
-      this.audio.play('punch')
-      this.effects.burst('slash',m.position,m.facing,.79)
-    }
-    m.update(dt,{x:dx,z:dz,jump:h.pressed('jump'),jumpHeld:h.held('jump'),dodge:h.pressed('dodge'),
-      speed:this.punchTime>.12?3.2:6.32})
+    this.fight.step(dt,dx,dz)
+    if(this.ui.mode!=='playing')return
     this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
       this.audio.play('coin')
       this.effects.burst('coin',pos)
@@ -278,9 +277,9 @@ export class Adventure {
       pose.stance='ponder';pose.speed=0
       pose.mouth=this.director.current?.actor==='frog'?.27+.5*Math.abs(Math.sin(t*14)):0
     }else{
-      this.camera.follow(dt,m,this.physics,undefined,this.saveData.settings.reduced)
+      this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
       this.hero.root.rotation.y=m.facing
-      pose.punch=this.punchSide*Math.sin(Math.PI*clamp(this.punchTime/.346))**2
+      Object.assign(pose,this.fight.pose)
     }
     this.hero.root.visible=this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55
     this.shadow.visible=this.hero.root.visible
@@ -295,7 +294,8 @@ export class Adventure {
     this.world.update(t,p,d.camera,d.quality,dt)
     this.life.update(t)
     this.village.animate(t,dt)
-    this.effects.update(dt,d.camera)
+    this.fight.animate(dt)
+    this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
     d.draw()
   }

@@ -1,0 +1,50 @@
+#fight,#fight:before,#fight:after{position:absolute;inset:0;pointer-events:none}
+#fight:before,#fight:after{content:"";z-index:-1}
+#fight:before{opacity:var(--hit,0);box-shadow:inset 0 0 12vmin 2vmin #ff3826c7}
+#fight:after{opacity:var(--slow,0);background:radial-gradient(ellipse at center,transparent 56%,#7cffff50);box-shadow:inset 0 0 4vmin #53e3f69e}
+.battle #objective,.battle #guide,.battle #waypoint{display:none}
+.battle #status{opacity:.77}
+.battle .place{padding:.21em .88em .21em .42em;font-size:clamp(12px,1.9vmin,17px);min-height:25px}
+.battle #interact{bottom:24%}
+.gauge{height:clamp(7px,1vmin,11px);border-radius:3px;background:#11272dbf;box-shadow:0 1px 4px #10282857;overflow:hidden;outline:1px solid #ffe9a8a8}
+.gauge i{display:block;transform-origin:left center;width:100%;height:100%;background:linear-gradient(180deg,#ffac76,#dd4c32);transition:transform .12s}
+.gauge.guard{height:3.3px;margin-top:3px;outline-color:#17273384}
+.gauge.guard i{background:#ffe3a6}
+#boss{position:absolute;left:50%;top:var(--top);transform:translateX(-50%);width:min(34vw,520px);text-align:center;pointer-events:none}
+#boss strong{display:block;margin-bottom:.35em;font:600 clamp(15px,2.4vmin,21px)/1.4 var(--serif);color:#fff5db;text-shadow:0 1px 4px #100d1c,0 0 10px #12151c;letter-spacing:.14em}
+#vitals{position:absolute;top:calc(var(--top) + var(--round) + 2.6em);left:var(--left);width:min(28vw,218px);font-size:clamp(11px,1.8vmin,15px);text-align:left;text-shadow:0 1px 3px #14202a,0 0 6px #15212a;color:#fff8e6}
+.battle #vitals{top:calc(var(--top) + 34px)}
+#vitals span{margin-left:4px;line-height:2}
+#vitals .gauge i{background:linear-gradient(180deg,#98ffb0,#42bb7f)}
+#vitals .gauge i.shielded{background:#8bfff9}
+#signal,#battleHint{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--top) + 4.36em);color:#fff8d9;width:max-content;max-width:78vw;padding:.37em 2.8em;line-height:1.45;text-align:center;background:linear-gradient(90deg,transparent,#482224d4 20%,#482224d4 80%,transparent);font:600 clamp(13px,2.36vmin,19px) var(--serif);letter-spacing:.068em;text-shadow:0 1px 3px #181018}
+#battleHint{top:auto;bottom:var(--bottom);font-size:clamp(12px,2vmin,16px);background:#142832bb;border-radius:30px;padding:.67em 1.3em;max-width:76vw}
+.touch #battleHint{bottom:auto;top:var(--top);max-width:40vw}
+#combo{position:absolute;top:34%;left:var(--left);font:600 clamp(13px,2.16vmin,18px) var(--serif);color:#fff3b1;text-shadow:0 2px 5px #351a22,0 0 11px #563519}
+#combo strong{font:italic bold 2.14em Georgia,serif}
+#focus,.tag,.pop{position:absolute;transform:translate(-50%,-50%);color:#fff8c1}
+#focus svg{width:clamp(35px,6.1vmin,59px);height:auto;stroke-width:1.15;filter:drop-shadow(0 1px 3px #3c201687)}
+.tag{width:clamp(49px,8vmin,88px)}
+.tag .gauge{height:5px}
+.tag .guard{height:2px;margin-top:2px}
+.pop{font:bold clamp(20px,3.5vmin,35px) Georgia,Song,serif;text-shadow:0 2px 3px #2e1723,1px 1px 8px #3c181f99;color:#fff5dc;animation:scoreUp .83s ease-out forwards}
+.pop.strong{font-size:clamp(28px,4.6vmin,46px);color:#ffe585}
+.pop.hurt{color:#ff8a70}
+.pop.nature{color:#94ffe0}
+@keyframes scoreUp{0%{opacity:0;scale:.6}13%{opacity:1;scale:1.22}32%{scale:1}67%{opacity:1}100%{opacity:0;translate:14px -9vmin}}
+.tracking{background:#eedda3;color:#223637}
+[data-action=skill]{right:2.28em;bottom:.18em}
+.action[data-remain]:not([data-remain=""]) svg{opacity:.13}
+.action[data-remain]:after{content:attr(data-remain);position:absolute;inset:0;display:grid;place-items:center;font:600 .32em system-ui,Text,sans-serif}
+.action.charging,.action.charged{border-color:#fff5c2;background:#e29526cb;box-shadow:0 0 16px #ffe294bd}
+@media(orientation:portrait){
+ #boss{top:calc(var(--top) + 5.2em);width:63vw}
+ #signal{top:calc(var(--top) + 10.3em)}
+ .touch #battleHint{top:calc(var(--top) + 6.7em);max-width:80vw}
+ .battle .place small{display:none}
+}
+@media(max-width:770px) and (orientation:landscape){
+ .battle .toolbar{gap:5px}
+ .battle .toolbar [data-do=center]{display:none}
+ .battle .place small{display:none}
+}

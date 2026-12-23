@@ -207,6 +207,7 @@ export class Village {
   }
   checkEcho(){
     if(!this.book.has('mill')){this.game.ui.toast('村鐘不在。基座上有幾枚小爪印。');return}
+    if(this.book.has('echo')&&!this.book.has('boss0')){this.game.fight.invite();return}
     if(this.book.has('echo')){
       this.talk('echo',[prose('奶蛙的手札','我把繩子留在石臺上。這樣牠回來時，就知道我來過了。','prop')]);return
     }
@@ -233,9 +234,14 @@ export class Village {
     else if(!b.has('well'))goal(`敲響河、葉、風三鈴　${this.tone}/3`,bellSequence[this.tone])
     else if(!b.has('mill'))goal('在風車下詢問阿轉','mill')
     else if(!b.has('echo'))goal('查看鐘野的爪印','echo')
-    else goal('靜候鐘聲，探索村裡的木匣')
+    else if(!b.has('boss0')){
+      const waiting=this.game.fight&&!this.game.fight.canBegin()
+      goal(waiting?'擊退鐘野的守衛':'在爪印石臺喚醒村鐘','echo')
+    }else goal('鐘野已安寧，探索村裡的木匣')
+    this.get('echo').label=b.has('echo')&&!b.has('boss0')?'敲響村鐘':'查看爪印'
     this.echo.visible=true
-    this.sign.visible=b.has('mill')&&!b.has('echo')
+    this.sign.visible=b.has('mill')&&!b.has('boss0')
+    this.lastActive='@refresh'
   }
   journal(){
     return `<div id="questNotes">
@@ -254,7 +260,7 @@ export class Village {
       if(d<p.radius&&d<range){range=d;this.active=p}
     }
     const key=this.active?.id??''
-    if(this.lastActive!==key){
+    if(this.lastActive!==key||key&&el('interact').hidden){
       this.lastActive=key
       const elmt=el('interact')
       elmt.hidden=!key

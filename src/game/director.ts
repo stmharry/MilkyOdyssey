@@ -10,7 +10,7 @@ export interface Line {
   who:string
   say:string
   actor?:Role
-  shot?:'far'|'speaker'|'hero'|'summit'|'prop'
+  shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'
   choices?:Choice[]
 }
 export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
@@ -121,10 +121,10 @@ export class Director{
     this.anchor.copy(close?hero:viewSubject.position)
     this.anchor.y+=close?1.61:summit?1.44:this.actorHeight
     const delta=(summit?0:close?g.motor.facing:g.motor.facing+Math.PI)
-    const distance=(wide?6.6:summit?7.92:l.shot==='prop'?3.2:3.56)+(this.age<2?.26*(1-this.age*.5):0)
+    const distance=(l.shot==='boss'?10.35:wide?6.6:summit?7.92:l.shot==='prop'?3.2:3.56)+(this.age<2?.26*(1-this.age*.5):0)
     let angle=delta+(summit?.36:close?.472:-.54)
-    const dir=this.cam.set(Math.sin(angle),summit?-.016:wide?.37:.127,Math.cos(angle)).normalize()
-    let length=summit?distance:g.physics.clearLength(this.anchor,dir,distance)
+    const dir=this.cam.set(Math.sin(angle),l.shot==='boss'?-.018:summit?-.016:wide?.37:.127,Math.cos(angle)).normalize()
+    let length=summit||l.shot==='boss'?distance:g.physics.clearLength(this.anchor,dir,distance)
     if(!summit&&length<distance*.71){
       angle=delta+(close?-.44:.44)
       const other=new T.Vector3(Math.sin(angle),.18,Math.cos(angle)).normalize()

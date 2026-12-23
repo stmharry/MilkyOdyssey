@@ -20,6 +20,8 @@ export function groundColor(land:Land, climate:Climate,x:number,y:number,z:numbe
     const d=Math.hypot(lot.x-x,lot.z-z)
     paint.multiplyScalar(.56+.44*smooth(lot.radius*.53,lot.radius*1.15,d))
   }
+  const ring=Math.hypot(x+17,z+29)
+  if(land.id===0&&ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
   return paint
 }
 export function earth(land:Land,c:Climate) {

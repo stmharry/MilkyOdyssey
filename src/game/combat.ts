@@ -1,0 +1,437 @@
+import * as T from 'three'
+import { crate } from '../art/battle.ts'
+import type { EnemyKind } from '../art/contracts.ts'
+import type { Pose } from '../art/hero.ts'
+import { disposeTree } from '../art/mesh.ts'
+import { clamp, distance, heading, smooth, turn, type XZ } from '../engine/math.ts'
+import type { Cue } from '../engine/audio.ts'
+import { FightHUD } from '../ui/fight.ts'
+import type { Adventure } from './adventure.ts'
+import { blows, chain, targetScore, type Blow } from './attacks.ts'
+import { Enemy } from './enemy.ts'
+import { prose } from './director.ts'
+import { el, option } from '../ui/shell.ts'
+
+export interface Arena {
+  center:XZ
+  radius:number
+  foes:[EnemyKind,number,number][]
+  crates:[number,number][]
+}
+export const meadowArena:Arena={
+  center:{x:-17,z:-29},radius:10,
+  foes:[['scout',-12,-22.8],['brute',-20.4,-26.4],['caster',-23.5,-21.1],['scout',20.24,-13.7],['scout',21.2,13.7]],
+  crates:[[3.66,14.2],[-7.54,15.46],[-7.84,-10.38],[8.15,-5.65],[-16.45,-18.41],[9.03,-24.8],[14,20.8]],
+}
+
+export class Combat {
+  root=new T.Group()
+  foes:Enemy[]=[]
+  crates:{model:T.Mesh;id:string}[]=[]
+  boss?:Enemy
+  lock?:Enemy
+  lure?:T.Vector3
+  hud:FightHUD
+  health=100
+  shield=0
+  armor=0
+  danger=0
+  skillTime=0
+  tutorial=14
+  charge=0
+  hits=0
+  comboTimer=0
+  red=0
+  slowTime=0
+  stopped=0
+  flinch=0
+  immune=0
+  pose:Pose={}
+  active?:Blow
+  private progress=0
+  private index=0
+  private comboWindow=0
+  private queued=0
+  private used=false
+  private wasHeld=false
+  private heavy=false
+  private skillBuffer=0
+  private aim=0
+  private power=1
+  private counter=0
+  private wind=false
+  private finisher?:Enemy
+  private breakWindow=0
+  private lastMusic=''
+  private defeated=false
+  private winAt=0
+  private pulse=new T.Vector3()
+  private x0=new T.Vector3()
+  constructor(readonly game:Adventure, public arena:Arena=meadowArena){
+    this.hud=new FightHUD(this)
+    this.game.display.scene.add(this.root)
+    this.load()
+  }
+  load(){
+    const g=this.game,l=g.world.land
+    for(const [i,[kind,x,z]] of this.arena.foes.entries()){
+      const key=`monster${l.id}/${i}`
+      if(!g.saveData.found.includes(key))this.spawn(kind,key,{x,z})
+    }
+    for(const [i,[x,z]] of this.arena.crates.entries()){
+      const id=`crate${l.id}/${i}`
+      if(g.saveData.found.includes(id))continue
+      const model=crate()
+      model.position.set(x,l.floor(x,z),z);model.rotation.y=i*.71
+      this.root.add(model);this.crates.push({id,model})
+    }
+    this.health=this.maxHP
+  }
+  get maxHP(){return 100+this.game.saveData.skills[1]*10}
+  get altitude(){const p=this.game.motor.position;return p.y-this.game.world.land.floor(p.x,p.z)}
+  get canFinish(){return !!this.finisher?.alive&&this.finisher.state==='exposed'&&distance(this.finisher.position,this.game.motor.position)<4.55}
+  get activeFight(){return !!this.boss?.alive||this.danger>0}
+  get damageMultiplier(){return 1+this.game.saveData.skills[0]*.12}
+  spawn(kind:EnemyKind,id:string,at:XZ){
+    const foe=new Enemy(this,kind,id,at)
+    this.foes.push(foe);this.root.add(foe.root)
+    return foe
+  }
+  signal(text:string,seconds=1.6){this.hud.message(text,seconds)}
+  float(p:T.Vector3,text:string,kind='',height=1.7){this.hud.float(p,text,kind,height)}
+  soundAt(cue:Cue,source:T.Vector3,gain=1,pitch=1){
+    const g=this.game
+    const d=distance(g.motor.position,source)
+    const a=heading(g.motor.position,source)-g.camera.yaw
+    g.audio.play(cue,Math.sin(a)*.83,gain*(1-.86*smooth(2,17,d)),pitch)
+  }
+  canBegin(){
+    return !this.boss&&!this.foes.some(foe=>!foe.boss&&foe.alive&&distance(foe.home,this.arena.center)<this.arena.radius+1)
+  }
+  invite(){
+    const g=this.game
+    if(this.boss)return
+    if(!this.canBegin()){
+      this.signal('先擊退鐘野附近的守衛',2.2)
+      const next=this.foes.filter(e=>e.alive&&distance(e.home,this.arena.center)<this.arena.radius+1)
+        .sort((a,b)=>distance(a.position,g.motor.position)-distance(b.position,g.motor.position))[0]
+      if(next)this.lock=next
+      return
+    }
+    const at=this.arena.center
+    const boss=this.boss=this.spawn('boss','boss'+g.world.land.id,at)
+    const root=boss.actor.root
+    root.rotation.y=heading(at,g.motor.position)
+    g.effects.clear()
+    g.audio.play('boss');g.effects.burst('bell',root.position,root.rotation.y,2.2)
+    g.director.begin(root,[
+      prose('鐘野　｜　初鳴','草地一沉。埋在土裡的村鐘站了起來，輕輕抖掉背上的苔蘚。','boss'),
+      prose(boss.name,'鐘腹裡傳來細小的抓撓聲。先擊破外殼，聽清楚裡面的動靜。','boss'),
+    ],()=>{
+      this.health=this.maxHP
+      this.lock=boss;this.danger=5
+      this.lastMusic=''
+      g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
+      this.signal('紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
+    },2.59)
+  }
+  clear(removeAll=false) {
+    if(this.boss||removeAll){
+      for(const f of [...this.foes]){
+        if(!removeAll&&!f.boss)continue
+        disposeTree(f.root);this.foes.splice(this.foes.indexOf(f),1)
+      }
+      this.boss=undefined
+    }
+    if(removeAll){
+      for(const c of this.crates)disposeTree(c.model)
+      this.crates=[]
+    }
+    this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.stopped=0
+    this.danger=this.comboWindow=this.comboTimer=this.skillTime=this.hits=this.red=this.winAt=0
+    this.queued=this.skillBuffer=this.counter=this.breakWindow=0
+    this.pose={};this.active=undefined;this.finisher=this.lock=undefined
+    this.heavy=this.used=this.wind=this.wasHeld=this.defeated=false
+    this.health=this.maxHP;this.lastMusic=''
+    for(const f of this.foes)if(f.alive)f.reset()
+    this.hud.message('',0)
+  }
+  toggle(){
+    if(this.lock){
+      this.lock=undefined;this.game.audio.play('back',0,.62);return
+    }
+    this.lock=this.target(17)
+    if(this.lock)this.game.audio.play('chime',0,.5,1.36)
+    else this.signal('附近沒有目標',1)
+  }
+  target(limit=6,yaw=this.game.motor.facing){
+    const p=this.game.motor.position
+    if(this.lock?.alive&&distance(this.lock.position,p)<=limit+this.lock.radius)return this.lock
+    let entity:Enemy|undefined,best=Infinity
+    for(const foe of this.foes){
+      if(!foe.alive)continue
+      const score=targetScore(p,yaw,foe.position,limit+foe.radius)
+      if(score<best){best=score;entity=foe}
+    }
+    return entity
+  }
+  mayStrike(enemy:Enemy){
+    return !this.foes.some(e=>e!==enemy&&e.alive&&((e.state==='wind'&&e.part<.35)||e.state==='strike')&&distance(e.position,enemy.position)<7.2)
+  }
+  steer(foe:Enemy){
+    const p=foe.position,player=this.game.motor.position
+    const push=(x:number,z:number,r:number)=>{
+      const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz)
+      if(d<r&&d>.001){p.x+=dx*(r/d-1);p.z+=dz*(r/d-1)}
+    }
+    if(foe.state!=='strike'||foe.attack!=='charge'){
+      push(player.x,player.z,foe.radius+.26)
+      for(const other of this.foes)if(other!==foe&&other.alive)push(other.position.x,other.position.z,(other.radius+foe.radius)*.88)
+    }
+    if(!foe.boss){
+      for(const w of this.game.world.walls){
+        if(Math.abs(w.x-p.x)>w.width*.6+1.51||Math.abs(w.z-p.z)>w.depth*.6+1.51)continue
+        push(w.x,w.z,foe.radius*.76+Math.min(w.width,w.depth)*.51)
+      }
+    }
+    const center=foe.boss?this.arena.center:foe.home
+    const r=foe.boss?this.arena.radius-foe.radius:8.3
+    const d=distance(center,p)
+    if(d>r){p.x=center.x+(p.x-center.x)*r/d;p.z=center.z+(p.z-center.z)*r/d}
+  }
+  perfect(){
+    if(this.slowTime>0)return
+    const g=this.game
+    this.slowTime=.78;this.counter=1.51;this.immune=.52
+    this.signal('瞬隙　·　下一擊加倍',1.12)
+    g.audio.play('perfect')
+    g.effects.burst('perfect',g.motor.position,g.motor.facing)
+    this.skillTime=Math.max(0,this.skillTime-2)
+  }
+  hurt(foe:Enemy,damage:number){
+    const g=this.game,m=g.motor
+    if(this.immune>0||this.defeated||m.invulnerable)return
+    if(this.shield>0){
+      this.shield=Math.max(0,this.shield-1.43);this.immune=.58
+      g.effects.burst('shield',m.position,m.facing);g.audio.play('guard')
+      this.float(m.position,'格擋','nature')
+      return
+    }
+    const n=Math.max(1,Math.round(damage*(1+.056*g.world.land.id+.11*(g.saveData.run-1))*(1-this.armor)))
+    this.health=Math.max(0,this.health-n);this.red=1;this.immune=.76
+    this.flinch=.265;this.comboTimer=this.hits=this.charge=this.queued=0
+    this.active=undefined;this.heavy=this.wind=this.wasHeld=false
+    g.camera.shake=.147;m.push(heading(foe.position,m.position),foe.boss?13:7)
+    this.float(m.position,'−'+n,'hurt',2.1)
+    g.effects.burst('hit',this.x0.copy(m.position).setY(m.position.y+1),m.facing,.84,0xff776b)
+    g.audio.play('hurt')
+    if(this.health<=0)this.fall()
+  }
+  private fall(){
+    const g=this.game
+    this.defeated=true;g.audio.play('defeat')
+    g.ui.screen('paused',g.input)
+    g.ui.panel('defeat','暫歇一刻','白河仍在等你',`<article><p>鐘聲把你震回了風起坡。收集的物品、委託和蛙幣都還在。</p></article>${option('return','回到風起坡','home')}`,'return')
+  }
+  vanquished(foe:Enemy) {
+    const g=this.game,isBoss=foe.boss
+    const amount=isBoss?125:foe.kind==='brute'?21:14
+    if(this.lock===foe)this.lock=undefined
+    const first=g.book.find(foe.id,amount)
+    if(first)this.float(foe.position,`＋${amount} 蛙幣`,'nature',foe.top+.55)
+    this.soundAt(isBoss?'win':'break',foe.position)
+    g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
+    if(isBoss){
+      g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5
+      this.signal(`${foe.name}　·　解放`,2.46)
+      g.camera.shake=.093
+    }
+    g.village.refresh();g.save();g.status()
+  }
+  private begin(kind:Blow,dx:number,dz:number) {
+    const g=this.game,m=g.motor
+    const spec=blows[kind]
+    this.active=kind;this.progress=0;this.used=false
+    this.power=(kind==='heavy'?.85+.38*clamp(this.charge/1.02):1)*(this.counter>0?2:1)
+    this.charge=this.queued=0;this.heavy=false
+    this.comboWindow=.97
+    const yaw=Math.hypot(dx,dz)>.21?Math.atan2(dx,dz):m.facing
+    const target=kind==='finish'?this.finisher:this.target(spec.reach+.86,yaw)
+    this.aim=target?heading(m.position,target.position):yaw
+    m.facing=this.aim
+    if(kind==='air')m.velocity.y=-24
+    if(kind==='finish'){
+      this.immune=1.07;this.slowTime=.43
+      this.signal('終式　·　落星',.81)
+      g.audio.play('boss',0,.54,1.5)
+    }
+    if(kind==='skill'){
+      this.skillTime=5.35;this.immune=.47;g.audio.play('spell')
+    }
+    if(spec.travel)m.push(this.aim,spec.travel)
+    g.audio.play(kind==='heavy'||kind==='rise'?'heavy':'punch',0,.62,.91+this.index*.069)
+  }
+  private canTouch(target:XZ,r:number,arc:number) {
+    const p=this.game.motor.position
+    const d=distance(p,target)
+    if(d>r)return false
+    const ahead=((target.x-p.x)*Math.sin(this.aim)+(target.z-p.z)*Math.cos(this.aim))
+    return d<.95||ahead>=d*Math.cos(arc)
+  }
+  private connect(kind:Blow) {
+    const g=this.game,m=g.motor
+    const spec=blows[kind],strong=['heavy','finish','air','skill','rise'].includes(kind)
+    const finish=kind==='finish'
+    const effect=kind==='air'||kind==='skill'?'slam':kind==='rise'?'uppercut':finish?'fusion':'slash'
+    g.effects.burst(effect,m.position,this.aim,finish?1.51:kind==='skill'?1.55:strong?1.17:.83)
+    let landed=false
+    for(const foe of this.foes){
+      if(!foe.alive||!this.canTouch(foe.position,spec.reach+foe.radius*.54,spec.arc))continue
+      if(Math.abs(foe.position.y-m.position.y)>3.4)continue
+      const actualFinish=finish&&foe===this.finisher
+      const hit=foe.damage(spec.power*this.damageMultiplier*this.power,spec.poise,heading(m.position,foe.position),strong?8.5:2.6,actualFinish)
+      if(!hit)continue
+      landed=true
+      this.hits++;this.comboTimer=2.21
+      this.float(foe.position,String(hit),strong?'strong':'',foe.top*.83)
+      const impact=this.pulse.copy(foe.position)
+      impact.y+=foe.top*.47
+      g.effects.burst(strong?'critical':'hit',impact,this.aim,strong?1.36:1)
+      this.soundAt(strong?'heavy':'hit',impact,.93,.87+(this.hits%4)*.08)
+    }
+    for(const c of this.crates){
+      if(!c.model.visible||!this.canTouch(c.model.position,spec.reach+.5,spec.arc))continue
+      c.model.visible=false
+      g.effects.burst('break',c.model.position,this.aim)
+      this.soundAt('break',c.model.position)
+      if(g.book.find(c.id,9)){
+        g.effects.burst('coin',c.model.position,this.aim);this.float(c.model.position,'＋9 蛙幣','nature')
+        g.save()
+      }
+      landed=true
+    }
+    if(landed){
+      this.stopped=finish?.113:strong?.07:.036
+      this.counter=0
+      g.camera.shake=strong?.121:.052
+      this.danger=4.29
+    }else if(strong)g.camera.shake=.042
+  }
+  private advance(dt:number,dx:number,dz:number){
+    const g=this.game,m=g.motor,h=g.input
+    const held=h.held('attack')
+    if(h.pressed('attack'))this.queued=.23
+    if(h.pressed('skill'))this.skillBuffer=.23
+    if(held&&!m.roll&&!this.flinch){
+      this.charge=Math.min(1.21,this.charge+dt)
+      if(this.charge>.397&&!this.wind){this.wind=true;g.audio.play('charge')}
+    }else if(!held&&this.wasHeld){
+      if(this.charge>.396){this.heavy=true;this.queued=.45}
+      else this.charge=0
+      this.wind=false
+    }
+    this.wasHeld=held
+    if(this.active){
+      const kind=this.active,s=blows[kind]
+      this.progress+=dt
+      if(!this.used&&this.progress>=s.contact&&(kind!=='air'||m.grounded||this.altitude<.31)){
+        this.used=true;this.connect(kind)
+      }
+      if(this.progress>=s.duration){
+        if(kind==='air'&&!this.used)this.connect(kind)
+        this.active=undefined
+      }
+    }
+    if(this.flinch||m.roll||this.active)return
+    if(this.skillBuffer>0&&this.skillTime<=0){
+      this.skillBuffer=0;this.begin('skill',dx,dz)
+    }else if(this.queued>0){
+      const kind=!m.grounded?'air':this.canFinish?'finish':this.heavy?'heavy':chain[this.index]
+      this.index=kind===chain[this.index]?(this.index+1)%chain.length:0
+      this.begin(kind,dx,dz)
+    }
+  }
+  private posePlayer(){
+    const s=this.active
+    const t=s?this.progress/blows[s].duration:0
+    const crest=s?blows[s].contact/blows[s].duration:.35
+    const pulse=s?(t<crest?smooth(.02,crest,t):1-smooth(crest,.926,t)):0
+    this.pose={
+      punch:s==='cross'||s==='heavy'?-pulse:s==='rise'||s==='jab'||s==='finish'?pulse:0,
+      swing:s==='wheel'?pulse:0,
+      slam:s==='air'||s==='skill'?pulse:0,
+      hurt:this.red*.68,charge:s?0:smooth(.18,.68,this.charge),
+      stance:this.flinch>0?'stun':'walk',
+    }
+  }
+  step(real:number,dx:number,dz:number) {
+    const g=this.game,m=g.motor,h=g.input
+    if(this.stopped>0){
+      this.stopped=Math.max(0,this.stopped-real)
+      if(h.pressed('attack'))this.queued=.275
+      if(h.pressed('skill'))this.skillBuffer=.18
+      if(h.pressed('dodge'))this.breakWindow=.16
+      return
+    }
+    this.slowTime=Math.max(0,this.slowTime-real)
+    const dt=this.slowTime>0?real*.345:real
+    const playerTime=this.slowTime>0?real*.76:real
+    for(const key of ['flinch','immune','danger','comboTimer','shield'] as const)this[key]=Math.max(0,this[key]-dt)
+    for(const key of ['queued','skillTime','skillBuffer','comboWindow','counter','breakWindow'] as const)this[key]=Math.max(0,this[key]-playerTime)
+    this.red=Math.max(0,this.red-real*3.59)
+    if(this.comboWindow<=0)this.index=0
+    if(this.comboTimer<=0)this.hits=0
+    if(this.lock&&(!this.lock.alive||distance(this.lock.position,m.position)>19.8))this.lock=undefined
+    if(h.pressed('lock'))this.toggle()
+    this.finisher=this.foes.find(f=>f.state==='exposed'&&distance(m.position,f.position)<4.56)
+    const dodge=h.pressed('dodge')||this.breakWindow>0
+    this.breakWindow=0
+    if(dodge&&m.dodgeCooldown<=0&&this.active!=='finish'){
+      this.active=undefined;this.charge=this.queued=this.flinch=0;this.heavy=this.wind=this.wasHeld=false
+    }
+    if(!dodge)this.advance(playerTime,dx,dz)
+    const before=m.roll
+    const speed=this.active?2.58:this.charge>.36?3.24:6.32
+    m.update(playerTime,{
+      x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
+      speed,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:this.flinch>0||this.active==='finish',
+    })
+    if(!before&&m.roll>0){
+      for(const foe of this.foes)if(foe.testDodge())break
+    }
+    if(this.boss?.alive&&distance(m.position,this.arena.center)>this.arena.radius+1.4){
+      const p=m.position,c=this.arena.center,scale=(this.arena.radius+1.4)/distance(p,c)
+      p.set(c.x+(p.x-c.x)*scale,p.y,c.z+(p.z-c.z)*scale)
+      m.physics.warp(p)
+    }
+    for(const foe of this.foes){
+      if(!foe.root.visible&&!foe.alive)continue
+      foe.tick(dt)
+      if(foe.aggro)this.danger=4.48
+      if(this.defeated)return
+    }
+    if(this.winAt>0){
+      this.winAt-=dt
+      if(this.winAt<=0){
+        this.boss=undefined
+        this.health=this.maxHP
+        g.ui.toast('鐘野恢復寧靜　·　村鐘上傳來三聲輕響',3e3)
+      }
+    }
+    if(!this.activeFight&&this.health<this.maxHP)this.health=Math.min(this.maxHP,this.health+dt*7)
+    if(this.activeFight)this.tutorial=Math.max(0,this.tutorial-real)
+    const music=this.boss?.alive?'boss':this.danger>0?'battle':'explore'
+    if(this.lastMusic!==music){g.audio.scene(g.world.land.id,music);this.lastMusic=music}
+    this.posePlayer()
+  }
+  animate(dt:number) {
+    this.root.visible=this.game.ui.mode!=='title'
+    if(!this.root.visible)return
+    const active=this.game.ui.mode==='playing'
+    for(const f of this.foes){
+      const visible=!active&&this.game.director.focus===f.actor.root
+      if(active||visible)f.animate(this.stopped>0?0:this.slowTime>0?dt*.345:dt)
+    }
+    if(active)this.hud.update(dt)
+  }
+}

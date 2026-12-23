@@ -6,6 +6,7 @@ import { Wildlife } from './wildlife.ts'
 import { grove } from './woods.ts'
 import { lotWalls, village, type Land, type Wall } from './valley.ts'
 import { disposeTree } from '../art/mesh.ts'
+import { bellSquare } from '../art/bellSquare.ts'
 import { structure } from '../art/village.ts'
 import type { Prop } from '../art/contracts.ts'
 
@@ -28,6 +29,7 @@ export class Landscape {
     const ground=earth(l,climate)
     this.root.add(ground,this.water,this.meadow.root,
       groundDetails(l,climate,this.walls),grove(l,climate,this.walls,this.meadow.time))
+    if(l.id===0)this.add(bellSquare(l,this.walls))
     for(const [i,lot] of l.lots.entries()){
       const prop=structure(lot.type,lot.roof,l.seed+i)
       prop.root.position.set(lot.x,lot.base,lot.z)

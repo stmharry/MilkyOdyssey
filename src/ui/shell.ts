@@ -5,7 +5,7 @@ import type { Action, Input } from '../engine/input.ts'
 import './style.css'
 
 export const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
-const action=(id:Action&Icon,name:string,key:string)=>`<button type="button" aria-label="${name}" title="${name} · ${key}" class="action" data-action="${id}">${icon(id)}<small>${key}</small></button>`
+export const action=(id:Action&Icon,name:string,key:string)=>`<button type="button" aria-label="${name}" title="${name} · ${key}" class="action" data-action="${id}">${icon(id)}<small>${key}</small></button>`
 export const round=(id:string,name:string,img:Icon)=>`<button type="button" aria-label="${name}" title="${name}" class="round" data-do="${id}">${icon(img)}</button>`
 export const option=(id:string,label:string,im:Icon='diamond',detail='')=>
   `<button class="option" data-do="${id}">${icon(im)}<span>${label}</span>${detail?`<em>${detail}</em>`:icon('arrow')}</button>`
@@ -99,10 +99,10 @@ export class Shell {
   controls() {
     this.panel('controls','操作說明','上路之前',`<article>
       <h3>觸控</h3><p>按住畫面左側並滑動來移動。拖曳右側空白處環視，右上方的羅盤可將鏡頭轉回背後。</p>
-      <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。</p>
+      <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。長按放開蓄力，跳起出拳向地面重擊。</p><p>戰鬥時可鎖定敵人。紅光落下前閃避可短暫放慢時間。打空敵人生命條下的金條，靠近出拳使出終結技。</p>
       <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按 V 鎖定滑鼠，C 重設視角。</p>
-      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。E 互動，M 地圖，Esc 旅途手札。</p>
-      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，RB 互動，按下左搖桿重設視角。選單可用方向鍵、A 與 B 操作。</p>
+      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，F 鎖定，E 互動，M 地圖，Esc 旅途手札。</p>
+      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，Y 技能，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。選單可用方向鍵、A 與 B 操作。</p>
       </article>`,this.mode==='title'?'settings':'menu')
   }
   changes() {
