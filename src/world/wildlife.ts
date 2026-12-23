@@ -4,6 +4,7 @@ import { disposeTree } from '../art/mesh.ts'
 import type { Climate } from './sky.ts'
 import type { Land } from './valley.ts'
 import { Flight } from './wildlife/flight.ts'
+import { encounter } from './wildlife/fauna.ts'
 import { plantBeds } from './wildlife/plants.ts'
 
 function spores(positions:number[],clock:{value:number}){
@@ -34,12 +35,15 @@ export class Wildlife {
   private clock={value:0}
   private batches:ReturnType<typeof plantBeds>['batches']=[]
   private flight?:Flight
+  private fauna:ReturnType<typeof encounter>
   private glow?:T.Points
   private mediumGlow=0
   private land:Land
 
   constructor(land:Land,climate:Climate){
     this.land=land
+    this.fauna=encounter(land)
+    if(this.fauna)this.root.add(this.fauna.mesh)
     if(land.id!==0&&land.id!==1&&land.id!==3)return
     const {batches,pollinators,skimmers,glow,mediumGlow}=plantBeds(land,climate,this.clock)
     this.batches=batches
@@ -68,6 +72,7 @@ export class Wildlife {
       this.glow.geometry.setDrawRange(0,q===2?this.glow.geometry.attributes.position.count:this.mediumGlow)
     }
     this.flight?.update(t,dt,player,q,this.land)
+    this.fauna?.update(t,dt,player,q)
   }
 
   dispose(){
@@ -75,6 +80,7 @@ export class Wildlife {
     this.root.clear()
     this.batches=[]
     this.flight=undefined
+    this.fauna=undefined
     this.glow=undefined
   }
 }
