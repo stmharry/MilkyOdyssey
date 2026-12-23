@@ -64,67 +64,152 @@ function stride(r:Rig, s:number, front:boolean, cat:boolean, coat:number, toes:n
   r.at(r.body)
 }
 
+/** Lay out the head rings around the patch so its edge stays on the coat
+ * even in the reduced mesh. The cheeks widen just below the eyes. */
+function dogHead(r:Rig,fur:number) {
+  const coat=wash(fur,0xffca67,1.44,.56), patch=wash(0x72302a,0x9f4a31,1.59,.45)
+  const angles=[0,.19,.36,.39,.56,.74,.94,1.15,1.4,1.69,1.98,2.27,2.56,2.85,Math.PI]
+  r.at(r.head)
+  r.rings(angles.length-1,24,(v,_,a)=>{
+    const i=Math.round(v*(angles.length-1))
+    const b=angles[i]+(i===2||i===3 ? .038*cos(2*a-.78)+.023*sin(3*a) : 0)
+    const x=sin(b)*sin(a), y=sin(b)*cos(a), z=cos(b)
+    const up=y*cos(.31)+z*sin(.31), front=z*cos(.31)-y*sin(.31)
+    return [(.522-.052*up)*(x*cos(.46)+front*sin(.46)),1.65+.45*up,
+      .144-.045*up+.48*(front*cos(.46)-x*sin(.46))]
+  },(x,y,_,v)=>(v*(angles.length-1)<2.5?patch:coat)(x,y))
+}
+
+/** A shallow eye cup. The lid and iris share their edge, with the mobile
+ * pupil blended into the fixed corners so a glance never slips off the face. */
+function dogEye(r:Rig,s:number) {
+  const x=s*.214,y=1.754,z=.557
+  const lid=r.joint('blink.'+s,[x,y,z])
+  const rim=r.bind!(0,0)[0]
+  const gaze=r.joint('gaze.'+s,[x,y,z],lid)
+  const pupil=r.bind!(0,0)[0]
+  // Half width, height, relief, lower iris colour. The upper lid casts a
+  // dark crescent over the amber at the foot of the eye.
+  const cup=[
+    [0,0,.041,ink],[.057,.069,.034,ink],[.067,.078,.028,0x9d4b28],
+    [.077,.088,.021,0xe09a48],[.085,.096,.014,0x4a2220],
+    [.094,.102,.009,0x381b21],[.102,.112,-.004,0x612a21],[.112,.122,-.052,0xb15a30],
+  ]
+  r.bind=(_,v)=>[pupil,rim,smooth(.14,.67,v)]
+  r.rings(cup.length-1,16,(v,_,a)=>{
+    const [w,h,d]=cup[Math.round(v*(cup.length-1))]
+    const side=sin(a), up=cos(a)
+    return [x+w*side,y+h*(up-.09*s*side-.075*side*side),z+d]
+  },(_,py,__,v)=>py>y-.006?ink:cup[Math.round(v*(cup.length-1))][3])
+  r.at(gaze)
+  r.oval([x-.024,y+.032,z+.038],[.022,.024,.009],0xfffdee,undefined,8)
+  r.oval([x+.027,y-.031,z+.037],[.009,.009,.005],0xffdda1,undefined,6)
+  r.at(r.head)
+  r.oval([s*.211,1.909,.437],[.073,.032,.024],0xffdc8c,[-.76,s*.6,-s*.21],10)
+  r.motion(({t,run,action})=>{
+    const blink=1-smooth(.017,.126,Math.abs(t%3.98-2.65))
+    const dip=max(0,r.head.rotation.x)
+    lid.rotation.set(-.34,s*.414,0,'YXZ')
+    lid.scale.set(1-.04*blink,(1-.93*blink)*(1-.32*dip-.11*action),1-.32*blink)
+    gaze.position.set(-s*.009+.018*sin(2*r.head.rotation.y),.006-.038*dip-.006*run,-.033*blink)
+  })
+}
+
 /** A scent hound with a high brush, a pine-green tracking harness and a bell. */
 export function dogArt():Actor {
   const r=new Rig('dog',.64,1.27)
-  const fur=0xe99039, toast=0x803a29, vest=0x23615b
+  const fur=0xe99039, vest=0x23615b
   const bodyStart=r.positions.length
   r.lathe([[.361,.014,.021,-.159],[.421,.324,.593,-.192],[.645,.498,.846,-.24],
     [.872,.52,.872,-.231],[1.041,.513,.774,-.182],
     [1.179,.482,.555,.011],[1.356,.419,.398,.103],[1.47,.184,.146,.128]],
     wash(0xc86b31,0xffc055,.38,.97),24)
-  r.oval([0,.842,.497],[.337,.398,.171],ivory,undefined,18)
+  r.oval([0,.842,.497],[.337,.398,.171],ivory,undefined,16)
   // Fit a continuous harness over the fur instead of intersecting the chest.
   r.motif(bodyStart,vest,(_,y,z)=>Math.max(Math.abs(z+.217-(y-.87)*.465)-.157,.54-y))
   for(const s of sides){
-    r.oval([s*.52,.902,-.202],[.033,.115,.121],leather,undefined,12)
-    r.oval([s*.545,.902,-.202],[.025,.079,.081],gold,undefined,12)
+    r.oval([s*.52,.902,-.202],[.033,.115,.121],leather,undefined,10)
+    r.oval([s*.545,.902,-.202],[.025,.079,.081],gold,undefined,10)
   }
-  r.oval([0,1.222,.056],[.516,.119,.498],0xb33728,undefined,20)
+  r.oval([0,1.222,.056],[.516,.119,.498],0xb33728,undefined,16)
   const bell=r.joint('bell',[0,1.197,.546],r.body)
-  r.ring([0,1.139,.564],.079,.023,gold,[0,0,0],14)
-  r.oval([0,1.01,.633],[.124,.135,.099],gold)
-  r.oval([0,.978,.721],[.075,.014,.014],leather)
+  r.ring([0,1.109,.606],.099,.022,gold,[-.49,0,0],12)
+  r.oval([0,.928,.677],[.12,.123,.098],gold)
+  r.oval([0,.896,.765],[.075,.014,.014],leather,undefined,8)
   const tail=r.joint('wag',[0,.876,-.897],r.body)
-  r.lathe([[.797,.049,.052,-.863],[.952,.124,.156,-1.057],[1.17,.137,.139,-1.182],
-    [1.343,.111,.123,-1.153],[1.501,.058,.085,-1.046],[1.56,.005,.007,-.941]],
-    wash(fur,ivory,1.236,.137),14)
-  r.motion(({t,step,run,talk,charge})=>{
-    const scent=(.5+.5*sin(t*2.4))**4*(1-talk)
-    r.head.rotation.x+=.29*scent+.21*run+.24*charge
-    r.head.rotation.y+=.19*scent*sin(6*t)
-    bell.rotation.x=.21*sin(t*4)+run*.46*cos(step*2)
-    tail.rotation.set(.14*sin(t*6),.47*sin(t*6+run),(.51+run*.23+talk*.25)*sin(t*6))
+  const base=r.bind!(0,0)[0]
+  const brush=r.joint('brush',[0,1.19,-1.182],tail)
+  const tip=r.bind!(0,0)[0]
+  r.bind=y=>[base,tip,smooth(1.07,1.43,y)]
+  r.lathe([[.797,.049,.052,-.863],[.952,.124,.156,-1.057],[1.17,.153,.156,-1.182],
+    [1.343,.125,.135,-1.153],[1.501,.064,.085,-1.046],[1.56,.005,.007,-.941]],
+    wash(fur,ivory,1.232,.092),14)
+  let sniff=0,inhale=0
+  r.motion(({t,step,run,talk,charge,air,action})=>{
+    sniff=(.5+.5*sin(t*2.4))**5*(1-talk)*(1-air)*(1-action)
+    inhale=sniff*(.5+.5*cos(t*19.2))
+    // Keep a little chin clearance above the bell even when a sniff
+    // coincides with a nod or a running stride.
+    const pitch=r.head.rotation.x+.201*sniff+.04*inhale+.14*run+.14*charge
+    r.head.rotation.x=Math.min(.235,pitch)
+    r.head.rotation.y+=.14*sniff*cos(4.8*t)
+    bell.rotation.x=.059*sin(t*4)+run*.135*cos(step*2)+.04*sniff
+    const beat=t*6, wag=.33+.19*run+.19*talk+.25*sniff+.15*action
+    tail.rotation.set(.088*cos(beat*2)+.12*sniff,.36*sin(beat),wag*sin(beat))
+    brush.rotation.z=.48*wag*sin(beat-.95)
   })
   for(const s of sides) {
-    stride(r,s,false,false,fur,leather)
-    stride(r,s,true,false,fur,leather)
+    const start=r.positions.length
+    stride(r,s,false,false,fur,ivory)
+    stride(r,s,true,false,fur,ivory)
+    // Dip each paw in cream, fading to chestnut on the underside.
+    const sock=wash(ivory,fur,.18,.108),pad=wash(leather,ivory,.029,.062)
+    for(let i=start;i<r.positions.length;i+=3) {
+      const y=r.positions[i+1]
+      if(y>=.29)continue
+      const color=y<.1?pad(0,y):sock(0,y)
+      color.toArray(r.colors,i)
+    }
     const ear=r.joint('ear.'+s,[s*.363,1.896,.082])
-    r.lathe([[1.338,.012,.015,-.031,s*.645],[1.403,.123,.134,-.018,s*.661],
-      [1.644,.16,.211,.01,s*.602],[1.883,.132,.184,.062,s*.526],
-      [1.98,.105,.14,.063,s*.433],[2.011,.016,.017,.058,s*.427]],
-      wash(leather,toast,1.45,.43),16)
-    r.motion(({t,step,run,air})=>{
-      ear.rotation.set(.085*sin(t*3+s)+run*(.51+.29*cos(step*2+s))+.54*air,0,
-        s*(.067*sin(t*4)+.17*run))
+    const fold=wash(0x50232b,0xa64c30,1.34,.63)
+    r.lathe([[1.304,.008,.01,-.041,s*.652],[1.374,.126,.144,-.023,s*.663],
+      [1.534,.171,.219,.009,s*.633],[1.737,.139,.204,.034,s*.568],
+      [1.9,.133,.174,.064,s*.499],[1.975,.117,.132,.066,s*.416],
+      [2.005,.002,.003,.058,s*.399]],
+      (x,y,_,v,u)=>fold(x,y).multiplyScalar(1-.37*max(0,cos(2*Math.PI*u-s*(.84-.55*v)))**10),12)
+    r.motion(({step,run,air,talk})=>{
+      ear.rotation.set(.11*sniff+run*(.47+.24*cos(step*2+s))+.51*air,0,
+        s*(.035+.126*run+.08*talk-.065*sniff))
     })
   }
+  dogHead(r,fur)
+  for(const s of sides)dogEye(r,s)
   r.at(r.head)
-  r.lathe([[1.218,.18,.22,.147],[1.332,.419,.401,.154],[1.598,.523,.478,.146],
-    [1.841,.464,.416,.109],[2.026,.303,.277,.087],[2.096,.017,.015,.076]],
-    wash(fur,0xffc760,1.37,.653),24)
-  r.oval([.206,1.757,.517],[.184,.215,.077],toast,[-.29,.42,.29],16)
-  r.eyes(.213,1.734,.553,.097,ivory)
-  r.oval([0,1.438,.613],[.237,.117,.121],ink)
-  r.oval([0,1.544,.609],[.325,.166,.205],ivory,undefined,18)
+  r.oval([0,1.441,.609],[.245,.111,.132],0x491d28,undefined,14)
+  // Twin whisker pads with a shallow centre seam under the nose.
+  for(const s of sides) {
+    r.oval([s*.119,1.526,.608],[.197,.138,.192],wash(0xe5ad76,ivory,1.38,.106),[0,s*.17,s*.12],14)
+    // Taper each whisker root into the pad through both levels of detail.
+    for(const [x,y,z] of [[.155,1.533,.793],[.217,1.507,.772],[.178,1.474,.774]])
+      r.rings(2,6,(v,_,a)=>{
+        const d=v===0?0:.012
+        return [s*x+d*sin(a),y+d*cos(a),z-.046*v**4]
+      },0xb56a3e)
+  }
   const nose=r.joint('nose',[0,1.61,.759])
-  r.oval([0,1.61,.791],[.147,.093,.112],ink,undefined,14)
-  r.oval([-.045,1.657,.883],[.042,.015,.012],0xa77766,undefined,8)
+  r.lathe([[1.507,.001,.001,.811],[1.551,.088,.075,.809],[1.613,.146,.098,.79],
+    [1.669,.126,.076,.775],[1.686,.001,.001,.772]],wash(0x351b24,0x754135,1.551,.133),16)
+  for(const s of sides)
+    r.oval([s*.078,1.596,.866],[.036,.022,.014],0x21121b,[.18,s*.46,s*.29],8)
+  r.oval([-.034,1.653,.862],[.04,.012,.009],0xe6a882,[-.55,-.19,.07],8)
   const tongue=r.joint('tongue',[0,1.434,.701])
-  r.oval([0,1.386,.729],[.093,.132,.049],0xeb6b69,[-.2,0,-.12])
-  r.motion(({t,run,talk,action})=>{
-    nose.scale.setScalar(1+.052*sin(17*t))
-    tongue.scale.y=.68+.67*talk+.43*run+.24*action+.115*sin(t*9)
+  r.lathe([[1.256,.001,.001,.773],[1.299,.077,.036,.771],[1.39,.094,.048,.739],
+    [1.444,.071,.038,.694]],(x,y,z)=>Math.abs(x)<.01&&z>.76&&y>1.299?0xc44151:0xf87578,12)
+  r.motion(({run,talk,action})=>{
+    nose.scale.set(1+.082*inhale,1-.047*inhale,1+.065*inhale)
+    nose.position.y=.34+.014*inhale
+    tongue.scale.y=(.76+.53*talk+.34*run+.17*action-.56*sniff)*(1-.26*smooth(.1,.235,r.head.rotation.x))
+    tongue.scale.z=1-.63*sniff
   })
   return r.finish(.73)
 }
