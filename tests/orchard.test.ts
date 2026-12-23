@@ -3,6 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { disposeTree } from '../src/art/mesh.ts'
 import { distance } from '../src/engine/math.ts'
+import { groundDetails } from '../src/world/meadow.ts'
+import { GroundContacts } from '../src/world/pigment.ts'
 import { at } from '../src/world/region.ts'
 import { region } from '../src/world/regions/region-5.ts'
 import type { Wall } from '../src/world/valley.ts'
@@ -65,4 +67,18 @@ test('orchard batches are finite, independently disposable and clear of paths',(
   for(const [x,z,u,v] of land.roads){
     for(let i=0;i<=24;i++)clear(x+(u-x)*i/24,z+(v-z)*i/24,.85)
   }
+})
+
+test('the return path from the dew to the kettle excludes random boulders',()=>{
+  const walls:Wall[]=[],contacts=new GroundContacts()
+  const rocks=groundDetails(land,region.climate,walls,contacts)
+  const trail=[[-26,1],[-21,5],[-17,11],[-10,14],[-7,17],[-8,19]]
+  try{
+    for(let j=1;j<trail.length;j++){
+      for(let i=0;i<=20;i++){
+        const [x,z]=trail[j-1].map((v,k)=>v+(trail[j][k]-v)*i/20)
+        for(const w of walls)assert.ok(distance({x,z},w)>w.width*.5+.72,JSON.stringify({x,z,w}))
+      }
+    }
+  }finally{disposeTree(rocks);contacts.map.dispose()}
 })

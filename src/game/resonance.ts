@@ -14,9 +14,13 @@ export const moves={
   lantern:{title:'萬家燈火',strength:48,guard:64,reach:6.38,color:0xffe9a6},
   moon:{title:'望月連環',strength:51,guard:51,reach:6.1,color:0xffdbb6},
   rooftops:{title:'千簷踏雪',strength:84,guard:59,reach:4.32,color:0xb7baff},
+  cauldron:{title:'萬藥回春',strength:48,guard:59,reach:6.94,color:0x97ff8c},
+  mirage:{title:'海市蜃樓',strength:73,guard:68,reach:6.13,color:0xbac5ff},
   patrol:{title:'巡日小隊',strength:46,guard:52,reach:6.4,color:0x7fc3ff},
 }
 export function together(a:Role,b:Role){
+  if(a==='tea'||b==='tea')return 'mirage'
+  if(a==='soy'||b==='soy')return 'cauldron'
   if(a==='cat'||b==='cat')return 'rooftops'
   if(a==='rabbit'||b==='rabbit')return 'moon'
   if(a==='bottle'||b==='bottle')return 'lantern'

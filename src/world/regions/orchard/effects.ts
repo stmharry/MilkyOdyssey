@@ -23,7 +23,7 @@ export function wineStream(g:Garden):Prop{
     b.quad(i,i+1,i+2,i+3)
   }
   const mesh=b.mesh(new T.MeshBasicMaterial({
-    transparent:true,blending:T.MultiplyBlending,depthWrite:false,vertexColors:true,fog:false,
+    transparent:true,premultipliedAlpha:true,blending:T.MultiplyBlending,depthWrite:false,vertexColors:true,fog:false,
   }),false)
   mesh.renderOrder=2
   root.name='桑血溪'

@@ -257,6 +257,16 @@ export class Party {
         this.powers.hook(mark,strength,foe)
         break
       }
+      case 'soy':
+        this.powers.brew(p,4.94*strength)
+        area(p,4.94,partner?14:21,33)
+        break
+      case 'tea':
+        this.leap=0
+        this.powers.decoy(p,3.94*strength)
+        if(foe)m.push(yaw+Math.PI,22.73)
+        f.immune=Math.max(f.immune,.49)
+        break
       case 'cat':
       case 'rabbit':
         this.leap=0

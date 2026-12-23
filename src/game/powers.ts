@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { spirit, tonic } from '../art/elixir.ts'
+import type { Actor } from '../art/contracts.ts'
+import type { Role } from './roster.ts'
+import { createActor } from './souls.ts'
+import { disposeTree } from '../art/mesh.ts'
 import { screenWall } from '../art/veil.ts'
 import { knot } from '../art/ritual.ts'
 import { Lariat } from '../art/lariat.ts'
@@ -23,6 +28,13 @@ interface Rush {
 export class Powers {
   climb?:Ascent
   private rush?:Rush
+  private shade?:Actor
+  private borrowed?:Role
+  private echoes=0
+  private cloud?:ReturnType<typeof tonic>
+  private mist=0
+  private mixTime=0
+  private radius=4.94
   private curtain?:ReturnType<typeof screenWall>
   private life=0
   private silk?:Lariat
@@ -43,7 +55,10 @@ export class Powers {
   get g(){return this.party.g}
   clear(){
     if(this.trap)this.trap.root.visible=false
-    this.trigger=this.life=0
+    this.trigger=this.life=this.echoes=this.mist=0
+    this.g.fight.lure=undefined
+    if(this.cloud)this.cloud.root.visible=false
+    if(this.shade)this.shade.root.visible=false
     if(this.curtain)this.curtain.root.visible=false
     this.stopMotion()
   }
@@ -213,6 +228,38 @@ export class Powers {
     }
     return false
   }
+  decoy(at:T.Vector3,seconds:number){
+    const g=this.g
+    if(!this.shade||this.borrowed!==this.party.leadId){
+      if(this.shade)disposeTree(this.shade.root)
+      this.borrowed=this.party.leadId
+      this.shade=spirit(createActor(this.borrowed))
+      g.display.scene.add(this.shade.root)
+    }
+    const echo=this.shade.root
+    echo.position.copy(at)
+    echo.position.y=g.world.land.floor(at.x,at.z)
+    echo.rotation.y=g.motor.facing
+    this.echoes=seconds
+    echo.visible=true
+    g.fight.lure=echo.position
+    g.effects.burst('vanish',at,g.motor.facing,.92,0x86f3fe)
+    g.audio.play('page',0,.92,.74)
+  }
+  brew(at:T.Vector3,seconds:number,radius=4.94){
+    const g=this.g
+    if(!this.cloud){
+      this.cloud=tonic()
+      g.display.scene.add(this.cloud.root)
+    }
+    this.cloud.root.position.copy(at)
+    this.cloud.root.position.y=g.world.land.floor(at.x,at.z)
+    this.cloud.root.visible=true
+    this.mist=seconds;this.mixTime=0;this.radius=radius
+    g.effects.burst('heal',at,0,1.47,0x7fff9d)
+    g.audio.play('heal',0,.97,.73)
+  }
+  get elixir(){return this.mist>0?this.cloud?.root.position:undefined}
   get shielding(){return this.life>0}
   wall(yaw:number){
     const g=this.g
@@ -266,6 +313,33 @@ export class Powers {
     g.audio.play('slam',0,.94,.8)
   }
   step(dt:number){
+    const g=this.g,f=g.fight
+    if(this.shade&&this.echoes>0){
+      this.echoes-=dt
+      if(this.echoes<=0||f.lure!==this.shade.root.position){
+        this.shade.root.visible=false
+        if(f.lure===this.shade.root.position){
+          g.effects.burst('vanish',f.lure,0,1.17,0xb6f3ef)
+          f.lure=undefined
+        }
+        this.echoes=0
+      }
+    }
+    if(this.mist>0&&this.cloud){
+      this.mist-=dt;this.mixTime-=dt
+      const at=this.cloud.root.position
+      if(this.mixTime<=0){
+        this.mixTime=.76
+        for(const foe of f.foes)if(foe.alive&&distance(foe.position,at)<=this.radius+foe.radius*.61){
+          foe.poison=Math.max(foe.poison,2.26)
+        }
+        if(distance(g.motor.position,at)<=this.radius&&f.health<f.maxHP){
+          const hp=f.health
+          f.health=Math.min(f.maxHP,hp+Math.ceil(f.maxHP*.068))
+          f.float(g.motor.position,'＋'+Math.ceil(f.health-hp),'nature')
+        }
+      }
+    }
     if(this.life>0)this.life=Math.max(0,this.life-dt)
     if(!this.trap||this.trigger<=0)return
     this.trigger-=dt
@@ -278,7 +352,19 @@ export class Powers {
       this.spring(p,this.force)
     }
   }
-  animate(_dt:number,playing:boolean){
+  animate(dt:number,playing:boolean){
+    if(this.shade){
+      this.shade.root.visible=playing&&this.echoes>0
+      if(this.shade.root.visible){
+        const t=this.g.elapsed
+        this.shade.animate(dt,{stance:'proud',mouth:.22,punch:Math.max(0,Math.sin(3.25*t))*.54})
+        this.shade.root.scale.setScalar(smooth(0,.32,this.echoes))
+      }
+    }
+    if(this.cloud){
+      this.cloud.root.visible=playing&&this.mist>0
+      if(this.cloud.root.visible)this.cloud.update(this.g.elapsed,this.mist,this.radius)
+    }
     if(this.curtain){
       this.curtain.root.visible=playing&&this.life>0
       if(this.curtain.root.visible)this.curtain.update(this.g.elapsed,this.life)

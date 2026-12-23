@@ -78,6 +78,14 @@ export class Fusion {
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.mirage){
+      this.party.powers.decoy(this.aim,6.27)
+      g.effects.burst('vanish',this.aim,this.yaw,1.92,move.color)
+    }
+    if(move===moves.cauldron){
+      this.party.powers.brew(this.aim,8.21,move.reach)
+      f.health=Math.min(f.maxHP,f.health+Math.ceil(f.maxHP*.24))
+    }
     if(move===moves.moon){
       g.effects.burst('jump',this.aim,this.yaw,2.15,move.color)
       m.dodgeCooldown=0

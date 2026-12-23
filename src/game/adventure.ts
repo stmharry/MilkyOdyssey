@@ -386,7 +386,7 @@ export class Adventure {
       if(this.party.powers.swinging){pose.punch=.96;pose.air=1;pose.speed=0;pose.stance='proud'}
       if(this.party.powers.rolling){pose.roll=this.party.powers.rotation;pose.speed=0}
     }
-    this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
+    this.hero.root.visible=!this.director.stage&&!this.director.current?.insert&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
     this.shadow.visible=this.hero.root.visible&&!m.diving&&!this.party.powers.climb
     if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)

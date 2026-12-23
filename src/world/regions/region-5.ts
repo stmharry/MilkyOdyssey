@@ -38,6 +38,9 @@ road(1.16,[-26,1],[-18,-4],[-12,-3],[-5,-6])
 road(1.44,[-7,-14],[-7,-22],[-15,-26],[-19,-27],[-23,-25])
 road(1.35,[-1,22],[6,24],[12,23],[17,20],[22,16],[27,12],[30,9],[29,4],[27,-3],[29,-9],
   [24,-15],[18,-16],[11,-12],[6,-6],[1,0])
+// The prescription sends the player back to the kettle after the ford.
+// Keep the return track clear of the procedurally scattered boulders.
+road(1.12,[-26,1],[-21,5],[-17,11],[-10,14],[-7,17],[-8,19])
 road(1.03,[4,15],[10,13],[17,14],[22,16])
 
 // A vein draining the northern scarp meets the main stream at the ford.

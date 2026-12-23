@@ -4,7 +4,7 @@ export const villageClear=['met','bellStart','well','mill','echo','boss0','rescu
 const parties=[['frog','egg','dog'],['rooster','trickster','little'],['powder','mouse','bean'],
   ['fish','veil','bottle'],['rabbit','cat'],['soy','tea'],['sigma']]
 export async function route(region,visit,options={}){
-  const flags=[...villageClear]
+  const flags=[...villageClear,...(options.previous??[])]
   for(let i=1;i<region;i++)flags.push('chapter'+i,'boss'+i)
   const save={schema:region>1?5:4,started:true,flags,coins:292,party:parties.slice(0,region).flat(),
     visits:Array.from({length:region},(_,i)=>i),partner:'dog',found:['monster0/0','monster0/1','monster0/2','boss0'],
