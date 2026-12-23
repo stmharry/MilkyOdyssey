@@ -97,8 +97,48 @@ function coordinates(shader:Compiled){
   shader.fragmentShader=relief+'\nvarying vec3 localP;varying vec3 localN;\n'+shader.fragmentShader
 }
 
+// The closed shade simulates light through two layers of paper in the
+// opaque pass. At grazing angles more of the vermilion dye is visible.
+const lanternFragment=`
+  vec2 lanternPixel=fwidth(vLantern);
+  if(vLantern.y>0.){
+    float facing=abs(dot(normal,normalize(vViewPosition)));
+    vec3 transmitted=c*mix(vec3(.43,.073,.16),vec3(.95,1.,1.),facing*facing);
+    float fibre=clamp(.56*chalk+.062*timberDetail,-.115,.115);
+
+    // Split bamboo hoops with a fine lit edge. Fade the fine work before
+    // the spacing falls below two pixels, leaving the broad colour wash.
+    float h=vLantern.y;
+    float spacing=14.*lanternPixel.y;
+    float phase=fract(h*14.+.5)-.5;
+    float rib=1.-smoothstep(.025,.103+spacing*.46,abs(phase));
+    float glint=1.-smoothstep(.01,.096+spacing*.4,abs(phase-.134));
+    float pleat=(.092*glint-.35*rib)*(1.-smoothstep(.16,.48,spacing));
+    transmitted*=1.+fibre+pleat;
+
+    // Concentric wave crests in dark ink and shell gold above the hem.
+    float arc=length(vec2(.92*vLantern.x,(h-.105)*8.));
+    float brush=min(abs(arc-.92),abs(arc-.59));
+    float hem=abs(min(h,1.-h)-.105);
+    float stroke=min(h>.105?brush:1.,hem*8.);
+    float detail=1.-smoothstep(.13,.34,max(lanternPixel.x,8.*lanternPixel.y));
+    float ink=(1.-smoothstep(.065,.16,stroke))*detail;
+    float gold=(1.-smoothstep(.018,.081,stroke))*detail;
+    transmitted=mix(transmitted,vec3(.14,.009,.017),.73*ink);
+    transmitted=mix(transmitted,vec3(.96,.468,.104),.91*gold);
+
+    // Bypass the timber's colour-keyed emission and the bridge light pool
+    // on the paper itself. Keep a little incident light on the outer skin.
+    lamp=0.;
+    paperLight=transmitted;
+    diffuseColor.rgb=c*.095;
+    roughnessFactor=.94;
+    smallRelief=fibre*.00073;
+  }
+`
+
 /** Hand-planed planks, lacquer, painted ceramics and sunlit paper panels. */
-export function timber(surface:'plain'|'paper'|'bridge'='plain') {
+export function timber(surface:'plain'|'paper'|'bridge'='plain',lanterns=false) {
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     coordinates(shader)
@@ -106,6 +146,12 @@ export function timber(surface:'plain'|'paper'|'bridge'='plain') {
       shader.vertexShader='attribute vec4 paper;\n'+windowVaryings+shader.vertexShader
         .replace('#include <project_vertex>','#include <project_vertex>\n'+paperVertex)
       shader.fragmentShader=windowVaryings+shader.fragmentShader
+    }
+    if(lanterns){
+      const varying='varying vec2 vLantern;\n'
+      shader.vertexShader='attribute vec2 lantern;\n'+varying+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\n vLantern=lantern;')
+      shader.fragmentShader=varying+shader.fragmentShader
     }
     shader.uniforms.timber={value:pigment.wood}
     shader.uniforms.slate={value:pigment.slate}
@@ -141,6 +187,7 @@ export function timber(surface:'plain'|'paper'|'bridge'='plain') {
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
+        ${lanterns?lanternFragment:''}
         normal=emboss(normal,-vViewPosition,smallRelief);
       `)
       .replace('#include <roughnessmap_fragment>',`
@@ -152,7 +199,7 @@ export function timber(surface:'plain'|'paper'|'bridge'='plain') {
         totalEmissiveRadiance+=vec3(.45,.23,.061)*lamp+paperLight;
       `)
   }
-  material.customProgramCacheKey=()=> 'village-grain-'+surface
+  material.customProgramCacheKey=()=> 'village-grain-'+surface+(lanterns?'-lantern':'')
   return material
 }
 

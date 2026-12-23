@@ -16,11 +16,30 @@ const tiles = {
   gold: { pan: 0xbc6326, roll: 0xf4ad43, silk: 0x355682 },
 }
 
+// Height, radius and transmitted colour at each hoop, from the lower collar up.
+const shadeSides=18
+const shade=[
+  [-.31,.133,0x881728],[-.257,.212,0xd62d23],[-.18,.252,0xf85b27],
+  [-.092,.269,0xff943a],[0,.274,0xffb856],[.092,.269,0xff9036],
+  [.18,.252,0xf54c22],[.257,.212,0xc52423],[.31,.133,0x751326],
+]
+
+const collar=[
+  [.301,.14,0x491628],[.305,.166,0xc5762c],[.318,.165,0xf6c06b],
+  [.326,.145,0x571d23],[.355,.134,0x361927],[.363,.009,0x8a4424],
+]
+const silk=[
+  [-.638,.001,0x721328],[-.598,.041,0xb81824],[-.499,.052,0xf84421],
+  [-.445,.028,0xa11622],[-.441,.033,0xf2a234],[-.423,.033,0xf8cf71],
+  [-.42,.022,0x781624],[-.389,.046,0xe83722],[-.358,.019,0x922126],
+]
+
 /** One painted batch per building. Decorations are built in local +Z facing bays. */
 class Village extends MeshBuilder {
   palette: typeof tiles.rust
   rand: ReturnType<typeof random>
   private lightSeed: ReturnType<typeof random>
+  readonly shades:number[]=[]
   readonly rooms:{first:number;ink:number;aspect:number}[]=[]
 
   constructor(roof: Roof, seed: number, readonly distant=false) {
@@ -30,8 +49,7 @@ class Village extends MeshBuilder {
     this.lightSeed=random(7907*seed)
   }
 
-  /** One four-byte coordinate for each vertex, only on buildings with
-   * windows. The rest of the village still uses unmodified timber. */
+  /** Only bind the coordinates used by this batch. */
   override geometry() {
     const geo=super.geometry()
     if(this.rooms.length){
@@ -41,6 +59,20 @@ class Village extends MeshBuilder {
         pixels.set([0,0,p,r, 255,0,p,r, 255,255,p,r, 0,255,p,r],first*4)
       }
       geo.setAttribute('paper',new T.BufferAttribute(pixels,4,true))
+    }
+    if(this.shades.length){
+      // Mirror each half-wave around its shared meridian. Reserve zero
+      // height for everything outside the paper, including the fittings.
+      const uv=new Uint8Array(2*geo.getAttribute('position').count)
+      for(const first of this.shades)for(let j=0;j<shade.length;j++){
+        const v=1+Math.round(254*(shade[j][0]+.31)/.62)
+        for(let i=0;i<shadeSides;i++){
+          const p=2*(first+j*shadeSides+i)
+          uv[p]=(i%2)*255
+          uv[p+1]=v
+        }
+      }
+      geo.setAttribute('lantern',new T.BufferAttribute(uv,2,true))
     }
     return geo
   }
@@ -101,17 +133,26 @@ class Village extends MeshBuilder {
       this.box([x,y-.397*k,z],[.103*k,.32*k,.105*k],red)
       return
     }
-    this.pillar([x,top-.12*k,z],.024,.024,.25*k,bark,5)
-    this.lathe([[-.32,.14],[-.2,.245],[0,.264],[.2,.245],[.32,.14]]
-      .map(([h,r]) => [y+h*k,r*k,r*k,z,x]),
-      (_,py,__,v,u) => tint(Math.abs(py-y) < .1*k ? 0xff8e36 : 0xed3620,
-        (Math.round(u*12)%2 ? 1.85 : 1.22)*(1-.5*Math.abs(v-.5))),12,1)
-    for (const s of both) {
-      this.pillar([x,y+s*.32*k,z],.16*k,.16*k,.09*k,bark,8)
-      this.pillar([x,y+s*.25*k,z],.21*k,.21*k,.035*k,brass,10)
+    this.pillar([x,top-.1*k,z],.017*k,.017*k,.21*k,0x60242a,5)
+    const turn=(rows:number[][],sides:number,sign=1)=>{
+      this.lathe(rows.map(([h,r])=>[y+sign*h*k,r*k,r*k,z,x]),
+        (_,__,___,v)=>rows[Math.round(v*(rows.length-1))][2],sides,1)
     }
-    this.pillar([x,y-.48*k,z],.07*k,.03*k,.25*k,red,6)
-    this.pillar([x,y-.39*k,z],.055*k,.055*k,.072*k,brass,6)
+    this.shades.push(this.positions.length/3)
+    turn(shade,shadeSides)
+
+    // Turned lacquer caps with a rolled brass lip. Reverse the lower
+    // profile so both ends wind outwards and close against the cord.
+    turn(collar,10)
+    turn(collar.slice().reverse(),10,-1)
+
+    // A gathered silk brush, gold binding and round cinnabar knot.
+    // Stagger the ends and carry alternating strands into the highlight.
+    const thread=(v:number)=>silk[Math.round(v*(silk.length-1))]
+    this.rings(silk.length-1,10,(v,_,a)=>{
+      const [h,r]=thread(v)
+      return [x+k*(r*sin(a)+.024*(1-v)**3),y+k*(h+.014*sin(3*a)*(1-v)**5),z+k*r*cos(a)]
+    },(_,__,___,v,u)=>tint(thread(v)[2],v<.5&&Math.round(u*10)%2 ? .52 : 1))
   }
 
   /** Four ruled hips. Separate tile courses give each row a shadow lip.
@@ -682,8 +723,8 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
     default: batch[kind]()
   }
   // Keep the full eave and step envelopes inside the village placement budget.
-  const material = timberMaterial(batch.rooms.length?'paper':kind==='bridge'?'bridge':'plain')
-  const body = batch.mesh(material)
+  const surface=batch.rooms.length?'paper':kind==='bridge'?'bridge':'plain'
+  const body=batch.mesh(timberMaterial(surface,batch.shades.length>0))
   if (kind === 'cottage') body.scale.set(.893,1,.858)
   if (kind === 'shop') body.scale.set(.784,1,.768)
   if (kind === 'shrine') body.scale.set(.856,1,.752)
@@ -694,7 +735,7 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
     const compact=new Village(roof,seed,true)
     if(kind==='cottage'||kind==='shop')compact.house(kind==='shop')
     else compact[kind]()
-    const distant=compact.mesh(material)
+    const distant=compact.mesh(timberMaterial(surface))
     distant.name='Distant facade'
     distant.scale.copy(body.scale)
     distant.visible=false
