@@ -1,3 +1,4 @@
+import type { Action } from '../engine/input.ts'
 import { articulation } from '../engine/voice.ts'
 import * as T from 'three'
 import { decay, mix, clamp, heading } from '../engine/math.ts'
@@ -29,6 +30,11 @@ export interface Line {
 export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
 export const prose=(who:string,say:string,shot?:Line['shot']):Line=>({who,say,shot})
 
+const sceneKeys:Partial<Record<string,Action>>={
+  Escape:'menu',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+  Enter:'accept',NumpadEnter:'accept',Space:'accept',KeyE:'accept',KeyJ:'accept',KeyK:'accept',
+}
+
 export class Director{
   distance=0
   aperture=0
@@ -44,7 +50,6 @@ export class Director{
     if(!l||l.shot==='far'||l.shot==='summit'||l.shot==='prop'||l.shot==='boss')return 0
     return articulation(this.age,l.actor)
   }
-  private choice=0
   private anchor=new T.Vector3()
   private center=new T.Vector3()
   private target=new T.Vector3()
@@ -55,11 +60,13 @@ export class Director{
   constructor(private game:Adventure) {
     this.box=document.createElement('section')
     this.box.id='scene'
+    this.box.setAttribute('aria-live','polite')
+    this.box.setAttribute('aria-atomic','true')
     this.box.hidden=true
     el('ui').appendChild(this.box)
     this.box.addEventListener('click',e=>{
       const button=(e.target as HTMLElement).closest<HTMLElement>('[data-line]')
-      if(!button || this.age<.078)return
+      if(!button||this.box.hidden||this.age<.078)return
       if(button.dataset.line==='skip')this.skip()
       else this.next(Number(button.dataset.line))
     })
@@ -71,6 +78,7 @@ export class Director{
     this.actorHeight=height
     g.party.story(true)
     g.ui.screen('scene',g.input)
+    g.input.menuKey=this.keydown
     el('toast').hidden=true
     this.box.hidden=false
     this.first=true
@@ -83,33 +91,60 @@ export class Director{
   private show(l:Line) {
     const last=this.current
     this.first=this.first||!last||l.actor!==last.actor||l.shot!==last.shot
-    this.current=l;this.age=0;this.choice=0
+    this.current=l;this.age=0
     const g=this.game
     g.audio.play('page',0,.51)
     if(l.actor)g.audio.voice(l.actor)
+    const text=`<span class="speaker">${l.who}</span><span class="line">${l.say}</span>`
     this.box.innerHTML=`<div class="cinema"></div>
-      <button class="skip" data-line="skip">略過 ${icon('arrow')}</button>
+      ${l.choices?'':`<button class="skip" data-line="skip">略過 ${icon('arrow')}</button>`}
       <div class="subtitles">
-        <button class="transcript" ${l.choices?'':'data-line="-1"'}>
-          <span class="speaker">${l.who}</span><span class="line">${l.say}</span>
-          ${l.choices?'':icon('diamond')}
-        </button>
-        ${l.choices?`<div class="replies">${l.choices.map((c,i)=>`<button data-line="${i}">${icon('diamond')}${c.label}</button>`).join('')}</div>`:''}
+        ${l.choices?`
+          <div class="transcript" id="sceneQuestion">${text}</div>
+          <div class="replies" role="group" aria-labelledby="sceneQuestion">
+            ${l.choices.map((c,i)=>`<button data-line="${i}">${icon('diamond')}<span>${c.label}</span></button>`).join('')}
+          </div>`:`
+          <button class="transcript" data-line="-1">${text}${icon('diamond')}</button>`}
       </div>`
-    this.highlight()
   }
-  private highlight() {
-    this.box.querySelectorAll('.replies button').forEach((it,i)=>it.classList.toggle('chosen',this.choice===i))
+  // Tab stays native. Queue other keys like pad edges so the browser cannot
+  // also click a focused button on Enter or on the release of Space.
+  private keydown=(e:KeyboardEvent)=>{
+    const key=sceneKeys[e.code]
+    if(!key)return
+    e.preventDefault()
+    if(!e.repeat)this.game.input.tap(key)
   }
-  next(index=this.choice) {
-    const choice=this.current?.choices?.[index]
-    if(this.current?.choices&&!choice)return
-    if(choice){choice.onChoose?.();this.pending.unshift(...choice.reply)}
+  private move(step:number) {
+    const buttons=[...this.box.querySelectorAll<HTMLButtonElement>('.replies button')]
+    if(!buttons.length){
+      const panel=this.box.querySelector<HTMLElement>('.subtitles')!
+      panel.scrollTop+=step*panel.clientHeight*.8
+      return
+    }
+    const i=buttons.findIndex(button=>button===document.activeElement)
+    const n=buttons.length
+    buttons[i<0?(step>0?0:n-1):(i+step+n)%n].focus()
+  }
+  next(index?:number) {
+    if(!this.current)return
+    if(this.current.choices){
+      if(index===undefined){
+        // A generic advance at a new decision only reveals keyboard/pad focus.
+        const focused=this.box.querySelector<HTMLButtonElement>('.replies button:focus')
+        if(!focused){this.move(1);return}
+        index=Number(focused.dataset.line)
+      }
+      const choice=this.current.choices[index]
+      if(!choice)return
+      choice.onChoose?.()
+      this.pending.unshift(...choice.reply)
+    }
     if(this.pending.length)this.show(this.pending.shift()!)
     else this.end()
   }
   private skip() {
-    if(this.current?.choices){this.next(0);return}
+    if(!this.current||this.current.choices)return
     const branch=this.pending.findIndex(l=>!!l.choices)
     if(branch>=0){this.pending.splice(0,branch);this.next();return}
     this.end()
@@ -132,11 +167,12 @@ export class Director{
     const h=this.game.input
     if(this.age>.095){
       if(h.pressed('menu'))this.skip()
-      else if(h.pressed('accept')||h.pressed('interact')||h.pressed('jump')||h.pressed('attack'))this.next()
-      else if(this.current?.choices){
-        const n=this.current.choices.length
+      else if(h.pressed('accept')||h.pressed('interact')||h.pressed('jump')||h.pressed('attack')){
+        if(this.box.querySelector('.skip:focus'))this.skip()
+        else this.next()
+      }else{
         const move=+(h.pressed('down')||h.pressed('right'))-+(h.pressed('up')||h.pressed('left'))
-        if(move){this.choice=(this.choice+move+n)%n;this.highlight()}
+        if(move)this.move(move)
       }
     }
   }
