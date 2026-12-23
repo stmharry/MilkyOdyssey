@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { observeFrames, collectFrames } from './frame-observer.mjs'
 
 // An external observer for the production build. No DevTools throttling,
 // renderer patches, simulated clock or frame stepping. The page's own meter
@@ -53,6 +54,7 @@ try{
       page.setDefaultTimeout(40000)
       const save={schema:6,region:0,lead:'frog',partner:'egg',at:{x,z,yaw},...fields,settings:{sound:false,quality}}
       await page.addInitScript(({key,save})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(save))},{key,save})
+      if(process.env.FRAME_TRACE==='1')await page.addInitScript(observeFrames)
       const start=performance.now()
       await page.goto(base,{waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>!document.querySelector('#load')||!document.querySelector('#retry')?.hidden)
@@ -119,6 +121,10 @@ try{
       // Open the menu immediately to freeze the game's last 120 presents.
       await page.locator('#hud [data-do=menu]')[touch?'tap':'click']()
       await page.waitForSelector('#overlay')
+      if(process.env.FRAME_TRACE==='1'){
+        const trace=await page.evaluate(collectFrames)
+        writeFileSync(resolve(dir,name+'-trace.json'),JSON.stringify(trace))
+      }
       const last=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
       if(action==='walk')assert.ok(last.at.z<z-6,JSON.stringify(last.at))
       if(name==='lamps')assert.ok(last.flags.includes('nightfall'))
