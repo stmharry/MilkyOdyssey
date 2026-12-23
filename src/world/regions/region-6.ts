@@ -4,7 +4,7 @@ import type { Arena } from '../../game/combat.ts'
 import { sculpt, type Grounds, type Pair, type Region, type Site } from '../region.ts'
 import type { Route } from '../valley.ts'
 import { heavens, orrery } from './domain/heavens.ts'
-import { ledgeClearings, terrace } from './domain/terrace.ts'
+import { clockSites, ledgeClearings, terrace } from './domain/terrace.ts'
 
 const points:Grounds={
   back:[0,40,'星河來路'], next:[0,-39,'歸鄉之門'], seal:[-12,-17,'斷刻之印'],
@@ -88,9 +88,9 @@ export const region:Region={
   }),
   decorate(land,walls){
     const props=[terrace(land,walls),orrery(),heavens(land.seed)]
-    for(const [x,z] of [[-21,7],[-34,17],[30,22]]){
-      const tower=x===-21
-      const prop=landmark(tower?'monument':'ruin',land.seed+x)
+    for(const [x,z,kind] of clockSites){
+      const tower=kind==='monument'
+      const prop=landmark(kind,land.seed+x)
       prop.root.name=tower?'三世鐘樓':'殘晷'
       const y=land.floor(x,z)
       prop.root.position.set(x,y,z)

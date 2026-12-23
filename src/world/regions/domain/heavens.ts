@@ -3,7 +3,21 @@ import type { Prop } from '../../../art/contracts.ts'
 import { Craft, assemble, cos, sin, PI, TAU, random, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 
-const bronze=0xb37246, gold=0xffce7a, ivory=0xfff1bf, ice=0xaffaff, enamel=0x302650
+const bronze=0xb37246, gold=0xffce7a, ivory=0xfff1bf, ice=0xaffaff, enamel=0x302650, patina=0x487c7c
+
+// Turn the whole rail from a single section. The rolled gold edge rises
+// just above the bronze track on both sides of the gimbal.
+function bezel(b:Craft,r:number){
+  const profile=[
+    [-.21,.1,patina],[-.14,.17,bronze],[.13,.17,bronze],[.19,.19,gold],
+    [.28,.1,gold],[.28,-.1,bronze],[.19,-.19,gold],[.13,-.17,bronze],
+    [-.14,-.17,bronze],[-.21,-.1,patina],[-.21,.1,patina],
+  ]
+  b.rings(profile.length-1,48,(v,_,a)=>{
+    const [d,z]=profile[Math.round(v*(profile.length-1))]
+    return [(r+d)*sin(a),(r+d)*cos(a),z]
+  },(_x,_y,_z,v,u)=>tint(profile[Math.round(v*(profile.length-1))][2],.93+.12*cos(12*u*TAU)))
+}
 
 // The axes precess independently. Each planet and its counterweight travel
 // in the same local frame as their bronze gimbal.
@@ -16,15 +30,17 @@ export function orrery():Prop {
   }
   const rings=[3.14,5.33,7.4].map((r,i)=>{
     const rail=new Craft(),light=new Craft()
-    rail.arch([0,0,0],r-.21,r+.21,.34,48,bronze,0,TAU,0)
-    rail.hoop([0,0,0],r+.23,.12,gold,48)
-    light.hoop([0,0,0],r-.51,.072,i===1?ice:ivory,56)
+    bezel(rail,r)
+    light.rings(4,56,(v,_,a)=>{
+      const d=r-.51+.048*sin(v*TAU)
+      return [d*sin(a),d*cos(a),.048*cos(v*TAU)]
+    },i===1?ice:ivory)
     for(let j=0;j<24;j++){
       const a=TAU*j/24
       rail.box([r*sin(a),r*cos(a),0],[j%3?.09:.2,j%3?.34:.7,.43],gold,[0,0,-a])
     }
     const moon=.52+.15*i
-    rail.oval([0,r,0],[moon,moon,moon],i===1?0x32818c:enamel,undefined,16)
+    rail.oval([0,r,0],[moon,moon,moon],i===1?0x32818c:enamel,undefined,12)
     rail.hoop([0,r,0],moon,.13,gold,24)
     light.jewel([0,r,moon],moon*.24,moon*.92,ice,4)
     rail.jewel([0,-r,0],.46,1.67,gold,5)
@@ -46,16 +62,20 @@ function meridian(stone:Craft,light:Craft){
     [.11,.71,.2],[.78,.88,-.4],[1.13,2.04,0]]){
     const n=Math.ceil((to-from)*10)
     const r=23+shift
-    stone.arch(center,r,r+2.7,4,n,0x574f72,from,to,.028)
+    stone.arch(center,r,r+2.7,4,n,0x70657d,from,to,.028)
     stone.arch(center,r-.27,r+.25,4.54,n,bronze,from,to,.019)
     stone.arch(center,r+2.55,r+2.99,4.41,n,gold,from,to,.019)
     light.arch([0,8,-55.97],r+.58,r+.75,.11,n,ivory,from,to,.06)
     for(let i=0;i<n;i++){
       const a=from+(i+.5)*(to-from)/n
       const point=(d:number,z=-55.85):Point=>[d*sin(a),8+d*cos(a),z]
-      stone.box(point(r+1.65),[1.06,1.06,.43],0x877181,[0,0,PI*.25-a])
+      stone.box(point(r+1.65),[1.06,1.06,.43],i%3?0xb39684:patina,[0,0,PI*.25-a])
       stone.box(point(r+1.65,-55.58),[.62,.62,.22],gold,[0,0,PI*.25-a])
-      if(i%3===0)stone.beam(point(r,-58),point(r-2.6,-58),.72,bronze,.04,4)
+      if(i%3===0){
+        stone.box(point(r+1.65,-55.42),[.34,.34,.17],enamel,[0,0,PI*.25-a])
+        stone.beam(point(r,-58),point(r-1.54,-58),.71,bronze,.24,4)
+        stone.beam(point(r-1.48,-58),point(r-2.6,-58),.35,gold,.04,4)
+      }
     }
   }
   for(const s of [-1,1]){
@@ -73,18 +93,52 @@ function meridian(stone:Craft,light:Craft){
 }
 
 type Random=ReturnType<typeof random>
-// Asymmetric rings give each island a faceted foot, a dark undercut,
-// and a weathered cap. Satellites share the motion of their parent crag.
+// The ledges follow one tilted bedding plane. Chip the fractured faces much
+// more deeply than the pale cut lip so the shadow line stays continuous.
 function crag(b:Craft,rand:Random,x:number,y:number,z:number,r:number,h:number){
-  const profile=[[0,.04,0x302945],[.42,.51,0x4c4763],[.64,.76,0x665a74],
-    [.69,.71,0x393758],[.73,.88,0x977c75],[.91,1,0x71667c],[1,.73,0xb5a2ab],[1.03,.01,0xd5bac2]]
-  const n=9,phase=rand(0,TAU),slope=rand(-.31,.31)
-  const edges=Array.from({length:n},()=>rand(.72,1.13))
-  b.rings(profile.length-1,n,(v,u,a)=>{
-    const [level,d]=profile[Math.round(v*(profile.length-1))]
-    const w=r*d*edges[Math.round(u*n)]*rand(.93,1.06)
-    return [x+w*sin(a+phase)+(1-level)*slope*r,y+h*(level+.068*d*cos(a*3)),z+w*cos(a+phase)*.85]
-  },(_x,_y,_z,v,u)=>tint(profile[Math.round(v*(profile.length-1))][2],.82+.23*cos(u*TAU*4)))
+  const phase=rand(0,TAU),slope=rand(-.31,.31)
+  const foot=.24+.12*sin(phase*3)
+  const profile=[
+    [0,foot,0x39324b],[.16,foot+.24,0x554865],[.5,.71,0x65596c],
+    [.55,.63,0x342d51],[.59,.9,0xb58b71],[.85,1,0x71637e],[.98,.83,0xdbbca5],[1,.001,0xffdfbe],
+  ]
+  const edges=Array.from({length:9},()=>rand(.72,1.13))
+  const start=b.positions.length/3
+  b.rings(7,9,(v,u,a)=>{
+    const [level,d]=profile[Math.round(v*7)]
+    const chip=rand(-1,1)*(1-level)
+    const w=r*d*edges[Math.round(u*9)]*(1+.23*chip)
+    const cut=.12*cos(a+phase)+.074*sin(a*3)
+    return [x+w*sin(a+phase)+(1-level)*slope*r,
+      y+h*(level+d*cut+.062*chip),z+w*cos(a+phase)*.85]
+  },(_x,_y,_z,v,u)=>tint(profile[Math.round(v*7)][2],.88+.21*cos(u*TAU*4+phase)))
+  // Close the exposed, sheared underside.
+  const end=b.positions.length/3
+  b.vertex(x+slope*r,y-h*.08,z,0x382d48)
+  for(let j=0;j<9;j++)b.indices.push(end,start+(j+1)%9,start+j)
+}
+
+// Broken bearings on the larger islands. Their short arcs face the valley,
+// with a single pin still spanning the gap on the least damaged ones.
+function bearing(b:Craft,x:number,y:number,z:number,r:number,broken:boolean){
+  b.stack(x,z,[[y-.35*r,.001,enamel],[y-.35*r,.61*r,enamel],[y,.69*r,bronze],
+    [y+.05*r,.7*r,gold],[y+.09*r,.6*r,patina],[y+.1*r,.001,0xb3a1a2]],10)
+  const start=b.positions.length,top=y+.49*r
+  const from=-2.63,to=broken?.56:2.63
+  b.arch([0,top,0],r*.41,r*.57,r*.27,9,0xd5ad8a,from,to,.018)
+  b.arch([0,top,0],r*.35,r*.41,r*.31,9,bronze,from,to,0)
+  b.box([0,y+.99*r,0],[r*.16,r*.26,r*.38],gold)
+  if(broken)b.box([r*.42,y+.28*r,0],[r*.21,r*.52,r*.27],0x718081,[0,0,-.31])
+  else{
+    b.beam([0,y+.91*r,0],[0,top,0],r*.028,bronze,r*.037,4)
+    b.jewel([0,top,0],r*.128,r*.43,gold,4)
+  }
+  const yaw=Math.atan2(-x,-z)
+  for(let i=start;i<b.positions.length;i+=3){
+    const u=b.positions[i],v=b.positions[i+2]
+    b.positions[i]=x+u*cos(yaw)+v*sin(yaw)
+    b.positions[i+2]=z+v*cos(yaw)-u*sin(yaw)
+  }
 }
 
 function islands(rand:Random,phase:number){
@@ -96,17 +150,22 @@ function islands(rand:Random,phase:number){
     crag(rock,rand,x,y,z,r,h)
     for(let k=0;k<4;k++){
       const angle=rand(0,TAU),rad=r*rand(.19,.51)
-      crag(rock,rand,x+r*.76*sin(angle),y+h*rand(.22,.54),z+r*.76*cos(angle),rad,rad*rand(2,4))
+      const base=y+h*rand(.16,.52),rise=Math.min(y+h-base,rad*rand(1.6,3.6))
+      crag(rock,rand,x+r*.76*sin(angle),base,z+r*.76*cos(angle),rad,rise)
     }
-    if(r>4){
-      rock.stack(x,z,[[y+h-.6,r*.69,enamel],[y+h+.34,r*.68,bronze],[y+h+.49,r*.58,gold],
-        [y+h+.63,r*.56,enamel],[y+h+.64,.001,0x938cb3]],10)
-      for(const s of [-1,1])rock.jewel([x+s*r*.33,y+h+r*.44,z],r*.15,r*1.31,gold,4)
-    }
+    if(r>4)bearing(rock,x,y+h,z,r,(phase+i)%2===1)
   }
+  // A few-sided shard is enough at this distance. Keep a variety of
+  // orientations and reserve the detailed silhouettes for the large crags.
   for(let i=0;i<41;i++){
-    const a=rand(0,TAU),d=rand(33,60),r=rand(.16,1.18)
-    rock.rock([d*sin(a),rand(9,32),d*cos(a)],[r*.68,r*1.19,r],i%9?0x746a88:bronze,[a,d,phase])
+    const a=rand(0,TAU),d=rand(33,60),r=rand(.16,1.18),h=rand(9,32)
+    const k=rock.positions.length/3
+    rock.rings(1,5,(v,_,angle)=>{
+      const w=r*(.71+.19*cos(angle*2+d)+.18*v)
+      return [d*sin(a)+w*sin(angle+a)+r*(v-.5)*cos(d),
+        h+r*(v-.5)*(1.27+.38*sin(d))+.43*w*sin(angle),d*cos(a)+w*cos(angle+a)]
+    },(_x,_y,_z,v)=>tint(i%9?0x867b93:bronze,.48+.7*v))
+    for(let j=1;j<4;j++)rock.indices.push(k,k+j+1,k+j,k+5,k+5+j,k+6+j)
   }
   return rock
 }
@@ -146,7 +205,11 @@ function starfall(rand:Random){
       if(j)b.quad(p-2,p-1,p+1,p)
     }
     const end=a+.077+(i%5)*.068
-    b.jewel([d*sin(end),h,d*cos(end)],w*1.42,w*5,color,4)
+    // Two-sided flat glints, tangent to the trail.
+    const j=b.positions.length/3
+    for(const [dx,dy] of [[0,2.5],[1.42,0],[0,-2.5],[-1.42,0]])
+      b.vertex(d*sin(end)+w*dx*cos(end),h+dy*w,d*cos(end)-w*dx*sin(end),color)
+    b.quad(j,j+1,j+2,j+3)
   }
   return radiance(b,.62)
 }

@@ -45,13 +45,30 @@ function mosaic(stone:Craft,metal:Craft,x:number,y:number,z:number,r:number){
 }
 
 function lantern(b:Craft,l:Craft,x:number,y:number,z:number,h:number){
-  b.stack(x,z,[[y-1,.62,ink],[y+.16,.62,basalt],[y+.23,.52,gold],[y+.3,.45,ink],
-    [y+h*.62,.26,pearl],[y+h*.64,.34,brass],[y+h*.71,.43,ink],
-    [y+h*.75,.39,gold],[y+h*.76,.001,brass]],8)
+  const rows=[
+    [y-1,.62,ink],[y+.14,.62,basalt],[y+.21,.57,0xe3c9ac],[y+.24,.48,brass],
+    [y+.31,.48,gold],[y+.35,.39,ink],[y+.43,.41,0x779697],
+    [y+h*.54,.25,0xeee1d4],[y+h*.59,.26,pearl],[y+h*.61,.33,brass],
+    [y+h*.63,.34,gold],[y+h*.655,.32,ink],[y+h*.71,.44,0x497679],
+    [y+h*.74,.46,gold],[y+h*.76,.001,brass],
+  ]
+  b.rings(rows.length-1,8,(t,_,a)=>{
+    const [height,r]=rows[Math.round(t*(rows.length-1))]
+    return around(a,r,height,x,z)
+  },(_x,_y,_z,t,u)=>{
+    const j=Math.round(t*(rows.length-1))
+    return j>=6&&j<=8&&Math.round(u*8)%2 ? basalt : rows[j][2]
+  })
+  // Repoussé leaves grow out of the foot. The crease catches the low sun.
   for(let i=0;i<4;i++){
-    const a=TAU*(i+.5)/4
-    b.beam(around(a,.39,y+.33,x,z),around(a,.27,y+.61*h,x,z),.047,brass,.036,4)
-    b.beam(around(a,.34,y+.7*h,x,z),around(a,.53,y+h,x,z),.082,gold,.003,5)
+    const a=TAU*i/4,k=b.positions.length/3
+    b.vertex(...around(a,.46,y+.31,x,z),brass)
+    b.vertex(...around(a-.41,.33,y+.21*h,x,z),0x43827c)
+    b.vertex(...around(a,.266,y+.48*h,x,z),gold)
+    b.vertex(...around(a+.41,.33,y+.21*h,x,z),0x43827c)
+    b.vertex(...around(a,.49,y+.25*h,x,z),gold)
+    for(let j=0;j<4;j++)b.indices.push(k+4,k+(j+1)%4,k+j)
+    b.beam(around(a,.37,y+.7*h,x,z),around(a,.53,y+h,x,z),.082,gold,.003,5)
   }
   l.jewel([x,y+.89*h,z],.195,.39*h,0xffefb7,5)
 }
@@ -59,7 +76,7 @@ function lantern(b:Craft,l:Craft,x:number,y:number,z:number,h:number){
 // Each bloom has a folded whorl with a gold throat and two narrow leaves.
 function lily(b:Craft,x:number,y:number,z:number,h:number,a:number){
   const dx=.26*h*sin(a),dz=.26*h*cos(a)
-  b.beam([x,y-.09,z],[x+dx,y+h,z+dz],.021,0x41635e,.012,3)
+  b.rings(1,3,(t,_,angle)=>around(angle,t?.012:.021,t?y+h:y-.09,x+t*dx,z+t*dz),0x41635e)
   for(const s of [-1,1]){
     const k=b.positions.length/3
     b.vertex(x,y-.06,z,0x394363)
@@ -75,6 +92,73 @@ function lily(b:Craft,x:number,y:number,z:number,h:number,a:number){
     for(const [da,d,rise] of [[-.61,.24,.14],[0,.43,.24],[.61,.24,.14]])
       b.vertex(...around(angle+da,d*h,y+h*(1+rise),x+dx,z+dz),0xfffaff)
     b.quad(k+3,k+2,k+1,k)
+  }
+}
+
+// Part of the orrery's old scale still breaks the surface. Each run of
+// stones has settled at a different angle. Keep the middle open for sky.
+function sunkenDial(b:Craft,water:number){
+  const step=TAU/36
+  const profile=[
+    [.43,-.27,ink],[.43,-.061,0x407677],[.36,0,0xe3c29f],[.28,0,brass],
+    [.24,0,gold],[.19,-.009,ink],[-.22,-.009,0x416775],[-.33,0,pearl],[-.4,-.04,basalt],[-.4,-.27,ink],
+  ]
+  for(const [from,to,r,tilt] of [[2,11,4.94,.022],[14,19,5.2,-.036],[22,30,4.73,.017]]){
+    for(let i=from;i<=to;i++){
+      const a=i*step,hour=i%3===0
+      const y=water+.069+tilt*(i-(from+to)/2)
+      const k=b.positions.length/3
+      for(const [d,dy,color] of profile){
+        for(const s of [-1,1]){
+          b.vertex(...around(a+s*step*.476,r+d,y+dy+s*tilt*.48,20,-7),tint(color,.98+.12*sin(i*4)))
+        }
+      }
+      for(let j=k;j<k+2*(profile.length-1);j+=2)b.quad(j,j+1,j+3,j+2)
+      for(let j=k+2;j<k+2*(profile.length-1);j+=2){
+        b.indices.push(k,j,j+2,k+1,j+3,j+1)
+      }
+      b.box(around(a,r-.03,y,20,-7),[hour?.14:.063,.055,hour?.66:.21],hour?gold:0xafada2,[0,a,0])
+    }
+  }
+}
+
+// Water lilies collect against the broken edge and in the quieter coves.
+function pools(land:Land,petals:Craft){
+  const rand=random(land.seed+101)
+  for(const [x,z] of [[24.5,-4],[22,-12.25],[14,-8.2],[17,-3.6],[26,-9],[3,4],[-2.8,5],[-1,-4.5]]){
+    for(let i=0;i<7;i++){
+      const a=i*2.4+rand(-.18,.18),d=.44*Math.sqrt(i)
+      const [u,,v]=around(a,d,0,x,z)
+      if(land.ground(u,v)>land.water-.14)continue
+      const y=land.water+rand(.037,.054),r=i?rand(.14,.31):.43
+      const k=petals.positions.length/3
+      petals.vertex(u,y,v,0x25475d)
+      for(let j=0;j<=9;j++){
+        const angle=a+j*(TAU-.48)/9
+        petals.vertex(...around(angle,r,y+rand(.006,.046),u,v),j%2?0x438886:0x73b5a6)
+        if(j)petals.indices.push(k,k+j,k+j+1)
+      }
+      if(i===0)lily(petals,u,y-.29,v,.47,a)
+    }
+  }
+}
+
+export const clockSites=[[-21,7,'monument'],[-34,17,'ruin'],[30,22,'ruin']] as const
+
+// Small drifts in the shelter of the plinths. Leave the approach to
+// the western dewdrop open and let the masonry show between clumps.
+function clockFlowers(land:Land,petals:Craft){
+  const rand=random(land.seed+67)
+  for(const [x,z,kind] of clockSites){
+    const tower=kind==='monument'
+    for(const angle of tower?[0,1,2,3,5,7,9,11,15]:[1,7,12]){
+      for(let i=0;i<5;i++){
+        const a=angle*TAU/16+rand(-.11,.11)
+        const r=(tower?6.13:2.29)+rand(0,.54)
+        const [u,,v]=around(a,r,0,x,z)
+        lily(petals,u,land.ground(u,v),v,rand(.29,.64),rand(0,TAU))
+      }
+    }
   }
 }
 
@@ -94,14 +178,18 @@ function outcrops(land:Land,walls:Wall[]){
       const [u,,v]=around(a,i?1.66:0,0,x,z)
       const r=i?rand(.61,.93):1.23,top=i?h*rand(.31,.86):h
       const slice=rand(.18,.28)*h
-      const profile=[[-2,1.03,ink],[slice-.05,.93,basalt],[slice,.95,gold],
-        [slice+.09,.94,brass],[slice+.11,.91,ink],[top-.14,.85,0x797387],[top,.73,0xbab1b5],[top,.001,pearl]]
+      const seam=Math.min(slice,top-.3)
+      const profile=[[-2,1.03,ink],[seam-.17,.94,basalt],[seam-.055,.9,0x497579],
+        [seam,.95,gold],[seam+.09,.94,brass],[seam+.11,.87,ink],
+        [top-.13,.85,0x87798a],[top-.034,.72,0xd0b7a3],[top,.65,0xdbcec4],[top,.001,pearl]]
       const edges=Array.from({length:6},()=>rand(.78,1.19))
       rock.rings(profile.length-1,6,(t,f,angle)=>{
         const [y,w]=profile[Math.round(t*(profile.length-1))]
-        const [dx,,dz]=around(a+angle,r*w*edges[Math.round(f*6)],0)
-        return [u+dx,base+y+.29*dx*sin(phase)+.34*dz*cos(phase),v+dz]
-      },(_x,_y,_z,t,f)=>tint(profile[Math.round(t*(profile.length-1))][2],.87+.17*cos(f*TAU*3)))
+        const grain=sin(3*angle+a*7)
+        const chip=t>.6?(t-.6)*.29*grain:0
+        const [dx,,dz]=around(a+angle,r*w*edges[Math.round(f*6)]*(1+chip),0)
+        return [u+dx,base+y+.29*dx*sin(phase)+.34*dz*cos(phase)+chip*w,v+dz]
+      },(_x,_y,_z,t,f)=>tint(profile[Math.round(t*(profile.length-1))][2],.93+.19*cos(f*TAU*3+a)+.09*sin(f*TAU*2+t)))
       walls.push({x:u,y:base+(top-2)*.5,z:v,width:r*1.72,height:top+2,depth:r*1.72,round:true})
     }
   }
@@ -132,6 +220,10 @@ export function terrace(land:Land,walls:Wall[]){
       lily(petals,u,land.ground(u,v),v,rand(.24,.48),rand(0,TAU))
     }
   }
+
+  sunkenDial(b,land.water)
+  pools(land,petals)
+  clockFlowers(land,petals)
 
   // Dark fissures and their much narrower streams of gold follow the relief.
   // Share the endpoints between segments so even sharp bends stay closed.
