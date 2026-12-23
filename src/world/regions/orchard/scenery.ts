@@ -18,7 +18,9 @@ function column(g:Garden,x:number,z:number,r:number,h:number,angle:number,hot:bo
   const corner=(j:number,k:number):Point=>{
     const [v,w]=strata[j],a=base+k*TAU/sides
     const d=Math.max(0,v/h)
-    return around(a,r*w,y+v+r*.22*sin(2*a)*d,x+.42*r*d*sin(angle),z+.42*r*d*cos(angle))
+    // Chip the upper rim inward without expanding the pillar footprint.
+    const chip=j<4?1:1-.15*sin(a*5+base)**2
+    return around(a,r*w*chip,y+v+r*.22*sin(2*a)*d,x+.42*r*d*sin(angle),z+.42*r*d*cos(angle))
   }
   if(Math.hypot(x,z)<47+r)g.trunk(x,z,r*.938,h+r)
   for(let k=0;k<sides;k++){
@@ -157,12 +159,12 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     [-7,27,9.4,-1.1],[7,29,11.3,2.12],[21,26,7.8,1.1],[-20,29,8.2,2],
     [-20,12,9.2,2.46],[-36,16,12,-2.2],[10,10,8,1.2],[-8,8,7,-2],
   ])g.tree(x,z,h,a,h>9)
-  props.push(g.batch('蝕果園'))
+  props.push(g.batch('蝕果園',true))
   for(const [x,z,h,a] of [
     [40,16,9.3,.9],[24,-1,8.37,2],[33,-18,10.34,2],[21,-23,12,-1],[10,-4,10,.8],
     [-28,-24,8.5,1.5],[-17,-6,7.8,-1.7],[-32,-2,11,-2.05],[-13,-38,9.5,1.16],
   ])g.tree(x,z,h,a,h>9.5)
-  props.push(g.batch('枯心林'))
+  props.push(g.batch('枯心林',true))
   for(const [x,z,h,r] of [
     [-25,-16,3,2.8],[-27,-11,2.22,1.9],[-20,-9,1.9,1.64],[13,7,2.4,2.07],
     [-5,13,2.55,2.41],[19,31,2.17,1.63],[25,-22,3.4,2.81],[37,-4,1.88,1.67],

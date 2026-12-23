@@ -13,14 +13,16 @@ function shard(b:Craft,l:Craft,x:number,z:number,r:number,h:number,lean:number) 
     const [y,w]=section[j]
     return around(a,w*r*d,h*y,x+lean*y*y,z)
   }
+  // Ash gathers under each shelf while the exposed lip catches sunset.
+  const strata=[ash,0x3e2d48,basalt,ash,0x77516a,0x513248,0x965167,0xcc7660]
   b.rings(7,7,(v,_,a)=>point(Math.round(v*7),a),
-    (_,__,___,v,u)=>tint(v<.42 ? ash : v<.44 ? wine : basalt,.74+.28*cos(u*TAU*3)+v*.33))
+    (_,__,___,v,u)=>tint(strata[Math.round(v*7)],.83+.31*cos(u*TAU*3+x)+.12*sin(14*v+z)))
   for(const s of [-1,1]){
     const path=[0,.18,.49,.16,.53,.38,.61]
     for(let j=1;j<7;j++){
       const p=l.positions.length/3
       for(const [k,t] of [[j-1,0],[j-1,.087],[j,.087],[j,0]]){
-        const u=path[k]+t
+        const u=path[k]+(k?.09*sin(k*1.32+x+s):0)+t*(.68+.37*cos(k*2.3+z))
         const a=point(k,0,1.016), d=point(k,s*TAU/7,1.016)
         l.vertex(a[0]+(d[0]-a[0])*u,a[1],a[2]+(d[2]-a[2])*u,k%3 ? magma : fire)
       }
@@ -34,18 +36,20 @@ function flower(b:Craft,l:Craft,x:number,y:number,z:number,r:number,n=8) {
   // Broad turned petals taper to hooks around the molten seed pod.
   for(let j=0;j<n*2;j++) {
     const a=j*PI/n, d=j%2 ? 1 : .72
+    const curl=.27+.16*sin(2.4*j+x),blush=.83+.21*cos(j*2.11+z)
     const rows=[[0,-.34,.06],[.31,-.22,.19],[.67,.09,.24],[.84,.31,.13],[.96,.4,.08],[1.13,.27,.001]]
     b.rings(5,8,(v,_,angle)=>{
       const [u,h,w]=rows[Math.round(v*5)]
       const t=-w*r*sin(angle)
-      return around(a+v*.27,u*r*d,y+(h+(1-d)*v*1.6+w*.34*cos(angle))*r,
-        x+t*cos(a+v*.27),z-t*sin(a+v*.27))
+      const turn=a+v*curl,flute=.34*cos(angle)+.13*cos(3*angle)
+      return around(turn,u*r*d,y+(h+(1-d)*v*1.6+w*flute)*r,
+        x+t*cos(turn),z-t*sin(turn))
     },(_,__,___,v,u)=>tint([coal,wine,briar,scarlet,j%2 ? scarlet : pink,wine][Math.round(v*5)],
-      1.1+.38*cos(u*TAU)))
+      blush*(1.12+.4*cos(u*TAU)+.24*cos(3*u*TAU))))
     if(j%2===0){
       const p=around(a,.26*r,y+.69*r,x,z)
-      b.beam([x,y,z],p,r*.025,scarlet,r*.016,5)
-      l.jewel(p,r*.051,r*.23,fire,5)
+      b.sweep([[x,y,z,r*.025],[...p,r*.016]],scarlet,fire,5,1)
+      l.stack(p[0],p[2],[[p[1]-.115*r,.001,magma],[p[1],.051*r,fire],[p[1]+.115*r,.001,0xffef9d]],5)
     }
   }
   l.oval([x,y+.14*r,z],[.31*r,.48*r,.31*r],(_,h)=>tint(magma,1.3+(h-y)/r),undefined,10)
