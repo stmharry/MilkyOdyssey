@@ -1,6 +1,5 @@
 import * as T from 'three'
 import type { Prop } from '../../../art/contracts.ts'
-import { MeshBuilder } from '../../../art/mesh.ts'
 import { ScenicMaterial } from '../../../engine/lens.ts'
 import { noise, random, TAU } from '../../../engine/math.ts'
 import { noiseAtlas } from '../../sky.ts'
@@ -16,29 +15,48 @@ export function freeze(x:number,z:number,ground:number){
 // A single continuous sheet. Deep blue seams have a narrow lit lip on
 // the sunward side, with thinner fractures branching off at the elbows.
 export function lake():Prop{
-  const root=new T.Group(),veins=new MeshBuilder(),r=random(197)
+  const root=new T.Group(),r=random(197)
+  const positions:number[]=[],colors:number[]=[],indices:number[]=[]
   root.name='凝乳冰湖'
   function split(x:number,z:number,a:number,w:number,n:number){
+    const path=[[x,z,w]]
     for(let i=0;i<n;i++){
       a+=r(-.6,.6)
-      const dx=Math.sin(a),dz=Math.cos(a),d=r(.54,1.47)
-      const u=x+dx*d,v=z+dz*d
-      if(shore(u,v)>1.9)break
-      const k=veins.positions.length/3
-      for(const [px,pz,s] of [[x,z,w],[u,v,w*.82]]){
-        for(const [f,c] of [[-1,0xa9eafa],[-.34,0xffffff],[0,0x428fb8],[1,0x7cd4e1]]){
-          veins.vertex(px+dz*s*f,level+.009,pz-dx*s*f,c)
-        }
+      const d=r(.54,1.47)
+      x+=Math.sin(a)*d;z+=Math.cos(a)*d
+      if(shore(x,z)>1.9)break
+      path.push([x,z,w*.82])
+      if(n>4&&i%3===1)split(x,z,a+(i%2?1:-1)*r(.8,1.5),w*.52,3)
+      w*=.82
+    }
+    if(path.length<2)return
+    // Share each four-vertex row across the bend. Feather the banks and
+    // fade the hairlines instead of drawing opaque subpixel triangles.
+    for(let i=0;i<path.length;i++){
+      const [px,pz,width]=path[i]
+      const [u,v]=path[Math.max(i-1,0)],[q,t]=path[Math.min(i+1,path.length-1)]
+      const scale=(.042+width)/Math.hypot(q-u,t-v)
+      const alpha=i===path.length-1?0:Math.min(.78,width*11)
+      const k=positions.length/3
+      for(const [f,c,opacity] of [[-1,0xc0edfa,0],[-.24,0xf2ffff,1],[.19,0x4189a8,.86],[1,0x81d5e2,0]]){
+        positions.push(px+(t-v)*scale*f,level,pz-(q-u)*scale*f)
+        const color=new T.Color(c)
+        colors.push(color.r,color.g,color.b,alpha*opacity)
       }
-      for(let j=k;j<k+3;j++)veins.quad(j,j+3,j+4,j+1)
-      if(n>4&&i%3===1)split(u,v,a+(i%2?1:-1)*r(.8,1.5),w*.52,3)
-      x=u;z=v;w*=.82
+      if(i)for(let j=k-4;j<k-1;j++)indices.push(j,j+4,j+1,j+4,j+5,j+1)
     }
   }
   for(let i=0;i<15;i++){
     const a=i*TAU/15
     split(1.5+10.7*Math.sin(a),11+8.3*Math.cos(a),a+Math.PI+r(-.76,.76),r(.045,.109),i%4?6:11)
   }
+  const veins=new T.BufferGeometry()
+  veins.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  veins.setAttribute('color',new T.Float32BufferAttribute(colors,4))
+  veins.setIndex(indices)
+  const cracks=new T.Mesh(veins,new T.MeshBasicMaterial({
+    vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-3,
+  }))
   const surface=new T.PlaneGeometry(32,29).rotateX(-Math.PI/2)
   const t={value:0}
   const sheet=new T.Mesh(surface,new ScenicMaterial({
@@ -57,17 +75,19 @@ export function lake():Prop{
         vec3 eye=normalize(cameraPosition-p);
         vec4 body=texture2D(atlas,p.xz*.062);
         vec4 grain=texture2D(atlas,p.xz*vec2(.073,.502)+.03*body.rg);
-        float frost=smoothstep(.52,.76,body.r+grain.b*.15);
+        vec2 shore=(p.xz-vec2(1.5,11.))*vec2(.77,1.);
+        float shelf=smoothstep(6.6,9.7,length(shore)+body.r*1.7);
+        float frost=smoothstep(.55,.81,body.r+grain.b*.13+shelf*.22);
         float rim=pow(1.-max(0.,eye.y),3.);
-        vec3 glass=mix(vec3(.126,.427,.65),vec3(.295,.798,.872),body.g);
-        glass=mix(glass,vec3(.812,.952,.98),frost*.65+grain.r*.11);
-        glass=mix(glass,vec3(.98,.875,.831),rim*.58);
+        vec3 glass=mix(vec3(.09,.361,.57),vec3(.32,.802,.873),body.g*.83+shelf*.17);
+        glass=mix(glass,vec3(.812,.952,.98),frost*.58+grain.r*.12+shelf*.18);
+        glass=mix(glass,vec3(.98,.875,.831),rim*.48);
         float glint=pow(max(0.,dot(eye,normalize(vec3(-.5,.286,.94)))),21.);
-        glass+=vec3(1.,.93,.85)*glint*(.18+.53*smoothstep(.64,.79,grain.g+body.a*.18+.06*sin(clock+31.*body.r)));
+        glass+=vec3(1.,.93,.85)*glint*(.115+.35*smoothstep(.59,.84,grain.g+body.a*.18+.06*sin(clock+31.*body.r)));
         gl_FragColor=vec4(glass,1.);
       }`,
   }))
   sheet.position.set(1.5,level,11)
-  root.add(sheet,veins.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),false))
+  root.add(sheet,cracks)
   return {root,update:time=>{t.value=time}}
 }

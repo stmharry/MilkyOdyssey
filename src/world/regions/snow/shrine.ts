@@ -4,6 +4,7 @@ import { tint } from '../../../art/mesh.ts'
 import { mix } from '../../../engine/math.ts'
 import type { Pair } from '../../region.ts'
 import type { Pass } from './pass.ts'
+import { drift, icicle } from './ice.ts'
 
 const ink=0x212f4d,wood=0x662431,red=0xc73529,scarlet=0xf45c3d,gold=0xffbc5a
 const brass=0xb87536,light=0xffda88,stone=0x596881,ice=0xafd8f8,snow=0xfff9ed
@@ -16,7 +17,7 @@ export function lantern({body:b,glow:g,land,solid,rng:r}:Pass,x:number,z:number)
   for(let i=0;i<6;i++)b.pillar(around(TAU*i/6,.27,y+1.34,x,z),.036,.036,.56,ink,4)
   b.stack(x,z,[[y+1.57,.28,wood],[y+1.62,.56,ink],[y+1.69,.57,ice],
     [y+1.77,.54,snow],[y+1.97,.2,snow],[y+2,.09,gold],[y+2.22,.003,gold]],6)
-  b.rock([x+.14,y+.09,z],[.62,.32,.52],snow)
+  drift(b,x,y+.09,z,.76,.32)
   solid(x,z,y-.45,2.53,.77)
 }
 
@@ -84,7 +85,8 @@ export function pavilion(p:Pass,x:number,z:number,tower:boolean){
   b.rings(rows.length-1,48,(t,_,a)=>{
     const [d,dy]=rows[Math.round(t*(rows.length-1))]
     const k=1/Math.max(Math.abs(sin(a)),Math.abs(cos(a)))
-    return [x+sin(a)*k*(1.52+2.28*d),y+dy+.71*d*d*sin(2*a)**6,z+cos(a)*k*3*d]
+    const powder=dy>.3?d*(.058+.053*cos(a*5+z)-.041*sin(a)):0
+    return [x+sin(a)*k*(1.52+2.28*d),y+dy+powder+.71*d*d*sin(2*a)**6,z+cos(a)*k*3*d]
   },(_,__,___,t)=>rows[Math.round(t*(rows.length-1))][2])
   b.sweep([[x-2,y+2,z,.05],[x-1.48,y+1.69,z,.19],[x,y+1.64,z,.21],
     [x+1.48,y+1.69,z,.19],[x+2,y+2,z,.05]],red,gold,8,4)
@@ -92,9 +94,11 @@ export function pavilion(p:Pass,x:number,z:number,tower:boolean){
   for(const s of [-1,1]){
     bell(p,x+s*3.44,y+.35,z+2.67,.61)
     for(const t of [-1,1])b.beam([x+3.34*s,y+.59,z+2.64*t],[x+4*s,y+1.34,z+3.16*t],.18,brass,.02)
-    for(let i=0;i<9;i++){
-      const u=.44+i*.33,l=.28+.53*cos(i*4)**2
-      b.pillar([x+u*s,y-l*.5+.47*(u/3.1)**4,z+2.87],.001,.075,l,ice,5)
+    for(const u of [.93,1.12,1.26,2.31,2.53,2.66,2.82]){
+      const reach=u+.058*sin(13*u+x*s)
+      const lift=.71*sin(2*Math.atan(reach/3.8))**6
+      const width=.074+.029*cos(16*u+z*s)
+      icicle(b,x+reach*s,y+lift+.24,z+2.972,width,width*(7+3*cos(4*u+s)))
     }
   }
   b.hoop([x,y-.51,z+2.12],.48,.083,gold,20)

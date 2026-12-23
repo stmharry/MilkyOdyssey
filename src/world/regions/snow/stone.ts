@@ -1,13 +1,14 @@
-import { cos, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
+import { type Craft, cos, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import type { Pass } from './pass.ts'
 import { escarpments } from './crags.ts'
+import { curtain, floe, type Fold } from './ice.ts'
 
 const slate=0x425279,rift=0x253c5a,shale=0x757d9e,blue=0x9fbde1,snow=0xfff7eb
 
 // Duplicate the vertices along each arris to keep the faces sharp. The
 // bedding dips east, then curls back up at the lip of a hanging cornice.
-function tooth({body:b,rng:r,solid}:Pass,x:number,z:number,y:number,w:number,h:number){
+function tooth({rng:r,solid}:Pass,b:Craft,x:number,z:number,y:number,w:number,h:number){
   const turn=r(0,TAU),tilt=r(-.39,.17)
   const rows=[
     [-.48,1.21,rift],[.23,.96,slate],[.27,.86,rift],[.31,.89,shale],[.56,.71,slate],
@@ -25,8 +26,14 @@ function tooth({body:b,rng:r,solid}:Pass,x:number,z:number,y:number,w:number,h:n
   for(let i=0;i<sides;i++)for(let j=0;j<rows.length-1;j++){
     const c=tint(rows[j][2],r(.81,1.11))
     const offset=b.positions.length/3
-    for(const [u,v] of [[i,j],[i+1,j],[i+1,j+1],[i,j+1]])b.vertex(...edge(u,v),c)
-    b.quad(offset,offset+1,offset+2,offset+3)
+    b.vertex(...edge(i,j),c)
+    b.vertex(...edge(i+1,j),c)
+    b.vertex(...edge(i+1,j+1),c)
+    if(j===rows.length-2)b.indices.push(offset,offset+1,offset+2)
+    else {
+      b.vertex(...edge(i,j+1),c)
+      b.quad(offset,offset+1,offset+2,offset+3)
+    }
   }
   if(Math.hypot(x,z)<46+1.5*w)solid(x,z,y-.42*h,1.36*h,1.9*w)
 }
@@ -42,17 +49,17 @@ export function skyline(p:Pass){
     [-36,8,5,3,8],[-38,3,5,4,15],[-34,-22,13,3,10],[36,13,5,3,8],[38,9,4,4,12],
     [-12,-30,14,2.7,7],[0,-42,14,3,8],
   ])ridge.peak(x,z,y,w,h)
+  icefall(p,ridge.stone,-7,1.5,3.6,10)
+  icefall(p,ridge.stone,11.8,1.4,4.25,13)
   ridge.finish()
 }
 
-export function icefall(p:Pass,x:number,z:number,w:number,h:number){
-  const {body:b,glow:g,rng:r,solid}=p
+function icefall(p:Pass,stone:Craft,x:number,z:number,w:number,h:number){
+  const {body:b,rng:r,solid}=p
   const base=p.land.ground(x,z)
-  tooth(p,x,z,base,w,h)
+  tooth(p,stone,x,z,base,w,h)
   const lip=base+h*.89
-  // A folded shelf extends from the rock to every broken column.
-  // The front edge follows the frozen pipes, the rear edge tucks into
-  // the peak. The underside grades from indigo to reflected lake blue.
+  // Tie the rolled snow edge back into the ridge with a folded shelf.
   const shelf=[
     [-1.9,.12,.21,rift],[-1.14,.83,.86,0x4086b6],[-.15,1,1,0x8cdcf1],
     [.21,1,1,0xc5f2ff],[.44,.81,.87,snow],[.49,.03,.03,snow],
@@ -63,30 +70,35 @@ export function icefall(p:Pass,x:number,z:number,w:number,h:number){
     return [x+f*w*dx,lip+dy+dx*(.59*cos(f*8.46)+.72*sin(4*f)),
       z+w*(.36+cos(a)*.42)*dz]
   },(_,__,___,t)=>shelf[Math.round(t*(shelf.length-1))][3])
+  const folds:Fold[]=[]
   for(let i=-8;i<=8;i++){
     const f=i/9,u=x+w*.88*f,v=z+w*(.43+.34*Math.sqrt(1-f*f))+.09*sin(8*i)
     const top=lip+.59*cos(i*.94)+.72*sin(4*f)
-    // Return the lip across the full depth, including the outer flutes.
-    b.beam([u,top-.16,v],[x+(u-x)*.65,top-.48,z+.26*w],w*.071,0xb4ebfc,w*.15,7)
     const end=p.land.ground(u,v)
+    // Width and the following draws are shared with the wall layout.
     const s=w*r(.057,.087)
-    // Vary the termination: some pipes reach the lake and others break
-    // short, leaving deep shadow between the tips and the upturned shards.
-    const low=i%3?end-.44:r(end+1,top-3)
-    b.stack(u,v,[[low,.014,0xcdffff],[low+(top-low)*.24,s*.76,0x4592ba],
-      [top-2.5,s*.96,0x72dce4],[top-.48,s,0xc7faff],[top,s*1.46,blue],
-      [top+.28,s*1.24,snow],[top+.32,.01,snow]],7)
+    // Break whole fans off the sheet, with smaller notches in between.
+    const notch=i%3?0:r(1,top-end-3)
+    const breakage=Math.max(0,sin(i*1.16+x)+.38*cos(i*.65+z))
+    const low=end-.44+.31*notch+.32*breakage*(top-end)
+    const tips:Fold['tips']=[]
+    folds.push({x:u,z:v,base:low,top,radius:s,tips})
     for(let j=-1;j<=1;j++){
-      const k=s*r(.17,.55)
-      const px=u+j*s*.57,pz=v+s*.84
-      b.stack(px,pz,[[top-r(1.2,5),.004,0xbafaff],[top-.96,k,0x8bd6f1],[top-.21,k*1.2,snow]],5)
-      if(j===0&&i%2)g.jewel([px,top-.89,pz+k],.037,1.06,0xe3ffff,4)
+      const k=s*r(.17,.55),length=r(1.2,5)
+      if(k<.26*s||cos(i*2.41+j+x)<-.58)continue
+      tips.push([k,length*(.36+1.16*k/s)])
     }
-    const y=Math.max(.15,end)
-    const size=r(.53,1.23)
-    b.rock([u,y,v],[.62,size,.56],i%3?0x86cde9:0xd6faff,[.42,.17,i*.67])
+    const y=p.land.floor(u,v),size=r(.53,1.23)
+    floe(b,u,y,v,.51*size,size*(1+.63*cos(i+x)),i*2.17)
+    const front=v+.39*size
+    floe(b,u+.13,p.land.floor(u+.13,front),front,.43*size,.55*size,i*4.3+1)
+    if(size>.83){
+      const edge=v+.64*size
+      floe(b,u-.23,p.land.floor(u-.23,edge),edge,.27,.31*size,i)
+    }
     solid(u,v,end-1,top-end+1.23,s*2.25)
   }
+  curtain(b,folds)
 }
 
 export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){
@@ -97,10 +109,15 @@ export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){
   for(let i=0;i<5;i++){
     const d=h*(.21-.029*i),base=y+h*(.18+.141*i),a0=r(0,TAU)
     b.rings(4,16,(t,_,a)=>{
-      const branch=.84+.19*cos(8*a)+.09*sin(5*a+a0)
+      const branch=.84+.19*cos(8*a)+.13*sin(5*a+a0)+.09*cos(a*3+a0)
       const l=d*branch*[.1,1,.94,.72,.025][t*4]
       const k=(base-y)/h+t*.25
-      return [x+sin(a+a0)*l+lean*k*k*h,base+h*(t*t*.272-.04*branch)+.15*l*sin(3*a+a0),z+cos(a+a0)*l]
-    },(_,__,___,t)=>[0x142c40,0x204557,0x377078,0xbfd8e9,snow][t*4])
+      const load=.5+.5*sin(3*a+a0)
+      return [x+sin(a+a0)*l+lean*k*k*h,base+h*(t*t*.272-.04*branch)+l*(.28*load-.19),z+cos(a+a0)*l]
+    },(_,__,___,t,u)=>{
+      const lee=sin(3*u*TAU+a0)
+      const needles=lee<-.24?0x96bfce:0x377078
+      return tint([0x142c40,0x204557,needles,0xd8ecf6,snow][t*4],.95-.14*lee)
+    })
   }
 }

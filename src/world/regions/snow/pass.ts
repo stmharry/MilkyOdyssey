@@ -3,8 +3,9 @@ import { landmark } from '../../../art/landmarks/4.ts'
 import { Craft, finish, random, TAU, sin, cos } from '../../../art/landmarks/craft.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { lake } from './lake.ts'
-import { skyline, icefall, fir } from './stone.ts'
+import { skyline, fir } from './stone.ts'
 import { pavilion, lantern, streamers } from './shrine.ts'
+import { curtain, drift, type Fold } from './ice.ts'
 import { flurries } from './wind.ts'
 
 export interface Pass {
@@ -46,24 +47,27 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     props.push(model)
   }
   skyline(pass)
-  icefall(pass,-7,1.5,3.6,10)
-  icefall(pass,11.8,1.4,4.25,13)
   // Narrow vertical lip on the far bank. The character controller follows
   // the terrain at any gradient, so the final step needs a physical face.
   solid(-22,.54,3.2,5.48,5.1,.52)
-  const ice=random(719)
-  // A frosted cornice with a torn skirt of blue ice steps. Keep the
-  // collision face slightly proud of the material along the edge.
-  for(let i=-7;i<=7;i++){
-    const x=-22+i*.338,y=8.69+.087*Math.cos(i*.76),z=.419+ice(-.093,.069)
-    body.stack(x,z,[[3.1,.18,0x263858],[ice(4.5,6.1),.242,0x316793],
-      [y-ice(.59,1.6),.24,0x78bdd5],[y-.25,.241,0xdef9ff],[y-.1,.294,0xc7ecf3],
-      [y,.296,0xfff9ed],[y+.067,.01,0xfff9ef]],7)
-    for(const s of [-1,1]){
-      const u=x+.095*s,v=z+.19,r=ice(.042,.123)
-      body.stack(u,v,[[y-ice(.51,3.62),.004,0xc7feff],[y-.495,r,0x65b6d6],[y-.158,r*1.18,0xe4f4ff]],5)
+  const ice=random(719),lip:Fold[]=[]
+  for(let i=-8;i<=8;i++){
+    const x=-22+i*.31,y=8.62+.058*cos(i*.76),z=.422+ice(-.08,.045)
+    const tips:Fold['tips']=[]
+    lip.push({x,z,top:y,base:3.1+ice(0,1.6),radius:ice(.134,.21),tips})
+    const runoff=.64+.41*sin(i*1.23)
+    for(let j=0;j<3*runoff;j++){
+      tips.push([ice(.048,.127),ice(.47,2.86)*runoff])
     }
-    if(i%2===0)body.rock([x,y-.27,z-.131],[.51,.32,.508],0xf5fcff,[.19,0,-.043])
+  }
+  curtain(body,lip)
+  // The wind scours the central climbing line. Frame the holds from
+  // either side and keep the final vault and both landing pads open.
+  for(const [x,z,w,h] of [[-21.32,-13.17,1.39,.38],[-20.31,-13.21,.84,.18],
+    [-15.18,-13.19,1.17,.31],[-14.43,-13.58,.75,.23],
+    [-20.85,-10.81,1.31,.46],[-15.48,-10.84,.94,.35],
+    [-25.57,.03,.92,.32],[-18.44,-.36,1.11,.26]]){
+    drift(body,x,land.ground(x,z)-.08,z,w,h)
   }
   pavilion(pass,-22,-21,false)
   pavilion(pass,25,9,true)

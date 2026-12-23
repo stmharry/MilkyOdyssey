@@ -12,16 +12,21 @@ function eaves(b:Craft,x:number,z:number,y:number,r:number) {
     [.08,-.05,navy],[.91,-.04,lacquer],[1,.035,gold],[1,.09,navy],
     [.82,.14,slate],[.48,.24,navy],[.22,.51,slate],[.03,.62,gold]
   ]
-  function skin(powder:boolean){
-    b.rings(rows.length-1,32,(v,_,a)=>{
-      const [d,h]=rows[Math.round(v*(rows.length-1))]
-      const f=d/Math.max(Math.abs(cos(a)),Math.abs(sin(a)))
-      const curve=.21*(sin(2*a)**6)*d*d
-      return around(a,f*r*(powder ? .945 : 1),y+r*(h+curve+(powder ? .083 : 0)),x,z)
-    },(_,__,___,v)=>powder ? v<.4 ? frost : snow : rows[Math.round(v*(rows.length-1))][2])
-  }
-  skin(false)
-  skin(true)
+  b.rings(rows.length-1,32,(v,_,a)=>{
+    const [d,h]=rows[Math.round(v*(rows.length-1))]
+    const f=d/Math.max(Math.abs(cos(a)),Math.abs(sin(a)))
+    return around(a,f*r,y+r*(h+.21*(sin(2*a)**6)*d*d),x,z)
+  },(_,__,___,v)=>rows[Math.round(v*(rows.length-1))][2])
+  // A windward blue cut under the snow. Let the leeward corners carry
+  // more powder and leave a broken line of exposed tile above the gold.
+  const cover=[[.79,.13,slate],[.944,.152,frost],[.913,.206,snow],[.49,.323,snow],
+    [.23,.588,snow],[.014,.7,snow]]
+  b.rings(cover.length-1,32,(v,_,a)=>{
+    const [d,h]=cover[Math.round(v*(cover.length-1))]
+    const drift=.031*sin(3*a+y)+.019*sin(7*a-z)-.024*sin(a)
+    const f=d*(1+drift)/Math.max(Math.abs(cos(a)),Math.abs(sin(a)))
+    return around(a,f*r,y+r*(h+d*d*(.21*sin(2*a)**6+.31*drift)),x,z)
+  },(_,__,___,v,u)=>tint(cover[Math.round(v*(cover.length-1))][2],.94+.08*cos(TAU*u*3+y)))
   for(const s of [-1,1]) for(const t of [-1,1]){
     b.beam([x+.73*r*s,y+.21*r,z+.73*r*t],[x+s*r*1.06,y+.45*r,z+t*r*1.06],.056*r,gold,.008,6)
     b.jewel([x+.88*r*s,y-.02*r,z+.88*r*t],.053*r,.38*r,gold)
@@ -46,19 +51,39 @@ function shrine(b:Craft,l:Craft,x:number,z:number,y:number,r:number,floors:numbe
     y+=h+r*.23
     r*=.82
   }
+  // Eight upturned bronze petals cradle the flame on the central spire.
+  if(floors===4){
+    b.rings(3,32,(t,_,a)=>{
+      const petal=(1+cos(8*a))*.5
+      const width=[.14,.27,.29+.124*petal,.16][3*t]
+      const lift=[.45,.57,.64+.221*petal,.62][3*t]
+      return around(a,r*width,y+r*lift,x,z)
+    },(_,__,___,t)=>[navy,lacquer,gold,red][3*t])
+  }
   b.stack(x,z,[[y,r*.26,navy],[y+r*.57,r*.15,gold],[y+r*.71,r*.24,red],[y+r*1.29,.001,gold]])
 }
 
 function falls(b:Craft,x:number,z:number,h:number,r:number) {
-  b.rock([x,h*.54,z],[r,h*.67,r],(_,y)=>tint(slate,.69+.46*y/h),undefined,1)
-  b.rock([x,h,z],[r*1.17,.23*h,r*1.18],snow)
-  for(let i=-5;i<=5;i++){
-    const t=i/6,k=.11*r*(1+.24*cos(i*3)),u=x+r*t,d=z+.88*r*Math.sqrt(1-t*t)
-    const y=h*(1.08+.06*sin(i*4))
-    b.stack(u,d,[[-.24,k*1.37,navy],[.22*h,k*1.17,ice],[y*.78,k,frost],[y,k,ice],
-      [y+.08*r,.01,snow]],6)
-    b.jewel([u,h*.84,d+k*1.07],k*.77,h*(.33+.18*cos(i)),i%2 ? frost : snow,5)
-    b.rock([u,.12,d+.15*r],[.25*r,.27*r,.23*r],frost)
+  // Glacial plinth. Broad blue fractures plunge between the ribs,
+  // with ledges of white ice catching the light below each pagoda.
+  const rows=[[-.14,.98,navy],[.08,1.04,slate],[.24,.94,0x4278a4],[.37,.89,ice],
+    [.41,.86,0x3985a9],[.79,.82,ice],[.94,.92,frost],[1,.98,ice],
+    [1.04,1.09,frost],[1.13,1.03,snow],[1.19,.68,snow],[1.19,.016,snow]]
+  b.rings(rows.length-1,36,(t,_,a)=>{
+    const [v,d]=rows[Math.round(t*(rows.length-1))]
+    const cleft=.12*sin(7*a+x+v*.56)+.081*cos(13*a+h)+.053*sin(3*a+v*4)
+    const fall=.081*sin(3*a+h)+.043*cos(a*9+x)
+    const bend=1-t**4
+    return around(a,r*(d+bend*cleft),h*(v+bend*fall),x+.06*r*sin(v*6),z)
+  },(_,__,___,t,u)=>{
+    const a=u*TAU
+    const light=.875+.25*sin(7*a+x)+.15*cos(13*a+h)
+    return tint(rows[Math.round(t*(rows.length-1))][2],t>.76?.95:light)
+  })
+  for(let i=-4;i<=4;i++){
+    const a=.326*i,k=r*(.17+.09*cos(9*a+h))
+    const foot=around(a,.976*r,.037*h,x,z)
+    b.rock(foot,[k,k*1.79,k*1.19],(_,y)=>tint(frost,Math.max(.32,.61+.31*y/k)),[.48,a,.67*sin(i+x)])
   }
 }
 

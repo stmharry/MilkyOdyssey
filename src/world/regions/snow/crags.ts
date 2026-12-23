@@ -24,8 +24,11 @@ export function escarpments(p:Pass){
       const lobe=.84+.19*cos(3*fold)+.104*sin(6*a+phase)+.11*cos(11*a)
       const shoulder=(.94+.21*Math.cos(6.97*t+phase)+.102*Math.sin(19.27*t+phase))
       const ridge=(.62+.8*Math.abs(Math.sin(axis-a)))
+      // A broken subsidiary ridge rises on one flank. Keep its crest
+      // below the original summit and within the same horizontal reach.
+      const spur=Math.max(0,cos(a-axis))**6*smooth(.33,.72,t)*smooth(1,.8,t)
       const scale=w*Math.pow(f,steep)*(1.21+.54*k)*lobe*shoulder
-      const q=scale*ridge
+      const q=scale*ridge+.23*w*spur
       const cut=noise(cos(a)*3.3+2.4*t+phase,sin(a)*3.4+3.1*t)
       const ledge=(.145*cos(4*fold-2*t)+.124*sin(1.9*t+phase)+cut*.133)*f
       const drift=v*w*bend
@@ -33,10 +36,11 @@ export function escarpments(p:Pass){
       const dx=sin(a)*q+sin(direction)*drift+tip,dz=cos(a)*q+cos(direction)*drift-.088*scale*cut
       // Keep the downhill flank within the accessible collision cylinder.
       const reach=Math.hypot(x,z)<46+1.5*w?1.026*w:Math.max(w,Math.hypot(x,z)-46)
-      const size=Math.min(1,reach/Math.max(.001,Math.hypot(dx,dz)))
-      return [x+dx*size,y+height*(v+ledge),z+dz*size]
+      const limit=reach*(.93+.07*cos(3*a+phase+.4*t))
+      const size=Math.min(1,limit/Math.max(.001,Math.hypot(dx,dz)))
+      return [x+dx*size,y+height*(v+ledge+.08*spur),z+dz*size]
     },(u,v,d,t)=>{
-      const crest=smooth(.69,1,t+bias*.27+.08*noise(u*.39,d*.32))
+      const crest=smooth(.62,1,t+bias*.27+.115*noise(u*.39,d*.32))
       const shade=.83+.27*noise(.71*u+v*.071,d*.34)
       return paint.copy(base).lerp(top,crest*.84).multiplyScalar(shade)
     })
@@ -58,11 +62,15 @@ export function escarpments(p:Pass){
           float chip=tone(mix(texture2D(stone,at.xy).rgb,texture2D(stone,at.zy).rgb,split))-.431;
           vec2 local=vec2(dot(ridge.xz,vec2(.71,.34)),ridge.y+.19*ridge.x-.26*ridge.z);
           float ledge=tone(texture2D(stone,local*vec2(.047,.227)).rgb)-.431;
-          float talus=wall.y+chip*.78+ledge*1.28+.19*wall.x;
-          float blanket=smoothstep(.31,.567,talus+.21*diffuseColor.r);
+          // Wind strips the exposed face, leaving a blue fringe below
+          // the snow. Follow the diagonal bedrock through its breaks.
+          float talus=wall.y+chip*.72+ledge*1.14+.16*wall.x+.23*diffuseColor.r;
+          float blanket=smoothstep(.27,.62,talus);
+          float rime=smoothstep(.045,.39,talus);
           vec3 cliff=diffuseColor.rgb*clamp(.9+chip*3.36+ledge*1.48,.42,1.67);
+          cliff=mix(cliff,vec3(.29,.465,.692)*(.85+chip+ledge),rime*.54);
           vec3 snowlight=mix(vec3(.48,.677,.89),vec3(1.,.985,.911),smoothstep(.06,.87,wall.y));
-          diffuseColor.rgb=mix(cliff,snowlight*(.94+chip*.36),blanket);`)
+          diffuseColor.rgb=mix(cliff,snowlight*(.94+chip*.36+ledge*.21),blanket);`)
         .replace('#include <normal_fragment_maps>',`
           #include <normal_fragment_maps>
           normal=emboss(normal,-vViewPosition,(chip+ledge*.61)*(.121-.09*blanket));`)
@@ -73,5 +81,5 @@ export function escarpments(p:Pass){
     root.add(b.mesh(mat,false))
     p.props.push({root})
   }
-  return {peak,finish}
+  return {peak,finish,stone:b}
 }
