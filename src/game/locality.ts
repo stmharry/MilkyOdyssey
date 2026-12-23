@@ -32,6 +32,7 @@ export abstract class Locality {
   abstract journal():string
   abstract animate(t:number,dt:number):void
   protected ground:Adventure['world']['land']
+  fetch?:import('./fetch.ts').Fetch
   view?:Sites
   egg?:Actor
   watcher?:Actor
@@ -111,6 +112,7 @@ export abstract class Locality {
     let range=Infinity
     this.active=undefined
     for(const p of this.points){
+      if(this.fetch?.active&&p!==this.fetch.site)continue
       if(!p.enabled()||!p.root.visible||Math.abs(p.root.position.y-this.game.motor.position.y)>3.1)continue
       const d=distance(pos,p.root.position)
       if(d<p.radius&&d<range){range=d;this.active=p}

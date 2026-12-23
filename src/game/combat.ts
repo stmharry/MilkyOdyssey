@@ -181,6 +181,12 @@ export class Combat {
       if(g.saveData.settings.guides)this.signal(again&&g.here?'紅光落下後　·　再避開紫金光':g.here?'避開紅光　·　趁破勢使出終式':'聽見木魚聲時閃避',2.6)
     },2.59)
   }
+  stow(){
+    this.queued=this.charge=this.skillBuffer=this.jumpWindow=this.breakWindow=this.comboWindow=0
+    this.aimedYaw=this.lock=this.active=undefined
+    this.heavy=this.wind=this.wasHeld=false
+    this.pose={}
+  }
   clear(removeAll=false) {
     this.trial=undefined
     this.incoming.clear()
@@ -505,7 +511,7 @@ export class Combat {
     if(dodge&&m.dodgeCooldown<=0&&this.active!=='finish'){
       this.active=undefined;this.charge=this.queued=this.flinch=0;this.heavy=this.wind=this.wasHeld=false
     }
-    if(!dodge&&!fused)this.advance(playerTime,dx,dz)
+    if(!dodge&&!fused&&!g.village.fetch?.occupied)this.advance(playerTime,dx,dz)
     if(h.pressed('jump')&&!fused)this.jumpWindow=.135
     const jump=this.jumpWindow>0&&!this.active&&!fused
     if(jump||fused)this.jumpWindow=0

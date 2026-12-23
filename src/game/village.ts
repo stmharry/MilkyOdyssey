@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { Locality,type PointOfInterest } from './locality.ts'
+import { Fetch } from './fetch.ts'
+import { stump } from './throw.ts'
+import { postbox } from '../art/branch.ts'
 import { Festival } from './festival.ts'
 import { festivalNotes,readyToLaunch } from './wishes.ts'
 import { Morning } from './morning.ts'
@@ -342,6 +345,19 @@ export class Village extends Locality {
   refresh(){
     const b=this.book
     const player=this.game.motor.position
+    if(!this.fetch&&b.has('chapter0')&&b.has('post')&&b.data.party.includes('dog')){
+      const box=postbox()
+      const site=this.point('twig','',box.root,stump.x,stump.z,()=>this.fetch!.offer(),.816,2.815)
+      const where=this.point('twigTarget','',new T.Group(),stump.x,stump.z,()=>{},.29)
+      this.game.camera.forget(site.root);this.game.camera.forget(where.root)
+      this.fetch=new Fetch(this.game,this,box,site,where)
+      const {x,y,z}=site.root.position
+      const wall={x,y:y+.315,z,round:true,width:1.08,depth:1.08,height:.676}
+      this.game.world.walls.push(wall)
+      this.game.physics.add(wall)
+      this.game.physics.world.step()
+    }
+    this.fetch?.refresh()
     const waiting=unlit(b.data).sort((a,b)=>distance(player,a)-distance(player,b))
     const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
     if(!b.has('met'))goal('到坡下找奶蛋','egg')
@@ -363,7 +379,9 @@ export class Village extends Locality {
       goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
       if(!this.game.party?.has('dog'))this.objective.invite='dog'
     }else if(waiting.length)goal('點亮家人的河燈　'+lights(b.data).length+'/16','home/'+waiting[0].role)
+    else if(this.fetch&&!b.has('fetch'))goal('到風起坡西南找奶狗的信','twig')
     else goal('探索白河流域，收集晨露與木匣')
+    this.objective=this.fetch?.objective??this.objective
     this.keys=earned(b.data)
     if(this.keys.length&&!this.rack){
       const g=this.game
@@ -405,10 +423,17 @@ export class Village extends Locality {
     this.sign.visible=b.has('chapter0')||(b.has('mill')&&!b.has('boss0'))
     this.lastActive='@refresh'
   }
+  step(dt:number){this.fetch?.step(dt)}
+  tap(role:import('./roster.ts').Role){
+    if(role!=='dog'||!this.fetch?.active)return false
+    this.fetch.hint()
+    return true
+  }
   journal(){
     return `<div id="questNotes">
       <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯說，先聽河，再看葉，最後才有風。</p>':''}</div>
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
+      ${this.fetch?.journal()??''}
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
       ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　'+bestTimes(this.book.data,0):''}</p></div>`:''}
       ${festivalNotes(this.book.data)}
@@ -424,6 +449,7 @@ export class Village extends Locality {
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible){this.festival.cover();return}
     this.festival.update(t,dt)
+    this.fetch?.update(t)
     if(this.rack){
       const d=distance(this.rack.root.position,player)
       this.rack.root.visible=d<33

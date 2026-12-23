@@ -199,6 +199,13 @@ export class Party {
     if(!options.length){
       for(const it of g.dew.items)if(it.icon.visible)options.push({id:it.id,position:it.position,name:it.label+'的晨露'})
       for(const p of g.village.points)if(p.id.startsWith('memory')&&p.enabled())options.push({id:p.id,position:p.root.position,name:'尚未開啟的木匣'})
+      // An accompanying dog offers its letter first. A second sniff
+      // switches back to treasure. As leader, keep the nearest route.
+      const twig=g.village.fetch?.site
+      if(twig&&!g.book.has('fetch')&&(this.trace?.id!==twig.id||!options.length)){
+        if(this.buddyId==='dog')options.length=0
+        options.push({id:twig.id,name:'一根咬過的樹枝',position:twig.root.position})
+      }
     }
     const from=g.motor.position
     this.trace=options.sort((a,b)=>distance(a.position,from)-distance(b.position,from))[0]
@@ -362,6 +369,13 @@ export class Party {
     const g=this.g,m=g.motor,c=this.buddy!
     const position=c.root.position,p=m.position
     const land=g.world.land
+    const fetch=g.village.fetch
+    if(!snap&&this.buddyId==='dog'&&fetch?.active){
+      fetch.buddy(c,dt)
+      this.shadow.position.set(position.x,land.floor(position.x,position.z)+.043,position.z)
+      this.shadow.scale.setScalar(.74)
+      return
+    }
     const a=g.camera.yaw
     const side=m.diving?1.89:g.fight.activeFight?2.06:1.65
     const tail=m.diving?-.24:g.fight.activeFight?.83:.74

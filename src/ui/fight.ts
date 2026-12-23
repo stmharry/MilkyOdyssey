@@ -167,15 +167,23 @@ export class FightHUD {
     if(this.move.dataset.remain!==label)this.move.dataset.remain=label
     this.move.classList.toggle('charging',f.active==='skill')
     const punch=el('actions').querySelector<HTMLElement>('[data-action=attack]')!
-    const ready=f.charge>=chargeReady,full=f.charge>=chargeFull
-    this.gauge.hidden=f.charge<.14||!this.project(this.gauge,p,1.12)
+    const meadow=f.game.village.fetch
+    const aim=meadow?.aiming
+    const waiting=!!meadow?.occupied&&!aim
+    if(this.move.hidden!==!!meadow?.occupied)this.move.hidden=!!meadow?.occupied
+    if(punch.hidden!==waiting)punch.hidden=waiting
+    const charge=aim?meadow.power*chargeFull:f.charge
+    const ready=charge>=chargeReady,full=charge>=chargeFull
+    this.gauge.hidden=charge<.14||!this.project(this.gauge,p,1.12)
     if(!this.gauge.hidden){
-      this.stroke.style.strokeDashoffset=String(1-clamp(f.charge/chargeFull))
+      this.stroke.style.strokeDashoffset=String(1-clamp(charge/chargeFull))
       this.gauge.classList.toggle('ready',ready)
       this.gauge.classList.toggle('full',full)
     }
     punch.classList.toggle('charged',ready||f.canFinish)
-    const mode=f.canFinish?'終結':full?'滿力':ready?'蓄力':''
+    const term=aim?'丟樹枝':'攻擊'
+    if(punch.ariaLabel!==term){punch.ariaLabel=term;punch.title=term+' · J'}
+    const mode=aim?(full?'遠投':'丟'):f.canFinish?'終結':full?'滿力':ready?'蓄力':''
     if(punch.dataset.remain!==mode)punch.dataset.remain=mode
     this.stack.style.setProperty('--hit',String(clamp(f.red*.78)))
     this.stack.style.setProperty('--slow',String(clamp(f.slowTime*1.68)))

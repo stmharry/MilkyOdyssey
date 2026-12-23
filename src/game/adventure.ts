@@ -303,8 +303,9 @@ export class Adventure {
       case 'controls':this.ui.controls(this.saveData.settings);break
       case 'changes':this.ui.changes();break
       case 'menu':case 'map':this.pause(id);break
-      case 'center':this.camera.reset(this.motor.facing-Math.PI);break
+      case 'center':if(!this.village.fetch?.center())this.camera.reset(this.motor.facing-Math.PI);break
       case 'return':
+        this.village.fetch?.reset()
         this.fight.clear()
         this.motor.reset(this.world.land.spawn);this.camera.reset();this.clearEffects()
         this.party.reset()
@@ -313,6 +314,7 @@ export class Adventure {
         this.ui.screen(this.ui.mode==='title'?'title':'playing',this.input)
         break
       case 'title':
+        this.village.fetch?.reset()
         this.save()
         if(this.here!==0)this.install()
         this.motor.reset(this.world.land.spawn)

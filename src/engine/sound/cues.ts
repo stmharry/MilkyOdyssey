@@ -4,7 +4,7 @@ import type { Note } from './synth.ts'
 
 export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
-  'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
+  'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
 
 // The bright partials die first, leaving a warmer bronze tail.
@@ -73,6 +73,17 @@ export function effect(cue: Cue, note: Note) {
         note('noise', 415, .92, .404, { end: 89, delay: .048 })
         note('noise', 3400, .56, .139, { delay: .082, end: 870 })
       }
+      break
+    case 'twig':
+      // Birch tapping the grass and the paired click of teeth on bark.
+      note('wood',438,.123,.152,{end:262,attack:.002})
+      note('noise',3400,.084,.082,{end:1203})
+      note('wood',557,.088,.081,{delay:.051,end:326})
+      break
+    case 'toss':
+      note('noise',674,.257,.134,{end:3242,slide:.17,attack:.067})
+      note('reed',614,.274,.061,{delay:.063,end:409,attack:.038})
+      note('noise',2932,.286,.06,{delay:.227,end:680,attack:.031})
       break
     case 'clapper':
       note('wood',321,.129,.172,{end:153,attack:.003})
