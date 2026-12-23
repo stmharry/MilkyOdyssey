@@ -73,6 +73,15 @@ export function migrate(input:unknown,now=Date.now()):Save {
     if(Object.hasOwn(input.bonds,role))s.bonds[role]=int(input.bonds[role],0,100)
   }
   if(s.party.includes('egg')&&!s.bonds.egg)s.bonds.egg=1
+  // Through 0.8.4, closing the page inside the last letter saved the third
+  // urn and its 26 coins before the final conversation paid out. A completed
+  // post office always has the flag. Repair only this otherwise stuck case.
+  if(s.flags.includes('rescued0')&&!s.flags.includes('post')&&s.flags.length<2000&&
+    [0,1,2].every(i=>s.found.includes('nose0/'+i))){
+    s.flags.push('post')
+    s.coins=Math.min(1e9,s.coins+72)
+    s.bonds.dog=Math.min(100,(s.bonds.dog??0)+3)
+  }
   s.skills=triple(input.skills,5)
   s.talents=triple(input.talents,2).map((branch,tree)=>s.skills[tree]>=2?branch:0)
   s.houses=triple(input.houses,3)

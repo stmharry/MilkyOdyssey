@@ -223,12 +223,15 @@ export class Village extends Locality {
       this.game.audio.play('win')
     })
   }
-  private get posts(){return this.book.data.found.filter(x=>x.startsWith('nose0/')).length}
+  private get posts(){return letters.filter((_,i)=>this.book.data.found.includes('nose0/'+i)).length}
   letter(id:string){
     const part=this.posts
-    if(part>=letters.length||!this.book.find(id,26))return
+    if(part>=letters.length||this.book.data.found.includes(id))return
     const [title,text]=letters[part]
     this.talk(id,[prose('奶狗的郵局　·　'+title,text,'prop'),line('dog',part===2?'嗚。':'汪。')],()=>{
+      // Pagehide can save during the dialogue. Commit the letter, coins and
+      // friendship together only when it finishes, including a deliberate skip.
+      if(!this.book.find(id,26))return
       this.game.party.gain(3,'dog')
       this.game.party.trace=undefined
       if(part===2){
