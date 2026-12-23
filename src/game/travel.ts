@@ -1,3 +1,5 @@
+import {live} from '../i18n/core.ts'
+import {t as tr} from '../i18n/travel.ts'
 import { record,seconds } from './trial.ts'
 import { Offline } from './offline.ts'
 import { option } from '../ui/shell.ts'
@@ -16,9 +18,9 @@ const files=(i:number)=>({
   plot:tales['./chapters/region-'+i+'.ts'],
 })
 export const ready=(i:number)=>!i||typeof files(i).land==='function'&&typeof files(i).plot==='function'
-export const stopName=['風起坡','啞鳴坡','風沙驛','暖潮堤','霜麓','藥草園','觀星臺']
+export const stopName=live(()=>[tr('hill'),tr('silent'),tr('sands'),tr('tide'),tr('frost'),tr('herbs'),tr('stars')])
 const nextFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-const subtitles=['清晨的河是白色的','忘記叫醒太陽的鳥','風沙向天空借走一根繩','一座城正在屏住呼吸','一封比雪更早的信','藥方上缺了一種味道','鐘停在第七個清晨']
+const subtitles=live(()=>[tr('river'),tr('bird'),tr('rope'),tr('city'),tr('letter'),tr('missing'),tr('clock')])
 
 export class Travel {
   busy=false
@@ -37,7 +39,7 @@ export class Travel {
     if(existing)return existing
     const {land,plot}=files(i)
     const [{region},{chapter}]=await Promise.all([land(),plot()])
-    if(region.land.id!==i||chapter.id!==i)throw Error('旅途記錄不符')
+    if(region.land.id!==i||chapter.id!==i)throw Error(tr('mismatch'))
     const result={region,chapter}
     this.cache.set(i,result)
     return result
@@ -48,21 +50,21 @@ export class Travel {
     const home=this.current
     const routes=regions.map((name,i)=>{
       if(!ready(i))return ''
-      const status=i===home?'所在區域':this.s.visits.includes(i)?'重遊':this.allowed(i)?'前往':'尚未抵達'
+      const status=i===home?tr('here'):this.s.visits.includes(i)?tr('revisit'):this.allowed(i)?tr('go'):tr('locked')
       const cleared=g.book.has('chapter'+i)
-      const time=record(this.s,i),bell=time?'　鈴 '+seconds(time):''
+      const time=record(this.s,i),bell=time?tr('bell',{time:seconds(time)}):''
       const dew=this.s.found.filter(id=>id.startsWith('dew'+i+'/')).length
       const total=chapters[i].filter(role=>this.s.run===1?this.s.party.includes(role):
         g.book.has(i===0?role==='egg'?'met':'rescued0':'r'+i+'/join-'+role)).length
       return `<button data-do="ride:${i}" ${!this.allowed(i)||home===i||g.fight.activeFight?'disabled':''} class="waystop ${home===i?'here':''}">
         <i>${cleared?icon('check'):i+1}</i>
-        <span>${name}<small>${this.s.visits.includes(i)?'晨露 '+dew+'/8　旅伴 '+total+'/'+chapters[i].length+bell:subtitles[i]}</small></span>
+        <span>${name}<small>${this.s.visits.includes(i)?tr('route',{dew,pals:total,total:chapters[i].length})+bell:subtitles[i]}</small></span>
         <b>${status}</b>
       </button>`
     }).join('')
-    g.ui.panel('routes','山河驛路','第 '+this.s.run+' 趟旅程',`
+    g.ui.panel('routes',tr('routes'),tr('run',{n:this.s.run}),`
       <div class="waystops">${routes}</div>
-      <p class="dim">${g.fight.activeFight?'先脫離戰鬥，再使用驛路。':'旅程由區域入口開始。第一次前往新地方，需要網路連線。'}</p>
+      <p class="dim">${g.fight.activeFight?tr('unsafe'):tr('move')}</p>
       ${this.offline.markup()}`,'menu')
     void this.offline.refresh()
   }
@@ -79,14 +81,14 @@ export class Travel {
     const g=this.g,s=this.s
     if(this.busy)return
     if(!resume&&(!this.allowed(i)||i===this.current))return
-    if(!resume&&g.fight.activeFight){g.ui.toast('先脫離戰鬥，等風停下。');return}
+    if(!resume&&g.fight.activeFight){g.ui.toast(tr('fighting'));return}
     if(!resume)g.save()
     this.busy=true
     g.display.pace.pause()
     g.ui.screen('paused',g.input)
     const caption=i===0&&g.book.has('r6/meal')?
-      g.book.has('nightfall')?'河上有一條銀河':'白河又見了底':subtitles[i]
-    g.ui.panel('crossing',regions[i],caption,`<div class="passage">${icon('hill')}<span>過山口，肚子收一下。</span></div>`)
+      g.book.has('nightfall')?tr('night'):tr('day'):subtitles[i]
+    g.ui.panel('crossing',regions[i],caption,`<div class="passage">${icon('hill')}<span>${tr('crossing')}</span></div>`)
     let pack:Passage|undefined
     try{
       // Paint the intertitle before parsing or building the next world.
@@ -95,8 +97,8 @@ export class Travel {
       pack=result
     }catch{
       this.busy=false
-      g.ui.panel('roadsClosed','山路暫時起霧','旅程已保留',`<article><p>還沒備妥${regions[i]}。請連線後重新開啟遊戲，原本的進度和位置都已保留。</p></article>
-        ${option('reconnect','重新開啟','play')}${option(resume?'reopen':'close',resume?'回到標題':'留在原地','back')}`,resume?'reopen':'close')
+      g.ui.panel('roadsClosed',tr('closed'),tr('safe'),`<article><p>${tr('unavailable',{place:regions[i]})}</p></article>
+        ${option('reconnect',tr('reload'),'play')}${option(resume?'reopen':'close',resume?tr('title'):tr('stay'),'back')}`,resume?'reopen':'close')
       return
     }
     const first=!s.visits.includes(i)

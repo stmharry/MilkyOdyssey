@@ -85,3 +85,16 @@
  .touch .duel #signal,.touch #call{padding-inline:.63em;letter-spacing:.04em}
  .touch .duel #signal{font-size:12px}
 }
+
+/* Leave the action targets in place. Keep the full English finisher in
+   its circle and the assist name above the charge ring, clear of the fist. */
+html[lang=en] .action[data-action=attack][data-remain]:after{
+  font-size:.25em;letter-spacing:-.015em;text-shadow:0 1px 3px #24150d,0 0 4px #24150d
+}
+html .action[data-action=partner]:before{z-index:1}
+html[lang=en] .action[data-action=partner]:before{right:-.3em}
+html[lang=en] .rightStick .action[data-action=partner]:before{right:auto;left:-.3em}
+@media(max-width:735px) and (orientation:landscape){
+  html[lang=en] #boss strong{font-size:14px;letter-spacing:.01em}
+  html[lang=en].touch :is(.duel #signal,#call){letter-spacing:0;text-wrap:balance}
+}

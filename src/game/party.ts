@@ -1,3 +1,5 @@
+import { t } from '../i18n/battle.ts'
+import { locale } from '../i18n/core.ts'
 import { ripe } from './seeds.ts'
 import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
@@ -60,6 +62,7 @@ export class Party {
   private supportPending=0
   private delay=0
   private nearTime=0
+  private language=locale()
   private button:HTMLElement
   private trophy:HTMLElement
   private trailTime=0
@@ -71,7 +74,7 @@ export class Party {
     this.base=this.lead=g.hero
     this.bubble.visible=this.shadow.visible=false
     g.display.scene.add(this.shadow,this.tracking.root,this.bubble)
-    el('actions').insertAdjacentHTML('beforeend',action('partner','同伴支援','R'))
+    el('actions').insertAdjacentHTML('beforeend',action('partner',t('assist'),'R'))
     this.button=el('actions').querySelector('[data-action=partner]')!
     this.button.hidden=true
     el('hud').insertAdjacentHTML('beforeend','<button hidden id="mate" data-do="party"></button>')
@@ -127,12 +130,12 @@ export class Party {
     if(!role)return
     if(befriend(this.state,role,n)){
       this.g.audio.play('chime')
-      this.g.ui.toast(`${names[role]}　·　羈絆 ${bondLevel(this.state,role)}`)
+      this.g.ui.toast(t('bond',{name:names[role],level:bondLevel(this.state,role)}))
     }
   }
   select(slot:'lead'|'partner',role:Role) {
     const g=this.g
-    if(g.fight.activeFight){g.ui.toast('先離開戰鬥，再交換位置。');return}
+    if(g.fight.activeFight){g.ui.toast(t('swapLater'));return}
     if(!chooseRole(this.state,slot,role))return
     this.sync();g.save()
     g.effects.burst('quest',g.motor.position,g.motor.facing)
@@ -163,15 +166,25 @@ export class Party {
     this.fusion.sync()
     this.place()
     this.button.hidden=this.trophy.hidden=!id
+    this.relabel()
+    g.village.refresh();g.status()
+  }
+  private relabel(){
+    const id=this.buddyId,g=this.g
+    this.language=locale()
     if(id){
       this.button.title=names[id]+' · '+souls[id].skill+' · '+(g.input.labels?.partner??'R')
       this.button.ariaLabel=this.button.title
       this.button.dataset.label=names[id]
       this.trophy.innerHTML=`<b>${g.input.labels?.partner??'R'}</b> ${names[id]}<i></i>`
+      // The new cooldown node needs a label even when the count is unchanged.
+      delete this.button.dataset.remain
+    }else{
+      this.button.ariaLabel=t('assist')
+      this.button.title=t('assist')+' · '+(g.input.labels?.partner??'R')
     }
     const skill=el('actions').querySelector<HTMLElement>('[data-action=skill]')!
-    skill.title=souls[s.lead].skill+' · '+(g.input.labels?.skill??'Q');skill.ariaLabel=skill.title
-    g.village.refresh();g.status()
+    skill.title=souls[this.leadId].skill+' · '+(g.input.labels?.skill??'Q');skill.ariaLabel=skill.title
   }
   place(){
     this.trace=undefined
@@ -195,7 +208,7 @@ export class Party {
     f.flinch=f.red=0;f.immune=2.14;f.shield=2.9
     f.slowTime=.82
     g.audio.play('heal');g.audio.voice('egg')
-    f.signal('朝陽再起　·　奶蛋接住了你',2.35)
+    f.signal(t('rescue'),2.35)
     g.effects.burst('revive',g.motor.position,g.motor.facing,1.5)
     this.gain(2,'egg')
     return true
@@ -220,16 +233,16 @@ export class Party {
   private findTrace(){
     const g=this.g
     const secrets:PointOfInterest[]=g.village.points.filter(p=>p.id.startsWith('nose')&&p.enabled())
-    const options:Trace[]=secrets.map(p=>({id:p.id,position:p.root.position,name:'埋藏的氣味'}))
+    const options:Trace[]=secrets.map(p=>({id:p.id,position:p.root.position,get name(){return t('buried')}}))
     if(!options.length){
-      for(const it of g.dew.items)if(it.icon.visible)options.push({id:it.id,position:it.position,name:it.label+'的晨露'})
-      for(const p of g.village.points)if(p.id.startsWith('memory')&&p.enabled())options.push({id:p.id,position:p.root.position,name:'尚未開啟的木匣'})
+      for(const it of g.dew.items)if(it.icon.visible)options.push({id:it.id,position:it.position,get name(){return t('dew',{place:it.label})}})
+      for(const p of g.village.points)if(p.id.startsWith('memory')&&p.enabled())options.push({id:p.id,position:p.root.position,get name(){return t('chest')}})
       // An accompanying dog offers its letter first. A second sniff
       // switches back to treasure. As leader, keep the nearest route.
       const twig=g.village.fetch?.site
       if(twig&&!g.book.has('fetch')&&(this.trace?.id!==twig.id||!options.length)){
         if(this.buddyId==='dog')options.length=0
-        options.push({id:twig.id,name:'一根咬過的樹枝',position:twig.root.position})
+        options.push({id:twig.id,get name(){return t('twig')},position:twig.root.position})
       }
     }
     if(!options.length&&!g.here){
@@ -237,15 +250,15 @@ export class Party {
       // of letters, drops and keepsakes on existing journeys.
       for(const p of g.village.points){
         if(p.id.startsWith('garden/')&&ripe(this.state,Number(p.id.slice(7)))){
-          options.push({id:p.id,position:p.root.position,name:'等著吃飯的花'})
+          options.push({id:p.id,position:p.root.position,get name(){return t('flower')}})
         }
       }
     }
     const from=g.motor.position
     this.trace=options.sort((a,b)=>distance(a.position,from)-distance(b.position,from))[0]
     this.trailTime=38
-    if(this.trace)g.ui.toast(`奶狗聞到${this.trace.name}　·　${Math.ceil(distance(this.trace.position,from))} m`,2500)
-    else g.ui.toast('奶狗繞了一圈，聞到了自己的尾巴。')
+    if(this.trace)g.ui.toast(t('scent',{target:this.trace.name,meters:Math.ceil(distance(this.trace.position,from))}),2500)
+    else g.ui.toast(t('tail'))
     g.village.refresh()
   }
   strike(from:T.Vector3,foe:Enemy,power:number,guard:number){
@@ -353,7 +366,7 @@ export class Party {
         const hp=f.health
         f.health=Math.min(f.maxHP,hp+Math.round(f.maxHP*.42*strength))
         f.immune=Math.max(f.immune,1.25)
-        f.signal('暖流　·　回復 '+Math.round(f.health-hp),1.1)
+        f.signal(t('warmth',{amount:Math.round(f.health-hp)}),1.1)
         g.effects.burst('heal',p,yaw,1.38,0x9affe2)
         g.audio.play('heal')
         area(p,3.44,14,16)
@@ -372,7 +385,7 @@ export class Party {
         this.powers.mine(strength)
         break
     }
-    if(partner||mimic)f.signal(names[voice]+'　·　'+souls[role].skill,1.06)
+    if(partner||mimic)f.signal(t('partnerSkill',{name:names[voice],skill:souls[role].skill}),1.06)
   }
   step(dt:number){
     const g=this.g
@@ -542,6 +555,7 @@ export class Party {
   }
   animate(dt:number){
     const g=this.g,playing=g.ui.mode==='playing'
+    if(this.language!==locale()){this.relabel();this.fusion.relabel()}
     this.powers.animate(dt,playing)
     this.bubble.visible=playing&&g.fight.shield>0
     if(this.bubble.visible){
@@ -556,7 +570,7 @@ export class Party {
     const label=this.cooldown?String(Math.ceil(this.cooldown)):''
     if(this.button.dataset.remain!==label){
       this.button.dataset.remain=label
-      this.trophy.querySelector('i')!.textContent=label?label+' 秒':''
+      this.trophy.querySelector('i')!.textContent=label?t('seconds',{n:label}):''
     }
     this.button.classList.toggle('charged',this.castTime>.04)
   }

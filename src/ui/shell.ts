@@ -1,3 +1,7 @@
+import {locale} from '../i18n/core.ts'
+import {nativeNames,languages} from '../i18n/language.ts'
+import {t as tr} from '../i18n/menu.ts'
+import {names} from '../game/roster.ts'
 import { icon, type Icon } from './icons.ts'
 import { releases } from './notes.ts'
 import type { Display } from '../engine/display.ts'
@@ -5,7 +9,9 @@ import type { Settings } from '../game/save.ts'
 import type { Action, Input } from '../engine/input.ts'
 import { standardPad, type PadLabels } from '../engine/prompts.ts'
 import './style.css'
+import './fonts/supplement.css'
 import './hands.css'
+import './language.css'
 import { Navigation } from './navigation.ts'
 import { secondaryTaps } from './release.ts'
 
@@ -18,9 +24,9 @@ export const title=(s:string,tag:string)=>`<div class="pageTitle"><small>${tag}<
 const toggle=(s:Settings,id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
 function padGuide(p:PadLabels){
   return `<h3>${p.name}</h3>
-    <p>左搖桿移動，右搖桿轉動鏡頭。按下左搖桿重設視角，按下右搖桿鎖定。</p>
-    <p>${p.jump} 跳躍，${p.dodge} 翻滾，${p.attack} 或 ${p.strike} 出拳，長按配合右搖桿瞄準。${p.skill} 技能，${p.partner} 同伴支援，${p.fusion} 合鳴，${p.interact} 互動，方向鍵右邀請任務夥伴。</p>
-    <p>${p.map} 地圖，${p.menu} 旅途手札。選單用方向鍵移動，左右調整設定，${p.jump} 確認，${p.dodge} 返回，右搖桿捲動內容。</p>`
+    <p>${tr('moveSticks')}</p>
+    <p>${tr('actSticks',p)}</p>
+    <p>${tr('menuSticks',p)}</p>`
 }
 const stamp=`<svg viewBox="0 0 46 54" aria-hidden="true" class="stamp">
 <path fill="#ba422e" d="M3 4L42 1L45 50L1 52Z"/>
@@ -56,22 +62,24 @@ export function shell(started:boolean,profile='') {
             </g>
           </svg>
           <i></i></div>
-        <h1 aria-label="奶蛙傳說"><b>奶</b><b>蛙</b><b>傳</b><b>說</b>${stamp}</h1>
+        <h1></h1>
         <div class="roman">THE MILKY ODYSSEY</div>
-        <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span><b id="startKey" hidden></b>${icon('arrow')}</button>
+        <button class="begin" data-do="begin"><span></span><b id="startKey" hidden></b>${icon('arrow')}</button>
       </div>
-      <div class="toolbar">${round('sound','切換聲音','sound')}${round('settings','設定','settings')}${round('fullscreen','全螢幕','expand')}</div>
+      <div class="toolbar">${round('sound','','sound')}${round('settings','','settings')}${round('fullscreen','','expand')}
+        <button type="button" data-do="language" class="chooseLanguage">${icon('language')}<span></span></button>
+      </div>
       ${profile?`<small class="activeCopy">${profile}</small>`:''}
-      <button class="version" data-do="changes">${icon('scroll')} 旅途紀錄　v${__VERSION__}</button>
+      <button class="version" data-do="changes">${icon('scroll')} <span></span>v${__VERSION__}</button>
       <small id="playHint"></small>
-      <div id="portrait">橫放手機，視野更開闊</div>
+      <div id="portrait"></div>
     </section>
     <section id="hud" hidden>
       <div id="status"></div>
-      <div class="toolbar">${round('center','重設鏡頭 · C','center')}${round('map','地圖 · M','map')}${round('menu','旅途手札 · Esc','book')}</div>
+      <div class="toolbar">${round('center','','center')}${round('map','','map')}${round('menu','','book')}</div>
       <div id="stick"><b></b></div>
       <div id="actions">
-        ${action('jump','跳躍','K')}${action('dodge','閃避','L')}${action('attack','攻擊','J')}
+        ${action('jump','','K')}${action('dodge','','L')}${action('attack','','J')}
       </div>
       <div id="interact" hidden></div>
       <div id="guide"></div>
@@ -85,6 +93,40 @@ export function shell(started:boolean,profile='') {
     <div id="toast" role="status" hidden></div>
     <div id="alert" role="status" hidden></div>
   `
+  localizeShell(started,profile)
+}
+
+// Reword the existing controls. Pointer capture, the scene, the current
+// fight, and the controller's focus all keep their original DOM nodes.
+export function localizeShell(started:boolean,profile:string){
+  const cover=el('cover'),game=tr('fullTitle'),en=locale()==='en'
+  const heading=cover.querySelector('h1')!
+  heading.ariaLabel=game
+  heading.innerHTML=(en?
+    '<span class="englishBrand"><strong>The Milky</strong><strong>Odyssey</strong></span>':
+    Array.from(game,ch=>'<b>'+ch+'</b>').join(''))+stamp
+  cover.querySelector<HTMLElement>('.roman')!.hidden=en
+  cover.querySelector('.begin span')!.textContent=started?tr('resume'):tr('begin')
+  cover.querySelector('.version span')!.textContent=tr('patches')
+  if(profile)cover.querySelector('.activeCopy')!.textContent=profile
+  el('portrait').textContent=tr('portrait')
+  el('playHint').textContent=''
+  cover.querySelector('.chooseLanguage span')!.textContent=nativeNames[locale()]
+  const labels={
+    sound:tr('audio'),settings:tr('settings'),fullscreen:tr('fullscreen'),
+    language:tr('language')+' · '+nativeNames[locale()],
+    center:tr('center')+' · C',map:tr('map')+' · M',menu:tr('journal')+' · Esc',
+  }
+  for(const [id,label] of Object.entries(labels)){
+    const button=document.querySelector<HTMLButtonElement>(`#cover [data-do="${id}"],#hud .toolbar [data-do="${id}"]`)!
+    button.title=label
+    button.setAttribute('aria-label',label)
+  }
+  for(const [id,shortcut] of [['jump','K'],['dodge','L'],['attack','J']] as const){
+    const button=el('actions').querySelector<HTMLButtonElement>(`[data-action="${id}"]`)!
+    button.title=tr(id)+' · '+shortcut
+    button.setAttribute('aria-label',tr(id))
+  }
 }
 
 export class Shell {
@@ -106,8 +148,8 @@ export class Shell {
     })
   }
   private pad?:PadLabels
-  controller(pad?:PadLabels){
-    if(this.pad===pad)return
+  controller(pad?:PadLabels,force=false){
+    if(!force&&this.pad===pad)return
     this.pad=pad
     this.dom.classList.toggle('hasPad',!!pad)
     const start=el('startKey')
@@ -131,7 +173,7 @@ export class Shell {
     const use=this.dom.querySelector('#interact .keycap')
     if(use)use.textContent=pad?.interact??'E'
     for(const [id,shortcut] of Object.entries({
-      lock:pad?'按右搖桿':'F',center:pad?'按左搖桿':'C',map:pad?.map??'M',menu:pad?.menu??'Esc',
+      lock:pad?tr('rightPress'):'F',center:pad?tr('leftPress'):'C',map:pad?.map??'M',menu:pad?.menu??'Esc',
     })){
       const button=this.dom.querySelector<HTMLButtonElement>(`#hud .toolbar [data-do="${id}"]`)
       if(!button)continue
@@ -148,7 +190,7 @@ export class Shell {
     if(!note)return
     note.querySelector('.padKeys')?.remove()
     const pad=this.pad
-    if(pad)note.insertAdjacentHTML('beforeend',`<span class="padKeys">　${pad.name} · ${pad.jump} 確認　${pad.dodge} 返回</span>`)
+    if(pad)note.insertAdjacentHTML('beforeend',`<span class="padKeys">　${pad.name} · ${pad.jump} ${tr('ok')}　${pad.dodge} ${tr('back')}</span>`)
   }
   syncVolume(sound:boolean) {
     const button=this.dom.querySelector('[data-do=sound]')!
@@ -183,32 +225,42 @@ export class Shell {
     el('cover').inert=true
     el('overlay').dataset.page=id
     el('overlay').hidden=false
-    el('head').innerHTML=title(name,tag)+round(back,'返回',back==='close'?'close':'back')
+    el('head').innerHTML=title(name,tag)+round(back,tr('back'),back==='close'?'close':'back')
     if(id==='menu'||id==='settings')this.menuKeys()
     el('content').innerHTML=html
     el('content').scrollTop=0
     this.navigation.restore(id)
   }
+  language(){
+    const back=this.page==='settings'?'settings':'close'
+    const html=languages.map(code=>`
+      <button data-do="locale:${code}" class="option locale" aria-pressed="${code===locale()}">
+        ${icon(code===locale()?'check':'diamond')}<span lang="${code}">${nativeNames[code]}</span>
+        ${code===locale()?'<em>'+tr('selected')+'</em>':''}
+      </button>`).join('')
+    this.panel('language',tr('language'),tr('tongue'),html+'<p class="dim">'+tr('privacy')+'</p>',back)
+  }
   settings(s:Settings,snapshot:ReturnType<Display['snapshot']>,offline='') {
-    const levels=['自動','省電','平衡','精緻']
+    const levels=[tr('auto'),tr('power'),tr('balanced'),tr('quality')]
     const {count,fps,p95,width,height,quality,capped}=snapshot
-    const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms${capped?'<br>自動調節　·　目標 30 fps':''}</output>`:''
+    const stats=count>=8?`<output class="readout">${tr('last',{count})}　·　${levels[quality+1]} ${width} × ${height}<br>${tr('frameRate',{fps:fps.toFixed(1),ms:Math.ceil(p95)})}${capped?'<br>'+tr('capped'):''}</output>`:''
     const range=(id:keyof Settings,name:string,cap=1,min=0)=>`<label class="row">${name}<input type="range" data-pref="${id}" min="${min}" max="${cap}" step=".05" value="${s[id]}"></label>`
-    this.panel('settings','遊戲設定','風與聲',`
-      <label class="row">畫面品質<select data-pref="quality">${levels.map((v,i)=>`<option value="${i-1}" ${s.quality===i-1?'selected':''}>${v}</option>`).join('')}</select></label>
+    this.panel('settings',tr('gameSettings'),tr('wind'),`
+      <label class="row">${tr('graphics')}<select data-pref="quality">${levels.map((v,i)=>`<option value="${i-1}" ${s.quality===i-1?'selected':''}>${v}</option>`).join('')}</select></label>
       ${stats}
-      ${range('sensitivity','鏡頭靈敏度',2.25,.35)}
-      ${toggle(s,'invert','反轉鏡頭垂直方向')}
-      ${option('hands','觸控與字幕','compass',s.rightStick?'右手移動':'左手移動')}
-      ${toggle(s,'reduced','減少鏡頭晃動')}
-      ${toggle(s,'guides','操作提示')}
-      ${toggle(s,'haptics','戰鬥震動（支援的裝置）')}
-      ${toggle(s,'sound','開啟音效與音樂')}
-      ${range('music','音樂音量')}${range('effects','音效音量')}
-      ${option('backups','旅程備份與轉移','save')}
+      ${option('language',tr('language'),'language',nativeNames[locale()])}
+      ${range('sensitivity',tr('sensitivity'),2.25,.35)}
+      ${toggle(s,'invert',tr('invert'))}
+      ${option('hands',tr('hands'),'compass',s.rightStick?tr('rightMove'):tr('leftMove'))}
+      ${toggle(s,'reduced',tr('reduced'))}
+      ${toggle(s,'guides',tr('hints'))}
+      ${toggle(s,'haptics',tr('vibration'))}
+      ${toggle(s,'sound',tr('sound'))}
+      ${range('music',tr('music'))}${range('effects',tr('effects'))}
+      ${option('backups',tr('backups'),'save')}
       ${offline}
-      ${option('controls','操作說明','compass')}
-      ${option('changes','版本紀錄','scroll')}
+      ${option('controls',tr('guide'),'compass')}
+      ${option('changes',tr('changes'),'scroll')}
     `,this.mode==='title'?'close':'menu')
   }
   layout(s:Settings){
@@ -216,35 +268,35 @@ export class Shell {
     for(const key of ['rightStick','largeActions','largeText'] as const)this.dom.classList.toggle(key,s[key])
   }
   hands(s:Settings) {
-    this.panel('hands','觸控與字幕','遊戲設定',`
+    this.panel('hands',tr('hands'),tr('gameSettings'),`
       <div class="handPreview" aria-hidden="true">
-        <div class="handMove"><i></i>移動</div>
+        <div class="handMove"><i></i>${tr('move')}</div>
         <svg viewBox="0 0 180 68" aria-hidden="true">
           <path d="M2 50Q37 51 56 33L70 24L82 31L100 11Q132 49 178 49M21 55H157M39 60H92M102 60H133M69 65H108"/>
           <path d="M58 33L69 30L75 35L83 32M82 31L91 28L97 32L105 24L116 28"/>
           <circle cx="57" cy="16" r="9"/>
         </svg>
-        <div class="handFight"><i>${icon('attack')}${icon('jump')}${icon('dodge')}</i>環視與動作</div>
+        <div class="handFight"><i>${icon('attack')}${icon('jump')}${icon('dodge')}</i>${tr('act')}</div>
       </div>
-      ${toggle(s,'rightStick','右手移動，左手出招')}
-      ${toggle(s,'largeActions','放大動作按鈕')}
-      ${toggle(s,'largeText','放大劇情字幕與選項')}
-      <div class="lineSample"><strong>奶蛋</strong><span>我有等你。早餐沒有。</span></div>`,'settings')
+      ${toggle(s,'rightStick',tr('swap'))}
+      ${toggle(s,'largeActions',tr('larger'))}
+      ${toggle(s,'largeText',tr('subtitles'))}
+      <div class="lineSample"><strong>${names.egg}</strong><span>${tr('eggReply')}</span></div>`,'settings')
   }
   controls(s:Settings) {
-    this.panel('controls','操作說明','上路之前',`<article><section id="padGuide">${padGuide(this.pad??standardPad)}</section>
-      <div><h3>觸控</h3><p>按住畫面${s.rightStick?'右':'左'}側並滑動來移動。拖曳${s.rightStick?'左':'右'}側空白處環視。按住跳躍或拳頭時，也可以用同一根手指拖曳轉動鏡頭。右上方的羅盤能把鏡頭轉回背後。可在遊戲設定的「觸控與字幕」交換左右手或放大按鈕。</p>
-      <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。長按蓄力，拖曳瞄準。光環越過刻度時鬆手可打出重拳，集滿再鬆手威力最大。跳起出拳可向地面重擊。</p><p>戰鬥時可鎖定敵人。地面的箭紋表示可以跳過，紫光是第二波攻擊。閃避鍵的光圈轉亮、響起一聲木魚時翻滾，就能使出「瞬隙」，短暫放慢時間。打空敵人生命條下的金條，靠近出拳使出終結技。</p>
-      <p>${icon('partner')} 同伴支援。打開旅伴圖鑑，切換領隊與同行夥伴。左上方出現邀約時，點一下就能請那位夥伴同行。一起走路、收集晨露、戰鬥可培養羈絆。</p>
-      <p>攻擊命中、格擋、瞬隙會累積默契。支援鍵外圈滿了，在敵人身旁點亮起的 ${icon('fusion')} 使出合鳴技。夥伴不同，招式也會變化。</p>
-      <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按住滑鼠右鍵拖曳，鬆開打出蓄力拳。按 V 鎖定滑鼠，C 重設視角。</p>
-      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，R 同伴支援，G 合鳴，T 邀請任務夥伴，F 鎖定，E 互動，M 地圖，Esc 旅途手札。選單中用方向鍵或 Tab 移動，左右鍵調整設定，Page Up、Page Down 捲動內容。</p>
+    this.panel('controls',tr('guide'),tr('road'),`<article><section id="padGuide">${padGuide(this.pad??standardPad)}</section>
+      <div><h3>${tr('touch')}</h3><p>${tr('touchMove',{move:tr(s.rightStick?'right':'left'),look:tr(s.rightStick?'left':'right')})}</p>
+      <p>${tr('touchAct',{jump:icon('jump'),dodge:icon('dodge'),attack:icon('attack')})}</p><p>${tr('timing')}</p>
+      <p>${tr('assist',{partner:icon('partner')})}</p>
+      <p>${tr('fusion',{fusion:icon('fusion')})}</p>
+      <h3>${tr('keys')}</h3><p>${tr('mouse')}</p>
+      <p>${tr('keyboard')}</p>
       </div>
       </article>`,this.page==='settings'||this.mode==='title'?'settings':'menu')
   }
   changes() {
-    this.panel('changes','旅途紀錄','奶蛙傳說',`<article>${releases.map(r=>`<h3>v${r.v}　${r.name}</h3><p>${r.desc}</p>`).join('')}
-      <p class="dim">這趟旅程免費、無廣告。進度會自動保存在這個瀏覽器。</p></article>`,this.page==='settings'?'settings':this.mode==='title'?'close':'menu')
+    this.panel('changes',tr('patches'),tr('fullTitle'),`<article>${releases.map(r=>`<h3>v${r.v}　${r.name}</h3><p>${r.desc}</p>`).join('')}
+      <p class="dim">${tr('free')}</p></article>`,this.page==='settings'?'settings':this.mode==='title'?'close':'menu')
   }
   toast(message:string,duration=2400,pickup=false) {
     const toast=el('toast')

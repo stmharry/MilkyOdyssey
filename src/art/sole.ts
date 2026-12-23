@@ -45,7 +45,7 @@ export function heroShadow(actor:()=>Actor|undefined){
     if(!hero)return
     if(hero!==last){
       last=hero
-      const paw=hero.root.name==='奶狗'||hero.root.name==='奶貓'
+      const paw=hero.root.userData.role==='dog'||hero.root.userData.role==='cat'
       const joint=(id:string)=>hero.root.getObjectByName(id)
       pivots=[-1,1].map(s=>joint('ankle.'+s)??joint('boot.'+s))
       if(paw)pivots.push(joint('hand.-1'),joint('hand.1'))

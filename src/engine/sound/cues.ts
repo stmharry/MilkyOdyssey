@@ -5,7 +5,8 @@ import type { Note } from './synth.ts'
 export type Cue = 'step'|'splash'|'pour'|'bamboo'|'morning'|'sift'|'ferry'|'boards'|'midnight'|'seal'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
   'drawStar'|'starfall'|'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
-  'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
+  'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'|
+  'receipt'|'bubbleReply'|'yakSnore'|'sneeze'|'ink'
 
 // The bright partials die first, leaving a warmer bronze tail.
 function bell(note: Note, hz: number, delay: number, volume: number, length = 1.2) {
@@ -44,6 +45,45 @@ export function effect(cue: Cue, note: Note) {
       note('skin', 155 * jitter, land ? .25 : .12, land ? .155 : .079, { end: 64, slide: .048 })
       break
     }
+    case 'ink':
+      // A square wooden handle hits the desk. The rubber squeaks on release.
+      note('skin', 318, .158, .252, { end: 91, slide: .028, attack: .001 })
+      note('wood', 604, .094, .14, { end: 186, slide: .046, attack: .001 })
+      note('noise', 3740, .088, .205, { end: 590, attack: .001 })
+      note('reed', 508, .073, .076, { delay: .174, end: 742, slide: .05, attack: .006 })
+      break
+    case 'receipt':
+      // Two teeth of the feed wheel, then the paper folds back on itself.
+      note('wood', 743, .044, .105, { end: 382, slide: .021, attack: .001 })
+      note('noise', 1630, .153, .165, { end: 5740, attack: .025 })
+      note('wood', 812, .047, .085, { delay: .061, end: 416, slide: .024, attack: .001 })
+      note('noise', 5360, .119, .207, { delay: .119, end: 733, attack: .009 })
+      note('noise', 1830, .135, .17, { delay: .213, end: 4870, attack: .031 })
+      note('noise', 4340, .16, .134, { delay: .311, end: 687, attack: .007 })
+      break
+    case 'bubbleReply':
+      // One 有. Round the bottom of the dip, then pop as the word opens.
+      note('skin', 1060, .073, .076, { end: 377, slide: .031 })
+      note('vowel', 359, .188, .143, { delay: .009, attack: .021, end: 227, slide: .109 })
+      note('vowel', 227, .253, .167, { delay: .125, attack: .035, end: 512, slide: .184 })
+      note('skin', 518, .084, .104, { delay: .31, end: 1280, slide: .045 })
+      break
+    case 'yakSnore':
+      // A beating throat under the intake. Catch when the eyelids meet.
+      note('vowel', 97, .408, .177, { attack: .145, end: 76, slide: .302 })
+      note('reed', 212, .403, .094, { attack: .186, end: 165, slide: .302 })
+      note('noise', 423, .365, .276, { attack: .209, end: 1380, q: 1.64 })
+      note('wood', 249, .058, .135, { delay: .377, end: 85, slide: .024 })
+      note('vowel', 139, .145, .102, { delay: .483, end: 71, slide: .068 })
+      break
+    case 'sneeze':
+      // The two inhalations have already happened. The attack is the jump cue.
+      note('noise', 2470, .16, .237, { attack: .002, end: 5640, slide: .083 })
+      note('vowel', 192, .13, .169, { attack: .008, end: 428, slide: .066 })
+      note('noise', 5120, .389, .282, { delay: .078, attack: .015, end: 712, slide: .242 })
+      note('vowel', 417, .223, .158, { delay: .097, end: 121, slide: .146 })
+      note('noise', 1260, .352, .134, { delay: .158, attack: .067, end: 390 })
+      break
     case 'sift':
       note('noise',3600,.682,.091,{end:1350,attack:.107})
       note('noise',4300,.551,.076,{end:5840,delay:.207,pan:.14})

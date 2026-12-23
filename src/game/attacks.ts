@@ -1,3 +1,4 @@
+import { t } from '../i18n/battle.ts'
 import { clamp, distance, type XZ } from '../engine/math.ts'
 import type { EnemyKind } from '../art/contracts.ts'
 
@@ -18,22 +19,22 @@ export interface Strike {
   range:number
   air:boolean
 }
-const attack=(name:string,shape:Strike['shape'],radius:number,depth:number,wind:number,active:number,recovery:number,power:number,range:number,air=false):Strike=>
-  ({name,shape,radius,depth,wind,active,recovery,power,range,air})
+const attack=(name:()=>string,shape:Strike['shape'],radius:number,depth:number,wind:number,active:number,recovery:number,power:number,range:number,air=false):Strike=>
+  ({get name(){return name()},shape,radius,depth,wind,active,recovery,power,range,air})
 
 /** Radius is the full attack radius (the half width for a lane).
  * Depth is the cone half-angle, inner ring radius, or lane length. */
 export const attacks:Record<Pattern,Strike>={
-  bite:attack('突咬','cone',2.65,1.04,.59,.19,1.08,9,2.25),
-  hook:attack('橫掃','cone',4.62,1.36,.86,.29,1.15,17,4.12),
-  crush:attack('撼地','disk',3.42,0,.97,.28,1.34,15,2.85,true),
-  charge:attack('衝陣','lane',1.83,10.2,1.12,.47,1.54,21,9.5),
-  quake:attack('踏響','disk',5.22,0,1.21,.34,1.49,19,4.26,true),
-  seal:attack('落印','disk',2.77,0,1.16,.25,1,16,16),
-  bolt:attack('飛針','lane',.84,12.5,.92,.22,1.32,12,10.6),
-  circle:attack('圓舞','cone',5.07,2.18,.88,.41,.86,17,4.3),
-  nova:attack('離心','ring',8.7,3.13,1.22,.32,1.34,23,8.16,true),
-  echo:attack('重奏','disk',3.26,0,.81,.27,.73,19,17),
+  bite:attack(()=>t('bite'),'cone',2.65,1.04,.59,.19,1.08,9,2.25),
+  hook:attack(()=>t('hook'),'cone',4.62,1.36,.86,.29,1.15,17,4.12),
+  crush:attack(()=>t('crush'),'disk',3.42,0,.97,.28,1.34,15,2.85,true),
+  charge:attack(()=>t('charge'),'lane',1.83,10.2,1.12,.47,1.54,21,9.5),
+  quake:attack(()=>t('quake'),'disk',5.22,0,1.21,.34,1.49,19,4.26,true),
+  seal:attack(()=>t('seal'),'disk',2.77,0,1.16,.25,1,16,16),
+  bolt:attack(()=>t('bolt'),'lane',.84,12.5,.92,.22,1.32,12,10.6),
+  circle:attack(()=>t('circle'),'cone',5.07,2.18,.88,.41,.86,17,4.3),
+  nova:attack(()=>t('nova'),'ring',8.7,3.13,1.22,.32,1.34,23,8.16,true),
+  echo:attack(()=>t('echo'),'disk',3.26,0,.81,.27,.73,19,17),
 }
 const bossMoves:Pattern[][]=[
   ['hook','charge','quake','seal'],

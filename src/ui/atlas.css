@@ -122,3 +122,29 @@
   }
   .cartography .atlasDew { padding-top: .3em }
 }
+.cartography:lang(en) .atlasDial {
+  font-family: system-ui, sans-serif;
+}
+#overlay[data-page=map]:lang(en) :is(h2, .pageTitle small),
+.cartography:lang(en) :is(.atlasNotes h3, .atlasDew, .atlasOpen) {
+  letter-spacing: normal;
+}
+.cartography:lang(en) .atlasKey {
+  /* Let the longer gate borrow space from a short neighbor. */
+  grid-template-columns: auto auto;
+}
+.cartography:lang(en) .atlasKey span {
+  overflow-wrap: anywhere;
+}
+.cartography:lang(en) .atlasKey span:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-height: 380px) {
+  #overlay[data-page=map]:lang(en) h2 {
+    font-size: 21px;
+    line-height: 1.14;
+  }
+  .cartography:lang(en) .atlasNotes h3, .cartography:lang(en) .atlasKey {
+    line-height: 1.3;
+  }
+}

@@ -1,3 +1,4 @@
+import { t } from '../i18n/prints.ts'
 import { onTouchRelease } from '../ui/release.ts'
 import * as T from 'three'
 import type { Adventure } from '../game/adventure.ts'
@@ -51,8 +52,8 @@ export class Finder{
   private lastHelp=''
   private help(){
     const {labels:pad,touch}=this.g.input
-    const controls=this.site?'拖曳鏡頭，把金星移進框內':'拖曳環視，雙指縮放'
-    this.lastHelp=pad?`右搖桿轉動　${pad.partner} / ${pad.interact} 變焦　${pad.jump} 拍照`:touch?controls:'方向鍵轉動　滾輪變焦　空白拍照'
+    const controls=this.site?t('aimTouch'):t('panTouch')
+    this.lastHelp=pad?t('padHelp',{out:pad.partner,in:pad.interact,shoot:pad.jump}):touch?controls:t('keyHelp')
     return this.lastHelp
   }
   mount(){
@@ -64,21 +65,21 @@ export class Finder{
     g.ui.screen('paused',g.input)
     const caption=site?site.name:g.place
     const help=this.help()
-    g.ui.panel('finder',caption,'風景郵局',`
-      <div id="glass" aria-label="取景範圍">
+    g.ui.panel('finder',caption,t('postOffice'),`
+      <div id="glass" aria-label="${t('viewfinder')}">
         <div class="gridlines"></div>
         <div class="focalBox"><i></i></div>
         ${site?'<div id="aimStar">'+icon('star')+'</div>':''}
       </div>
-      <div class="findTitle"><b>${caption}</b><small>${site?'風景郵局　／　0'+(g.here+1):'隨手拍'}</small></div>
+      <div class="findTitle"><b>${caption}</b><small>${site?t('numbered',{title:t('postOffice'),n:g.here+1}):t('snapshot')}</small></div>
       <div class="findKeys">
-        <button data-do="snap" id="snap" aria-label="拍照">${icon('camera')}</button>
-        <button data-do="near" aria-label="放大">${icon('plus')}</button>
-        <button data-do="wide" aria-label="縮小">${icon('minus')}</button>
+        <button data-do="snap" id="snap" aria-label="${t('shutter')}">${icon('camera')}</button>
+        <button data-do="near" aria-label="${t('zoomIn')}">${icon('plus')}</button>
+        <button data-do="wide" aria-label="${t('zoomOut')}">${icon('minus')}</button>
       </div>
       <div class="readLens"><strong id="focal"></strong><small id="expose">${help}</small></div>
-      <div class="findBack">${round('leaveLens','離開相機','close')}</div>
-      <div class="findReset">${round('resetLens','重設鏡頭','center')}${!site&&g.display.quality>0?round('softLens','切換人像景深','dew'):''}</div>
+      <div class="findBack">${round('leaveLens',t('exitCamera'),'close')}</div>
+      <div class="findReset">${round('resetLens',t('resetCamera'),'center')}${!site&&g.display.quality>0?round('softLens',t('togglePortrait'),'dew'):''}</div>
     `,'leaveLens')
     // Keep Tab and menu activation available. Movement keys do not move
     // button focus or leak into the first frame after closing the lens.
@@ -164,7 +165,7 @@ export class Finder{
     if(h.pressed('jump')||h.pressed('accept'))g.command('snap')
   }
   render(shutter=false){
-    const {g,site}=this,d=g.display,c=d.camera,t=g.elapsed
+    const {g,site}=this,d=g.display,c=d.camera,time=g.elapsed
     const forward=direction(this.yaw,this.pitch)
     c.fov=field(this.zoom)
     c.updateProjectionMatrix()
@@ -183,8 +184,8 @@ export class Finder{
     let shots:ReturnType<typeof subjects>=[]
     try{
       for(const item of hidden)item.visible=false
-      g.world.update(t,g.motor.position,c,d.quality,0,g.motor.position)
-      if(!g.motor.diving)g.world.mirror.render(d.renderer,c,d.quality,t)
+      g.world.update(time,g.motor.position,c,d.quality,0,g.motor.position)
+      if(!g.motor.diving)g.world.mirror.render(d.renderer,c,d.quality,time)
       d.renderer.shadowMap.needsUpdate=true
       d.draw(distance,this.portrait?.98:0)
       if(shutter&&!site){
@@ -205,9 +206,10 @@ export class Finder{
       star.style.top=50+50*a.y+'%'
       star.classList.toggle('outside',a.edge)
       star.hidden=a.inside
-      el('expose').textContent=a.inside?'景物入框，按下快門':a.edge?'朝金星的方向轉動鏡頭':'把金星移進框內'
+      el('expose').textContent=a.inside?t('framed'):a.edge?t('starOffscreen'):t('starVisible')
     }
-    el('focal').textContent=this.zoom.toFixed(1)+'×'+(this.portrait?'　人像':'')
+    const zoom=this.zoom.toFixed(1)
+    el('focal').textContent=this.portrait?t('portraitZoom',{zoom}):zoom+'×'
     el('glass').classList.toggle('framed',!!site&&this.ready)
     el('snap').setAttribute('aria-disabled',String(!this.ready))
     const soft=el('overlay').querySelector('[data-do=softLens]')

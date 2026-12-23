@@ -1,3 +1,5 @@
+import { t } from '../../i18n/desert.ts'
+import { live } from '../../i18n/core.ts'
 import { landmark } from '../../art/landmarks/2.ts'
 import { clamp, mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -7,23 +9,23 @@ import { sandstone, powderWind } from './desert/sand.ts'
 import { sanctuary } from './desert/sanctuary.ts'
 import { caravan } from './desert/caravan.ts'
 
-const points:Grounds={
-  back:[0,41,'霧林之門'], next:[10,-39.3,'沉城之門'], seal:[13.6,-15.2,'日蠍封印'],
-  powder:[-1.5,24,'受困的奶粉'], west:[-17,18,'夕照鏡'], east:[17,18,'晨曦鏡'],
-  hook:[0,12,'斷橋南岸'], landing:[0,-2,'飛索臺'],
-  mouse:[-9,-16,'奶鼠的茶棚'], purse:[-17,-32,'棗林錢袋'], ledger:[-36,-7,'商隊帳簿'],
-  bean:[-7,-6,'奶豆的起跑線'], run1:[-18,-6,'風紋坡'], run2:[-28,-12,'月牙彎'], run3:[-33,-22,'白沙終點'],
-}
+const points=live<Grounds>(()=>({
+  back:[0,41,t('mistwoodGate')], next:[10,-39.3,t('cityGate')], seal:[13.6,-15.2,t('scorpionSeal')],
+  powder:[-1.5,24,t('stuckPowder')], west:[-17,18,t('duskMirror')], east:[17,18,t('dawnMirror')],
+  hook:[0,12,t('southBank')], landing:[0,-2,t('landing')],
+  mouse:[-9,-16,t('teaStall')], purse:[-17,-32,t('grovePurse')], ledger:[-36,-7,t('ledger')],
+  bean:[-7,-6,t('startLine')], run1:[-18,-6,t('windSlope')], run2:[-28,-12,t('crescentBend')], run3:[-33,-22,t('finishLine')],
+}))
 const arena:Arena={
   center:{x:20,z:-20},radius:10,
   foes:[['brute',22,-17],['caster',16,-24],['scout',-22,13],['brute',17,24],['caster',29,4],['scout',-24,-30]],
   crates:[[-10,23],[12,24],[24,10],[-2,-17],[-26,-25]],
 }
-const dew:Site[]=[
-  [8,22,'沙階'],[-12,12,'殘碑'],[24,15,'曙光庭'],[-6,5,'橋底'],
-  [8,4,'紅岩谷'],[-23,-13.5,'月牙泉'],[-30,-4,'古商道'],[7,-28,'日輪塔'],
-]
-const secrets:Site[]=[[-29,23,'半埋的香爐'],[36,-9,'赤崖石窟'],[-8,-36,'背光的石刻']]
+const dew=live<Site[]>(()=>[
+  [8,22,t('sandSteps')],[-12,12,t('ruinedStele')],[24,15,t('dawnCourt')],[-6,5,t('underBridge')],
+  [8,4,t('redCanyon')],[-23,-13.5,t('spring')],[-30,-4,t('tradeRoad')],[7,-28,t('sunTower')],
+])
+const secrets=live<Site[]>(()=>[[-29,23,t('incenseBurner')],[36,-9,t('caves')],[-8,-36,t('carving')]])
 
 const roads:Route[]=[]
 function road(w:number,...knots:(Pair|Site)[]){
@@ -126,8 +128,8 @@ const land=sculpt({
 
 export const region:Region={
   points,land,arena,dew,secrets,landmark,
-  labels:[[-17,18,'夕照殿'],[17,18,'晨曦殿'],[0,5,'斷日橋'],[-16,-22,'月牙泉'],
-    [-32,-18,'白沙古道'],[0,-32,'日輪神殿'],[20,-20,'流沙蠍巢']],
+  labels:live<Site[]>(()=>[[-17,18,t('duskHall')],[17,18,t('dawnHall')],[0,5,t('sunBridge')],[-16,-22,t('spring')],
+    [-32,-18,t('whiteSandRoad')],[0,-32,t('sunTemple')],[20,-20,t('scorpionNest')]]),
   climate:{
     top:0x2362a0,sky:0x67c9df,haze:0xffdfad,sun:0xffe1ae,zenith:0xb7dcff,bounce:0xffad75,
     intensity:3.74,ambient:1.51,fog:0xd6987b,stone:0xe19e69,high:0xc16a48,low:0x447d71,

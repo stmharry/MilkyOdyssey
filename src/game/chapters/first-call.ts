@@ -1,3 +1,5 @@
+import { t } from '../../i18n/forest.ts'
+import { live } from '../../i18n/core.ts'
 import { bark } from '../../art/bark.ts'
 import { scribe,taps } from '../../art/peck.ts'
 import { smooth } from '../../engine/math.ts'
@@ -9,10 +11,10 @@ type Part='mist'|'silence'|'wait'|'peck'|'ink'|'one'|'two'|'ask'|'him'|'home'|'w
 type Beat=Line & {part?:Part}
 const bird=(say:string,part:Part):Beat=>({...line('rooster',say),part})
 
-export const forestEntry:Beat[]=[
-  {...prose('第二章　｜　迷霧森林','整座森林都醒了。奶雞還在吸氣。','far'),part:'mist'},
-  {...prose('啞鳴坡','吸了有一陣子了。','speaker'),part:'silence'},
-]
+export const forestEntry=live<Beat[]>(()=>[
+  {...prose(t('chapterCard'),t('wakeUp'),'far'),part:'mist'},
+  {...prose(t('silentHill'),t('longBreath'),'speaker'),part:'silence'},
+])
 
 export const stops=['hollow','brook','crown']
 function found(r:Expedition){return stops.reduce((mask,id,i)=>mask|(+r.has(id)<<i),0)}
@@ -85,21 +87,21 @@ export function sunrise(r:Expedition){
     r.g.director.stage=new FirstCall(r)
     r.say('rooster',lines,done)
   }
-  if(r.joined('rooster'))return say([bird('六點零八分。你把後面那個八遮住。','wind')])
+  if(r.joined('rooster'))return say([bird(t('hideEight'),'wind')])
   if(found(r)===7)return say([
-    {...bird('咕。','one'),silent:true},
-    bird('咕咕。三聲。剛剛那聲也算。','two'),
-    {...bird('還能叫醒一個人。叫誰？','ask'),choices:[
-      {label:'我全家。',reply:[bird('好。一家。一個家。','home')],onChoose:()=>r.mark('forhome')},
-      {label:'山上那個我。',reply:[bird('昨天叫過了。他說他七年沒睡了，叫我閉嘴。','him')],onChoose:()=>r.mark('forhim')},
+    {...bird(t('oneCluck'),'one'),silent:true},
+    bird(t('twoClucks'),'two'),
+    {...bird(t('whoToWake'),'ask'),choices:[
+      {label:t('family'),reply:[bird(t('oneFamily'),'home')],onChoose:()=>r.mark('forhome')},
+      {label:t('otherMe'),reply:[bird(t('triedYesterday'),'him')],onChoose:()=>r.mark('forhim')},
     ]},
-    bird('走，去東邊的乘風崖。抓我的腳。別抓錯，尾巴不算。','wind'),
+    bird(t('takeMyFeet'),'wind'),
   ],()=>r.recruit('rooster'))
-  if(r.has('heard'))return say([{...prose('樹皮上的字','樹洞蓄力敲。溪畔站兩秒。樹冠跳起來敲。','prop'),part:'ink'}])
+  if(r.has('heard'))return say([{...prose(t('barkNote'),t('barkReminder'),'prop'),part:'ink'}])
   say([
-    {...bird('……','wait'),silent:true},
-    line('frog','你可以吐氣了。','hero'),
-    {...prose('啞鳴坡','牠低頭啄了三下。','prop'),part:'peck'},
-    {...prose('樹皮上的小字','「幫我找三聲咕。樹洞蓄力敲，溪畔站兩秒，樹冠跳起來敲。」','prop'),part:'ink'},
+    {...bird(t('pause'),'wait'),silent:true},
+    line('frog',t('breatheOut'),'hero'),
+    {...prose(t('silentHill'),t('peck'),'prop'),part:'peck'},
+    {...prose(t('barkFinePrint'),t('barkRequest'),'prop'),part:'ink'},
   ],()=>{r.mark('heard');r.update()})
 }

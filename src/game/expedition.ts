@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n/quests.ts'
 import * as T from 'three'
 import { Recollection,type Find } from './keepsake.ts'
 import { echoChime } from '../art/windchime.ts'
@@ -10,12 +11,13 @@ import type { MotionEvent } from '../engine/physics.ts'
 import type { Adventure } from './adventure.ts'
 import type { Line } from './director.ts'
 import { prose } from './director.ts'
-import { Locality,type PointOfInterest } from './locality.ts'
+import { Locality,type Label,type PointOfInterest } from './locality.ts'
 import { ready,type Passage } from './travel.ts'
 import { createActor,taller } from './souls.ts'
 import { names,regions,chapters,type Role } from './roster.ts'
 import { gardenNotes } from './seeds.ts'
 import { glow } from './dew.ts'
+import { travelSlip } from '../ui/travelbook.ts'
 import { el } from '../ui/shell.ts'
 
 export type Goal=[label:string,id?:string,invite?:Role]
@@ -67,31 +69,31 @@ export class Expedition extends Locality {
     super(g)
     this.id=this.ground.id
     const {points,arena}=this.region
-    const door=(id:'back'|'next',label:string,dest:number)=>{
+    const door=(id:'back'|'next',label:Label,dest:number)=>{
       const [x,z]=points[id]
       const mark=this.point(id,label,new T.Group(),x,z,()=>void g.travel.go(dest),1.54,3.43)
       mark.enabled=()=>id==='back'||(this.complete&&ready(dest))
       g.camera.forget(mark.root)
     }
-    door('back','返回'+regions[this.id-1],this.id-1)
-    door('next','前往'+regions[this.next],this.next)
+    door('back',()=>tr('goBack',{place:regions[this.id-1]}),this.id-1)
+    door('next',()=>tr('goNext',{place:regions[this.next]}),this.next)
     this.pulse.add(this.bell)
     this.bell.position.y=.82
-    const sigil=this.point('seal','喚醒守護者',this.pulse,points.seal[0],points.seal[1],()=>this.canReplay?this.offer():g.fight.invite(),.71,3.25)
+    const sigil=this.point('seal',()=>tr('wake'),this.pulse,points.seal[0],points.seal[1],()=>this.canReplay?this.offer():g.fight.invite(),.71,3.25)
     sigil.enabled=()=>this.canReplay||!this.complete&&!this.defeated&&!this.story.objective()
     const finish=this.region.landmark('relic',this.id+781)
     this.animation.push(finish)
-    const last=this.point('sealAfter','查看封印',finish.root,arena.center.x,arena.center.z,()=>this.won(),1.33,3.13)
+    const last=this.point('sealAfter',()=>tr('checkSeal'),finish.root,arena.center.x,arena.center.z,()=>this.won(),1.33,3.13)
     last.enabled=()=>this.defeated&&!this.complete&&!g.fight.boss
-    for(const [i,[x,z,title]] of this.region.secrets.entries()){
+    for(const [i,[x,z]] of this.region.secrets.entries()){
       const key='memory'+this.id+'/'+i
       const item=chest(this.state.found.includes(key))
       item.root.rotation.y=Math.atan2(-x,-z)
-      const poi=this.point(key,'打開木匣',item.root,x,z,()=>{
+      const poi=this.point(key,()=>tr('openChest'),item.root,x,z,()=>{
         if(!this.book.find(key,32))return
         g.audio.play('chest')
         g.effects.burst('coin',item.root.position,0,1.1)
-        this.talk(key,[prose(title,this.ch.memories[i],'prop')],()=>g.ui.toast('回憶收進手札　＋32 蛙幣'))
+        this.talk(key,[prose(this.region.secrets[i][2],this.ch.memories[i],'prop')],()=>g.ui.toast(tr('memory')))
       },1.07,2.52)
       poi.enabled=()=>!this.state.found.includes(key)
       this.local.push({point:poi,animate:dt=>item.animate(dt,!poi.enabled())})
@@ -103,11 +105,11 @@ export class Expedition extends Locality {
     const [x,z]=this.region.points[at]
     const actor=createActor(role)
     actor.root.rotation.y=Math.atan2(-x,z<0?-z:9)
-    const point=this.guest(at,names[role],actor,x,z,talk,taller(role))
+    const point=this.guest(at,()=>names[role],actor,x,z,talk,taller(role))
     this.actors.push({role,poi:point})
     return point
   }
-  spot(id:string,label:string,use:()=>void,prop?:Prop,enabled?:()=>boolean,height=1.26,radius=2.59){
+  spot(id:string,label:Label,use:()=>void,prop?:Prop,enabled?:()=>boolean,height=1.26,radius=2.59){
     const [x,z]=this.region.points[id.split(':',1)[0]]
     const model=prop??this.region.landmark('relic',this.id*125+this.points.length)
     const p=this.point(id,label,model.root,x,z,use,height,radius)
@@ -121,7 +123,7 @@ export class Expedition extends Locality {
   recruit(role:Role,auto=true){
     this.g.party.recruit(role,auto)
     this.g.party.gain(2,role)
-    this.award('join-'+role,38,names[role]+'歸隊')
+    this.award('join-'+role,38,tr('joined',{name:names[role]}))
   }
   joined(r:Role){
     return this.state.run===1?this.state.party.includes(r):this.has('join-'+r)
@@ -142,12 +144,12 @@ export class Expedition extends Locality {
     if(record(this.state,this.id))this.g.audio.ring(this.id)
     let again=false,reread=false
     this.talk('seal',[{
-      ...prose(this.bossName+'　｜　回聲試煉',bestTimes(this.state,this.id)+'。守護者每次出招，紫金色的回聲也會跟著落下。勝利可得 '+purse(this.id)+' 蛙幣，無傷再加 30。','prop'),
+      ...prose(this.bossName+'　｜　'+tr('trial'),tr('echo',{best:bestTimes(this.state,this.id),coins:purse(this.id)}),'prop'),
       insert:[1.423,2.298,4.706,0,1.096,0,42],detail:[2.604,-.078,.648,.101],
       choices:[
-        {label:'再看看風景',reply:[]},
-        {label:'挑戰回聲',reply:[],onChoose:()=>{again=true}},
-        {label:'重看信物',reply:[],onChoose:()=>{reread=true}},
+        {label:tr('look'),reply:[]},
+        {label:tr('face'),reply:[],onChoose:()=>{again=true}},
+        {label:tr('recall'),reply:[],onChoose:()=>{reread=true}},
       ],
     }],()=>{
       if(again)this.g.fight.invite(true)
@@ -165,7 +167,7 @@ export class Expedition extends Locality {
     this.g.audio.play('quest')
     this.recall(()=>{
       this.story.finish?.()
-      this.reward('chapter'+this.id,90,'第'+(this.id+1)+'章完成　·　'+this.ch.title)
+      this.reward('chapter'+this.id,90,tr('chapterDone',{n:this.id+1,title:this.ch.title}))
       this.g.party.gain(3)
       this.g.party.gain(3,this.state.lead)
       this.g.audio.play('win')
@@ -184,7 +186,7 @@ export class Expedition extends Locality {
     const task=this.story.objective()
     const battle=!this.g.fight.boss&&!this.complete&&!this.defeated&&!task
     this.pulse.visible=battle||this.canReplay&&!this.g.fight.boss
-    this.get('seal').label=this.canReplay?'回聲試煉':'喚醒守護者'
+    this.get('seal').label=this.canReplay?tr('trial'):tr('wake')
     this.get('sealAfter').root.visible=this.defeated&&!this.complete
     const goal=(label:string,id?:string,invite?:Role)=>{
       this.objective={label,point:id?this.get(id):undefined,invite:invite&&this.state.party.includes(invite)&&!this.travelling(invite)?invite:undefined}
@@ -192,28 +194,29 @@ export class Expedition extends Locality {
     if(this.complete){
       const coda=this.story.coda?.()
       if(coda)goal(...coda)
-      else if(ready(this.next))goal('前往'+regions[this.next],'next')
-      else goal('探訪各處，或由山河驛路回村')
-    }else if(this.defeated)goal('到祭壇中央查看封印','sealAfter')
+      else if(ready(this.next))goal(tr('goNext',{place:regions[this.next]}),'next')
+      else goal(tr('wander'))
+    }else if(this.defeated)goal(tr('altar'),'sealAfter')
     else if(task)goal(...task)
-    else if(this.g.fight.canBegin())goal('在'+this.bossName+'喚醒守護者','seal')
-    else goal('擊退'+this.bossName+'的守衛','seal')
+    else if(this.g.fight.canBegin())goal(tr('guardian',{site:this.bossName}),'seal')
+    else goal(tr('guards',{site:this.bossName}),'seal')
     this.lastActive='@refresh'
   }
   journal(){
     const roles=chapters[this.id]
     return `<div id="questNotes">
-      <div class="record"><h3>第 ${this.id+1} 章　${this.ch.title}</h3><p>${this.complete?'已完成　·　':''}${this.objective.label}</p></div>
-      <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
-      ${this.canReplay?`<div class="record"><h3>回聲試煉　·　${this.bossName}</h3><p>回到封印前的發光印記，挑戰守護者。${bestTimes(this.state,this.id)}</p></div>`:''}
-      ${this.canReplay?`<div class="record"><h3>信物　·　${this.ch.keepsake.title}</h3><p>回到${this.bossName}的封印，選「重看信物」即可回想那天的事。</p></div>`:''}
+      <div class="record"><h3>${tr('chapter',{n:this.id+1,title:this.ch.title})}</h3><p>${this.complete?tr('done'):''}${this.objective.label}</p></div>
+      ${travelSlip(this.state)}
+      <div class="record"><h3>${tr('family')}</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
+      ${this.canReplay?`<div class="record"><h3>${tr('trial')}　·　${this.bossName}</h3><p>${tr('echoGuide')}${bestTimes(this.state,this.id)}</p></div>`:''}
+      ${this.canReplay?`<div class="record"><h3>${tr('keepsake')}　·　${this.ch.keepsake.title}</h3><p>${tr('rewatch',{site:this.bossName})}</p></div>`:''}
       ${this.story.record?.()??''}
       ${gardenNotes(this.state)}
       ${this.region.secrets.map(([,,name],i)=>{
         const open=this.state.found.includes('memory'+this.id+'/'+i)
-        return `<div class="record"><h3>${open?name:'未拆的木匣'}</h3><p>${open?this.ch.memories[i]:name}</p></div>`
+        return `<div class="record"><h3>${open?name:tr('unopened')}</h3><p>${open?this.ch.memories[i]:name}</p></div>`
       }).join('')}
-      ${this.book.has('rescued0')&&!this.book.has('post')?'<div class="record"><h3>白河支線　奶狗的郵局</h3><p>回村後，帶著奶狗尋找三封信。</p></div>':''}
+      ${this.book.has('rescued0')&&!this.book.has('post')?`<div class="record"><h3>${tr('mail')}</h3><p>${tr('mailGuide')}</p></div>`:''}
     </div>`
   }
   animate(t:number,dt:number){

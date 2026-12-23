@@ -1,3 +1,4 @@
+import {t} from '../i18n/archive.ts'
 import type {Adventure} from '../game/adventure.ts'
 import {uniqueId} from '../game/library.ts'
 import {activateCopy,BadParcel,collect,discardCopy,fileLimit,otherCopies,pack,
@@ -19,12 +20,10 @@ const date=(n:number)=>{
 const size=(b:Blob)=>b.size>1048576?(b.size/1048576).toFixed(1)+' MB':Math.ceil(b.size/1024)+' KB'
 const summary=(s:Save)=>`<section class="travelStamp">
   <div class="seal">${icon('hill')}</div>
-  <div><b>${regions[s.region]}　·　${names[s.lead]}</b>
-  <small>第 ${s.run} 趟　·　${s.party.length} 位家人　·　${s.coins} 蛙幣</small></div></section>`
-const reason=(e:unknown)=>e instanceof NewerSave?'備份來自更新的版本。請先更新遊戲。':
-  e instanceof BadParcel?e.message:'檔案無法讀取。請選擇從遊戲下載的 JSON 備份。'
-const empty='這台裝置尚未啟程'
-const retry='無法切換存檔。請檢查儲存空間，或重新開啟遊戲。'
+  <div><b>${t('saveHeading',{region:regions[s.region],lead:names[s.lead]})}</b>
+  <small>${t('saveSummary',{run:s.run,family:s.party.length,coins:s.coins})}</small></div></section>`
+const reason=(e:unknown)=>e instanceof NewerSave?t('newerBackup'):
+  e instanceof BadParcel?e.message:t('unreadableBackup')
 
 /** All file, thumbnail and download URLs stay in this tab. Opening the
  * picker, cancelling or previewing must not select a different profile. */
@@ -54,21 +53,21 @@ export class Backups{
     try{this.copies=otherCopies(localStorage,book.profile)}
     catch{local=false}
     const cards=this.copies.map(({id,save},i)=>option('backup:choose:'+i,shortName(id),id?'book':'home',
-      save?regions[save.region]+' · 第 '+save.run+' 趟':'尚未啟程')).join('')
+      save?t('copySummary',{region:regions[save.region],run:save.run}):t('notStarted'))).join('')
     const status=message?`<p class="backupNote" role="status">${message}</p>`:''
     const canPack=!book.protected||book.data.started
-    const actions=book.stale?option('reconnect','讀取新進度','book'):
-      (canPack?option('backup:prepare','製作備份','save','JSON'):'<p>無法讀取原存檔，檔案已保留。</p>')+
-      (local?option('backup:pick','從檔案匯入','plus'):'<p>裝置無法儲存副本。</p>')
-    ui.panel('backups','旅程備份',shortName(book.profile),`${status}${summary(book.data)}
+    const actions=book.stale?option('reconnect',t('reloadProgress'),'book'):
+      (canPack?option('backup:prepare',t('makeBackup'),'save','JSON'):`<p>${t('originalUnreadable')}</p>`)+
+      (local?option('backup:pick',t('importFile'),'plus'):`<p>${t('cannotStoreCopy')}</p>`)
+    ui.panel('backups',t('backupTitle'),shortName(book.profile),`${status}${summary(book.data)}
       ${actions}
       <input hidden type="file" id="pickBackup" accept=".json,application/json">
-      ${cards?'<h3>其他存檔</h3>'+cards:''}
-      <p class="backupHint">進度與明信片只在這台裝置。換機前，先下載備份。匯入會建立獨立副本，隨時可以切換回來。</p>`,'settings')
+      ${cards?`<h3>${t('otherSaves')}</h3>`+cards:''}
+      <p class="backupHint">${t('backupHint')}</p>`,'settings')
   }
   private async prepare(){
     const turn=++this.turn
-    this.screen('製作備份','旅程備份','<p role="status">正在整理旅程與明信片…</p>')
+    this.screen(t('makeBackup'),t('backupTitle'),`<p role="status">${t('packing')}</p>`)
     try{
       const book=this.g.book,series=collect(book),stamps=stampsFor(series)
       const prints=await this.g.photo.prints.pack(stamps)
@@ -77,10 +76,10 @@ export class Backups{
       const full=prints.length?pack(series,prints,now):light
       const stamp=date(now).replace(' ','-').replace(':','')
       this.outgoing={full,light,stamp}
-      this.screen('下載備份',shortName(book.profile),`${summary(book.data)}
-        ${option('backup:download','下載備份檔','save',size(full))}
-        ${prints.length?option('backup:light','只下載進度','scroll',size(light)):''}
-        <p class="backupHint">共 ${series.journeys.length} 趟旅程，含 ${prints.length} 張相片與 ${stamps.length} 枚郵戳。${prints.length<stamps.length?'部分相片無法讀取，郵戳與回信仍會保留。':''}檔案會存入裝置的下載項目。</p>`)
+      this.screen(t('downloadTitle'),shortName(book.profile),`${summary(book.data)}
+        ${option('backup:download',t('downloadBackup'),'save',size(full))}
+        ${prints.length?option('backup:light',t('downloadProgress'),'scroll',size(light)):''}
+        <p class="backupHint">${t('backupContents',{runs:series.journeys.length,photos:prints.length,stamps:stamps.length})}${prints.length<stamps.length?t('missingPhotos'):''}${t('downloadLocation')}</p>`)
     }catch(error){if(turn===this.turn)this.open(reason(error))}
   }
   private download(light:boolean){
@@ -88,7 +87,8 @@ export class Backups{
     if(!out)return
     const link=document.createElement('a')
     const url=URL.createObjectURL(light?out.light:out.full)
-    link.download='奶蛙傳說-'+(light?'進度-':'備份-')+out.stamp+'.json'
+    const stamp=out.stamp
+    link.download=(light?t('progressFilename',{stamp}):t('backupFilename',{stamp}))+'.json'
     link.href=url
     document.body.append(link)
     link.click()
@@ -108,9 +108,9 @@ export class Backups{
   }
   private async preview(file:File){
     const turn=++this.turn
-    this.screen('檢查備份','旅程備份','<p role="status">正在檢查旅程與相片…</p>')
+    this.screen(t('checkBackup'),t('backupTitle'),`<p role="status">${t('checkingBackup')}</p>`)
     try{
-      if(file.size>fileLimit)throw new BadParcel('備份檔案過大。請選擇小於 64 MB 的檔案。')
+      if(file.size>fileLimit)throw new BadParcel(t('oversizedBackup'))
       const text=await file.text()
       if(turn!==this.turn)return
       const {current,journeys,created,prints}=unpack(text)
@@ -126,19 +126,19 @@ export class Backups{
       this.pending={current,journeys,photos}
       const save=journeys.find(s=>s.run===current)!
       const gallery=this.urls.map((src,i)=>`<img src="${src}" alt="${regions[[...photos.keys()][i]]}">`).join('')
-      this.screen('匯入旅程',date(created),`${summary(save)}
-        <p class="backupHint">共 ${journeys.length} 趟旅程，含 ${photos.size} 張相片。確認後會開啟新副本，原存檔與相片都會保留。</p>
+      this.screen(t('importTitle'),date(created),`${summary(save)}
+        <p class="backupHint">${t('importPreview',{runs:journeys.length,photos:photos.size})}</p>
         ${gallery?'<div class="parcelPrints">'+gallery+'</div>':''}
-        ${option('backup:install','匯入並開啟副本','check')}
-        ${photos.size?option('backup:noPhotos','只匯入進度','scroll'):''}
-        ${option('backups','取消','back')}`)
+        ${option('backup:install',t('importCopy'),'check')}
+        ${photos.size?option('backup:noPhotos',t('importProgress'),'scroll'):''}
+        ${option('backups',t('cancel'),'back')}`)
     }catch(error){if(turn===this.turn)this.open(reason(error))}
   }
   private async install(light:boolean){
     const incoming=this.pending,book=this.g.book
     if(!incoming||this.committing)return
     this.committing=true
-    this.screen('匯入旅程','旅程備份','<p role="status">正在儲存副本…</p>')
+    this.screen(t('importTitle'),t('backupTitle'),`<p role="status">${t('savingCopy')}</p>`)
     const photos=light?new Map<number,ArrayBuffer>():incoming.photos
     let installed=false,id=''
     try{
@@ -150,26 +150,26 @@ export class Backups{
       location.reload()
     }catch{
       if(installed)await erasePrints(id).catch(()=>{})
-      this.open(book.stale?book.error:'匯入未完成，原存檔已保留。請確認儲存空間，也可以只匯入進度。')
+      this.open(book.stale?book.error:t('importFailed'))
     }finally{this.committing=false}
   }
   private details(i:number){
     const copy=this.chosen=this.copies[i]
     if(!copy)return
     const {id,save}=copy
-    this.screen(shortName(id),save?date(save.updatedAt):empty,`${save?summary(save):''}
-      ${option('backup:switch',save?'開啟這份存檔':'回到原始旅程','play')}
-      ${option('backups','取消','back')}
-      ${id?option('backup:remove','刪除此副本','close'):''}`)
+    this.screen(shortName(id),save?date(save.updatedAt):t('emptyDevice'),`${save?summary(save):''}
+      ${option('backup:switch',save?t('openSave'):t('returnToOriginal'),'play')}
+      ${option('backups',t('cancel'),'back')}
+      ${id?option('backup:remove',t('removeCopy'),'close'):''}`)
   }
   private async discard(copy:Copy){
     if(this.committing)return
     this.committing=true
     try{
-      if(!discardCopy(localStorage,this.g.book,copy)){this.open(retry);return}
+      if(!discardCopy(localStorage,this.g.book,copy)){this.open(t('retrySaveSwitch'));return}
       const erased=await erasePrints(copy.id).then(()=>true,()=>false)
-      this.open(erased?'已刪除副本。':'已刪除副本。裝置暫時無法清除相片。')
-    }catch{this.open(retry)}
+      this.open(erased?t('copyDeleted'):t('photosRemain'))
+    }catch{this.open(t('retrySaveSwitch'))}
     finally{this.committing=false}
   }
   command(id:string){
@@ -192,12 +192,12 @@ export class Backups{
       if(!target)return true
       if(id==='backup:switch'){
         if(book.select(target.id,target.raw))location.reload()
-        else this.open(retry)
+        else this.open(t('retrySaveSwitch'))
       }else if(id==='backup:remove'&&target.id){
-        this.screen('刪除副本',shortName(target.id),`${target.save?summary(target.save):''}
-          <p class="backupHint">這份副本的每一趟旅程和所有相片都會永久刪除。其他存檔不受影響。</p>
-          ${option('backups','取消','back')}
-          <div class="discard">${option('backup:confirm','確定永久刪除','close')}</div>`)
+        this.screen(t('deleteTitle'),shortName(target.id),`${target.save?summary(target.save):''}
+          <p class="backupHint">${t('deleteWarning')}</p>
+          ${option('backups',t('cancel'),'back')}
+          <div class="discard">${option('backup:confirm',t('confirmDelete'),'close')}</div>`)
       }else if(id==='backup:confirm'&&ui.page==='backupDetail'&&el('content').querySelector('.discard')){
         void this.discard(target)
       }

@@ -27,7 +27,7 @@ function coreRequest(file,i,refresh){
 }
 
 // A terrain module and its quest module are one offline unit. Cache the
-// full pair with integrity. Parallel dynamic imports share a single fetch.
+// full set, including localized text, with integrity. Parallel dynamic imports share a single fetch.
 const preparing = new Map()
 function prepare(id,cache){
   if(preparing.has(id))return preparing.get(id)

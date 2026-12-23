@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n/chimes.ts'
 import type { Adventure } from '../game/adventure.ts'
 import { regions } from '../game/roster.ts'
 import { bestTimes, keys, medals, record } from '../game/trial.ts'
@@ -7,11 +8,8 @@ import { onTouchRelease } from './release.ts'
 import { icon } from './icons.ts'
 import './chimes.css'
 
-const locations=[
-  '西北方的鐘野石臺','西北方的月棲之印','東北方的日蠍封印','東北方的沉宮之印',
-  '東北方的霜峰氂牛之印','西北方的魔蘭封印','西北方的斷刻之印',
-]
-const names=['白河','霧棲','逐日','回潮','初雪','蘭心','歸時']
+const places=['place0','place1','place2','place3','place4','place5','place6'] as const
+const names=['note0','note1','note2','note3','note4','note5','note6'] as const
 const colors=['#ffca67','#75dab0','#ff9061','#52daeb','#a1c2ff','#d69aff','#fff8da']
 // Seven engraved escutcheons. The colours and engraving stay legible on a
 // 320-point landscape screen without relying on a symbol font.
@@ -27,7 +25,7 @@ const crests=[
 function bell(i:number,lit:boolean){
   const offset=[3,9,14,17,14,9,3][i]
   return `<button class="chimeKey${lit?' struck':''}" style="--enamel:${colors[i]}" data-do="note:${i}" data-note="${i}"
-      aria-label="${i+1}　${regions[i]}　${lit?names[i]:'尚未取得'}">
+      aria-label="${i+1}　${regions[i]}　${lit?tr(names[i]):tr('locked')}">
     <svg viewBox="0 0 86 126" aria-hidden="true">
       <g class="swing">
         <path d="M41 0v${offset+12}m4 0V0" fill="none" stroke="#bda77d" stroke-width="1.5"/>
@@ -43,7 +41,7 @@ function bell(i:number,lit:boolean){
           <path d="${crests[i]}" fill="none" stroke="#203535" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
         </g>
       </g>
-    </svg><span><small>${i+1}</small>${names[i]}</span>
+    </svg><span><small>${i+1}</small>${tr(names[i])}</span>
   </button>`
 }
 
@@ -65,7 +63,7 @@ export class Chimes {
   constructor(private g:Adventure){}
   menu(){
     const count=medals(this.g.saveData)
-    return count||this.g.book.has('chapter0')?option('chimes','七音風鈴','chime',count+' / 7'):''
+    return count||this.g.book.has('chapter0')?option('chimes',tr('title'),'chime',count+' / 7'):''
   }
   command(id:string){
     const g=this.g
@@ -81,7 +79,7 @@ export class Chimes {
           this.cursor=0
           this.until=0
           this.frame(0)
-          el('concert').innerHTML=icon('pause')+'停止演奏'
+          el('concert').innerHTML=icon('pause')+tr('stop')
         }
         return true
       }
@@ -94,8 +92,8 @@ export class Chimes {
     this.focus=g.here
     const s=g.saveData,count=medals(s)
     this.complete=count===7
-    const hint=!s.settings.sound||!s.settings.effects?'音效已關閉':'輕點或滑奏　·　1 – 7'
-    g.ui.panel('chimes','七音風鈴',count+' / 7　　'+hint,`
+    const hint=!s.settings.sound||!s.settings.effects?tr('mute'):tr('play')
+    g.ui.panel('chimes',tr('title'),count+' / 7　　'+hint,`
       <div id="windRack" class="${s.settings.reduced?'quiet':''}">
         <svg width="0" height="0" aria-hidden="true"><defs>
           <linearGradient id="castMetal">
@@ -106,7 +104,7 @@ export class Chimes {
         ${keys.map(i=>bell(i,!!record(s,i))).join('')}
       </div>
       <div class="windLedger"><div id="chimeStory" aria-live="polite"></div>
-        ${this.complete?`<button id="concert" data-do="concert">${icon('play')}奏〈白河〉</button>`:'<small>七地全勝<br>曲譜與 120 蛙幣</small>'}
+        ${this.complete?`<button id="concert" data-do="concert">${icon('play')}${tr('concert')}</button>`:`<small><span>${tr('all')}</span><span>${tr('reward')}</span></small>`}
       </div>`,stand?'close':'menu')
     this.describe()
     g.audio.instrument(true)
@@ -116,8 +114,8 @@ export class Chimes {
   private describe(){
     const {saveData:s,book}=this.g,i=this.focus
     const ready=book.has('chapter'+i)&&(i!==6||book.has('r6/meal'))
-    const hint=ready?'回聲試煉　·　'+locations[i]:'完成第 '+(i+1)+' 章'+(i===6?'，與家人吃完早飯':'')+'後可挑戰'
-    el('chimeStory').innerHTML=`<strong>${regions[i]}　·　${record(s,i)?bestTimes(s,i):'尚未取得'}</strong><span>${hint}</span>`
+    const hint=ready?tr('trial',{place:tr(places[i])}):tr(i===6?'family':'chapter',{n:i+1})
+    el('chimeStory').innerHTML=`<strong>${regions[i]}　·　<bdi>${record(s,i)?bestTimes(s,i):tr('locked')}</bdi></strong><span>${hint}</span>`
     for(const key of el('windRack').querySelectorAll('button'))key.classList.toggle('listening',key.dataset.note===String(i))
   }
   private listen(){
@@ -157,7 +155,7 @@ export class Chimes {
   private stop(){
     if(this.cursor<0)return
     this.cursor=-1
-    el('concert').innerHTML=icon('play')+'奏〈白河〉'
+    el('concert').innerHTML=icon('play')+tr('concert')
   }
   frame(dt:number){
     if(this.cursor<0)return

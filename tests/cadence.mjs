@@ -32,6 +32,15 @@ const cases=[
   ['lamps',-1,.02,3.08,-1.12,home,'pan'],
   ['desktop',-1,1.25,26,0,{},'walk'],
 ]
+// One language per case keeps an identical number of fresh contexts and
+// input sequences when profiling all three localized menus.
+const formats={
+  'zh-TW':/最近 (\d+) 幀\s*·\s*(.+?) (\d+) × (\d+)\s+畫面更新 ([.\d]+) fps\s*·\s*95% 幀間隔 ≤ (\d+) ms/,
+  en:/Last (\d+) frames?\s*·\s*(.+?) (\d+) × (\d+)\s+([.\d]+) fps\s*·\s*95% of frames ≤ (\d+) ms/,
+  'zh-CN':/最近 (\d+) 帧\s*·\s*(.+?) (\d+) × (\d+)\s+帧率 ([.\d]+) fps\s*·\s*95% 的帧间隔 ≤ (\d+) ms/,
+}
+const languages=(process.env.GAME_LOCALE||'zh-TW').split(',')
+assert.ok(languages.every(l=>Object.hasOwn(formats,l)),languages.join(', '))
 const rows=[]
 const suite=process.env.SCENES?.split(',')
 mkdirSync(dir,{recursive:true})
@@ -45,7 +54,8 @@ try{
     const touch=name!=='desktop'
     const viewport=touch?{width:844,height:390}:{width:1536,height:864}
     const deviceScaleFactor=touch&&backend!=='simulation'?3:1
-    const ctx=await browser.newContext({viewport,deviceScaleFactor,isMobile:touch,hasTouch:touch,locale:'zh-TW'})
+    const locale=languages[rows.length%languages.length]
+    const ctx=await browser.newContext({viewport,deviceScaleFactor,isMobile:touch,hasTouch:touch,locale})
     try{
       const page=await ctx.newPage(),errors=[]
       page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
@@ -73,6 +83,7 @@ try{
         assert.match(gl.name,/Vulkan/i)
         assert.match(gl.name,/NVIDIA/i)
       }
+      assert.equal(await page.locator('html').getAttribute('lang'),locale)
       const loadMs=Math.round(performance.now()-start)
       await page.locator('.begin')[touch?'tap':'click']()
       await page.waitForSelector('#hud')
@@ -133,13 +144,13 @@ try{
       if(name==='lamps')assert.ok(last.flags.includes('nightfall'))
       await page.locator('#content [data-do=settings]').click()
       const text=await page.locator('.readout').innerText()
-      const parsed=text.match(/最近 (\d+) 幀\s*·\s*(.+?) (\d+) × (\d+)\s+畫面更新 ([.\d]+) fps\s*·\s*95% 幀間隔 ≤ (\d+) ms/)
+      const parsed=text.match(formats[locale])
       assert.ok(parsed,text)
       const [,count,level,w,h,fps,p95]=parsed
       const sample={count:+count,level,w:+w,h:+h,fps:+fps,p95:+p95}
       assert.ok(sample.count>=8&&raf.frames>1&&raf.ms>0,JSON.stringify({sample,raf}))
       assert.deepEqual(errors,[])
-      rows.push({name,viewport,deviceScaleFactor,quality,gl,loadMs,raf,sample,at:last.at})
+      rows.push({name,locale,viewport,deviceScaleFactor,quality,gl,loadMs,raf,sample,at:last.at})
       console.log(name,JSON.stringify(sample),JSON.stringify(raf))
       writeFileSync(resolve(dir,'cadence.json'),JSON.stringify(rows,null,2))
       await page.screenshot({path:resolve(dir,name+'-reading.png')})

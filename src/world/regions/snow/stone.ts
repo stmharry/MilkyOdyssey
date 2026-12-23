@@ -171,3 +171,31 @@ export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){
     }
   }
 }
+
+// Wind-bent evergreen sprays emerge from small drifts beside the descent.
+// Keep the snow clear in the middle for the approach to the frozen lake.
+export function verge({land,body:b}:Pass){
+  for(const [x,z,s] of [[-3.2,32.72,1],[-2.71,31.51,.67],[2.88,32.55,.93],[3.52,30.6,.81]]){
+    const y=land.ground(x,z)
+    drift(b,x,y-.09,z,.86*s,.41*s)
+    for(let j=0;j<7;j++){
+      const a=2.4*j+x,u=sin(a),v=cos(a),h=s*(.34+.16*sin(1.38*j)+.038*j)
+      const k=b.positions.length/3
+      const point=(d:number,w:number,t:number,paint:number)=>{
+        b.vertex(x+s*(.29*d+.36*u*d+v*w),y+h*t,z+s*(.48*v*d-u*w),paint)
+      }
+      point(0,0,-.26,0x193343)
+      point(.72,-.14,.71,0x10434c)
+      point(.57,.02,.96,0xbcdbdf)
+      point(.72,.14,.76,0x255655)
+      point(1,0,1.16,0x3f7b79)
+      b.indices.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3,
+        k,k+3,k+4,k,k+4,k+1)
+    }
+  }
+  // Broken plates wash up on the western shore, beyond the stamp pads.
+  for(const [x,z,s] of [[-10.6,17.1,.56],[-10.08,17.43,.32],[-9.62,17.88,.43],
+    [-8.72,18.88,.32],[-8.25,19.29,.64],[-7.91,19.55,.29]]){
+    floe(b,x,land.floor(x,z)-.038,z,.82*s,s*.74,z)
+  }
+}

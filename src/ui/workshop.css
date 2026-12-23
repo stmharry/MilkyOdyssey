@@ -20,6 +20,8 @@
 .wares,.branches>div{gap:.54em}
 .wares button,.branches button{flex-direction:column;min-height:64px}
 .wares b{letter-spacing:.07em}
+/* Let the rack give longer names room before sharing the remaining width. */
+html[lang=en] .wares b{overflow-wrap:normal}
 .wares span,.trade svg,.branches b,.receipts b{display:flex;align-items:center;gap:.45em}
 .wares span{font-size:.9em;min-height:1.74em;color:#ceddd6}
 .wares button[aria-pressed=true],.branches button[aria-pressed=true]{

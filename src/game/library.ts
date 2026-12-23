@@ -1,3 +1,5 @@
+import {t} from '../i18n/archive.ts'
+
 /** The original profile has the same keys as day one. A transferred
  * journey gets its own active save, previous save, runs and print keys. */
 export const SAVE_KEY='milky-odyssey:journey'
@@ -6,7 +8,7 @@ export const copyPrefix=SAVE_KEY+':copy:'
 export const copyId=/^[0-9a-f]{24}$/
 export const profileKey=(id:string)=>{
   if(!id)return SAVE_KEY
-  if(!copyId.test(id))throw new Error('存檔編號不符')
+  if(!copyId.test(id))throw new Error(t('saveIdMismatch'))
   return copyPrefix+id
 }
 export const archiveKey=(id:string,n:number)=>profileKey(id)+':run:'+n
@@ -21,6 +23,6 @@ export function uniqueId(){
 export function selected(marker:string|null){
   if(marker===null)return ''
   const [id,token,...tail]=marker.split(':')
-  if(tail.length||(id&&!copyId.test(id))||!copyId.test(token))throw new Error('找不到選擇的存檔')
+  if(tail.length||(id&&!copyId.test(id))||!copyId.test(token))throw new Error(t('selectionMissing'))
   return id
 }

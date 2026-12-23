@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n/quests.ts'
 import { stature } from './stature.ts'
 import type { Action } from '../engine/input.ts'
 import { Framing } from './framing.ts'
@@ -110,7 +111,7 @@ export class Director{
     if(l.actor&&!l.silent)g.audio.voice(l.actor)
     const text=`<span class="speaker"><bdi>${l.who}</bdi></span><span class="line">${l.say}</span>`
     this.box.innerHTML=`<div class="cinema"></div>
-      ${l.choices?'':`<button class="skip" data-line="skip">略過 ${icon('arrow')}</button>`}
+      ${l.choices?'':`<button class="skip" data-line="skip">${tr('skip')} ${icon('arrow')}</button>`}
       <div class="subtitles">
         ${l.choices?`
           <div class="transcript" id="sceneQuestion">${text}</div>

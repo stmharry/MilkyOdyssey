@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { assemble, Craft, cos, PI, random, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
+import { oasis } from './oasis.ts'
 import { trail, type Land, type Wall } from '../../valley.ts'
 
 const honey=0xffbf4c,timber=0x683324,garnet=0xb72c3d,cream=0xffe0a4,peacock=0x148995
@@ -8,6 +9,7 @@ const honey=0xffbf4c,timber=0x683324,garnet=0xb72c3d,cream=0xffe0a4,peacock=0x14
 export function caravan(land:Land,walls:Wall[]){
   const rng=random(372),wood=new Craft(),cloth=new Craft(),leaves=new Craft()
   const weave:number[]=[],pinna:number[]=[]
+  const feet:T.Vector2[]=[],time={value:0}
   const base=land.ground(-9,-18.9)
   // The four-cornered sail hangs low at the water's edge. The race
   // pennants share its dyed hems and forked tails.
@@ -17,6 +19,7 @@ export function caravan(land:Land,walls:Wall[]){
   }
   for(const i of [0,12])for(const j of [0,8]){
     const [x,y,z]=awning(i,j),ground=land.ground(x,z)-.37
+    feet.push(new T.Vector2(x,z))
     wood.beam([x,ground,z],[x,y+.49,z],.118,timber,.079)
     wood.jewel([x,y+.53,z],.18,.61,honey)
     for(const v of [.18,-.18])wood.pillar([x,y+v,z],.148,.148,.09,peacock,6)
@@ -36,9 +39,20 @@ export function caravan(land:Land,walls:Wall[]){
     weave.push(.5,4.52)
     cloth.indices.push(start+16,start+17,start+18)
   }
+  // A ribbed silk lantern on the water side of the sail. The short
+  // tassel ends above head height, outside the counter opening.
+  const [lx,ly,lz]=awning(1,8)
+  wood.stack(lx,lz,[
+    [ly-1.84,.042,garnet],[ly-1.58,.074,honey],[ly-1.55,.029,timber],
+    [ly-1.47,.138,peacock],[ly-1.42,.17,garnet],[ly-1.32,.284,0xf88933],
+    [ly-1.28,.3,0xb94126],[ly-1.23,.315,0xffbc48],[ly-1.04,.333,0xffce64],
+    [ly-.97,.321,0xd45222],[ly-.93,.307,honey],[ly-.8,.239,0xf6853b],
+    [ly-.74,.159,garnet],[ly-.69,.15,peacock],[ly-.68,.028,timber],[ly+.024,.028,timber],
+  ],8)
   // Glazed storage jars with open dark necks, grouped beside the posts.
   for(const [x,z,h] of [[-7,-19.7,1.2],[-7.76,-19.55,.72],[-6.47,-18.92,.83],[-11.1,-17.7,.84]]){
     const y=land.ground(x,z)
+    feet.push(new T.Vector2(x,z))
     wood.stack(x,z,[[y-.25,.24,timber],[y+.3*h,.4,0xb14532],[y+.63*h,.43,garnet],
       [y+.68*h,.44,honey],[y+.77*h,.36,peacock],[y+.88*h,.21,peacock],[y+h,.24,honey],[y+h,.17,timber],[y+.72*h,.02,0x38182a]],9)
     walls.push({x,y:y+h/2,z,width:.79,height:h,depth:.79,round:true})
@@ -127,11 +141,14 @@ export function caravan(land:Land,walls:Wall[]){
       if(flowers>=14||trail(land.roads,x,z)<.2||x>-12.6&&z>-21&&z<-15)continue
       flowers++
     }else if(land.clear(x,z,.13))continue
-    const size=wet?rng(.21,.49):rng(.26,.85)
+    // On the ridge looking down into the tea garden, wind combs the
+    // agaves low. Bury their roots on the downhill side of the slope.
+    const ridge=!wet&&Math.hypot(x+3,z+11)<4
+    const size=wet?rng(.21,.49):rng(.26,.85)*(ridge?.57:1)
     for(let j=0;j<10;j++){
       const t=a+j*2.4,d=size*(1-.067*j),h=size*(.39+j*.081)
       const k=leaves.positions.length/3
-      leaves.vertex(x,y-.089,z,0x254233)
+      leaves.vertex(x,y-(ridge?.16:.089),z,0x254233)
       for(const s of [-1,0,1]){
         const w=s*size*.118
         leaves.vertex(x+sin(t)*d*.44+w*cos(t),y+h*.57-(s?.044:0),z+cos(t)*d*.44-w*sin(t),s?0x32918a:0x97b967)
@@ -142,7 +159,13 @@ export function caravan(land:Land,walls:Wall[]){
     if(wet)for(let j=0;j<4;j++){
       const u=x+rng(-.34,.34),v=z+rng(-.34,.34),g=land.ground(u,v),top=g+rng(.39,.68)
       if(g<0)continue
-      leaves.beam([u,g-.04,v],[u,top,v],.016,0x29775f,.01,3)
+      // The silhouette of these thin stems fits two crossed strips.
+      for(const [dx,dz] of [[.015,0],[0,.015]]){
+        const a=leaves.positions.length/3
+        for(const h of [g-.04,top])for(const s of [-1,1])
+          leaves.vertex(u+s*dx,h,v+s*dz,0x29775f)
+        leaves.quad(a,a+1,a+3,a+2)
+      }
       const k=leaves.positions.length/3
       leaves.vertex(u,top,v,honey)
       for(let n=0;n<10;n++){
@@ -157,16 +180,18 @@ export function caravan(land:Land,walls:Wall[]){
     const a=i*2.4
     const x=-16+5.6*sin(a),z=-22+6.3*cos(a),y=land.ground(x,z)
     if(y<-.45){
-      for(let j=0;j<3;j++){
-        const size=.32+.104*sin(i*3.72+j*1.63)
+      const pads=1+i%3
+      for(let j=0;j<pads;j++){
+        const size=.33+.135*sin(i*3.72+j*1.63)
         const u=x+.43*cos(j*2.1+a),v=z+.43*sin(j*2.1+a),k=leaves.positions.length/3
         leaves.vertex(u,.031,v,0x166d68)
-        for(let n=0;n<=10;n++){
-          const t=a+n*.58
+        for(let n=0;n<=8;n++){
+          const t=a+n*.72
           leaves.vertex(u+size*sin(t),.045+.023*sin(t*3),v+size*cos(t),j===1?0x63813c:0x7bb765)
           if(n)leaves.indices.push(k,k+n,k+n+1)
         }
       }
+      if(i%3===1)continue
       for(let j=0;j<8;j++){
         const t=j*PI/4+a,k=leaves.positions.length/3
         leaves.vertex(x,.035,z,0xffce61)
@@ -183,6 +208,21 @@ export function caravan(land:Land,walls:Wall[]){
         leaves.vertex(u+.3*sin(t),g+rng(.61,1.37),v+.3*cos(t),0xffcd55)
         leaves.indices.push(k,k+1,k+2)
       }
+    }
+  }
+  // Reeds take root in pockets of silt, away from the counter and paths.
+  const reed=random(625)
+  for(const a of [-1.44,-1.06,-.87,-.22,.39,1.88,2.48,2.63,3.02,3.56,4.04]){
+    let r=6
+    for(let j=0;j<4;j++)r-=land.bank(-16+r*sin(a),-22+r*cos(a))
+    const u=-16+r*sin(a),v=-22+r*cos(a)
+    for(let j=0;j<9;j++){
+      const t=j*2.4+a,w=reed(.047,.095),h=reed(.33,.95)
+      const x=u+reed(-.43,.43),z=v+reed(-.25,.25),y=land.ground(x,z)-.14
+      const k=leaves.positions.length/3
+      for(const s of [-1,1])leaves.vertex(x+s*w*cos(t),y,z-s*w*sin(t),0x144536)
+      leaves.vertex(x+.21*sin(t),y+h,z+.21*cos(t),j%3?0x9acc67:0xffc751)
+      leaves.indices.push(k,k+1,k+2)
     }
   }
   const prop=assemble({shape:wood})
@@ -210,14 +250,18 @@ export function caravan(land:Land,walls:Wall[]){
     float diamond=abs(panel.x+panel.y-.28);
     float gold=1.-smoothstep(.016,.041+aa,diamond);
     float fold=sin(18.85*detail.x+2.*detail.y);
+    float tassel=smoothstep(4.,4.18,detail.y);
+    float braid=smoothstep(.37,.39,detail.y-4.+.45*panel.x);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.041,.175,.176),.91*hem);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.58,.147),.79*gold*(1.-3.*aa));
     diffuseColor.rgb*=.95+.2*fold;
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(1.,.54,.076),vec3(.013,.184,.16),braid),tassel);
   `)
-  prop.root.add(foliage,sail)
+  prop.root.add(foliage,sail,oasis(land,feet,time))
   const pos=sail.geometry.attributes.position
   const rest=pos.array.slice()
   return [{...prop,update(t:number){
+    time.value=t
     for(const {start,x,z} of pennants){
       for(let i=1;i<=14;i++){
         const wave=t*3.68-i*.56+x

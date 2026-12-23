@@ -19,7 +19,10 @@ const marker=copy+':fedcba9876543210fedcba98'
 const key=copy?rootKey+':copy:'+copy:rootKey
 const original=JSON.stringify({schema:6,started:true,coins:39,found:['photo/0'],settings:{sound:false}})
 try{
-  const ctx=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:812,height:375},deviceScaleFactor:1})
+  // The old bundle may predate the picker. Seed a device preference
+  // separately from its legacy save, then check both survive the update.
+  const langKey='milky-odyssey:language'
+  const ctx=await browser.newContext({locale:'zh-TW',isMobile:true,hasTouch:true,viewport:{width:812,height:375},deviceScaleFactor:1})
   const page=await ctx.newPage(),errors=[]
   page.setDefaultTimeout(85000)
   page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)})
@@ -148,7 +151,12 @@ try{
       const keys=[rootKey,rootKey+':selected',key+':run:2']
       assert.deepEqual(await page.evaluate(names=>names.map(name=>localStorage.getItem(name)),keys),[original,marker,archived])
     }
-    assert.ok((await page.locator('.begin').textContent()).includes('繼續'))
+    const chosen=version===to.version?'en':'zh-TW'
+    const actual=await page.locator('html').getAttribute('lang')
+    if(chosen==='en')assert.equal(actual,'en')
+    else assert.ok(['zh-Hant','zh-TW'].includes(actual),actual)
+    assert.ok((await page.locator('.begin').textContent()).includes(chosen==='en'?'Continue':'繼續'))
+    if(chosen==='en')assert.equal(await page.evaluate(k=>localStorage.getItem(k),langKey),chosen)
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
   }
   // The first version with achievements derives four legacy stamps from
@@ -217,6 +225,7 @@ try{
     assert.deepEqual(photos.map(it=>it[0]),copy?[0,[copy,0]]:[0])
   }
   console.log('Resumed previous release',from.id,copy?'transferred copy':'original profile')
+  await page.evaluate(k=>localStorage.setItem(k,'en'),langKey)
   execFileSync('npm',['run','build'],{stdio:'inherit'})
   const next=read('dist/build.json')
   await page.reload({waitUntil:'domcontentloaded'})

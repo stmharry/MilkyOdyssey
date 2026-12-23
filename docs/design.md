@@ -50,3 +50,5 @@
 ## 字型
 
 標題使用[莫大毛筆](https://github.com/max32002/bakudaifont)，內文使用 [Noto Serif TC](https://github.com/google/fonts/tree/main/ofl/notoseriftc) 和 [Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc) 的繁中子集。子集沿用 SIL OFL 1.1，授權文件在 `public/fonts/`。
+
+簡體字的標題與地區題字使用 [Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。內文缺字用 [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) 和 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 補齊。各字型的授權和重建方式見[多語系說明](localization.md)。

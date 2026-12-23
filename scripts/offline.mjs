@@ -33,15 +33,27 @@ for(const path of all){
   total+=file.length
   gzip+=Math.min(file.length,gzipSync(file).length)
 }
+// Each visit must fetch all the text it needs offline. A shared catalog
+// accidentally pulled into the initial entry would silently break that rule.
+const html=readFileSync('dist/index.html','utf8')
+for(let i=1;i<=6;i++){
+  if(!routes[i]?.some(([file])=>file.startsWith('assets/region-'+i+'-text-')))throw new Error('Missing chapter catalog '+i)
+}
+if(/\b(?:src|href)="[^"]*\/assets\/region-\d+-/.test(html))throw new Error('A later region was preloaded')
+for(const language of ['zh-TW','en','zh-CN']){
+  const file=language==='zh-TW'?'manifest.webmanifest':'manifest-'+language+'.webmanifest'
+  const info=JSON.parse(readFileSync('dist/'+file,'utf8'))
+  if(!assets.includes(file)||info.lang!==language||info.id!=='./'||info.start_url!=='./'||info.scope!=='./')throw new Error('Invalid app manifest '+file)
+}
 const binaries=assets.filter(p=>p.endsWith('.wasm'))
 if(binaries.length!==1||!binaries[0].includes('rapier_wasm3d_bg-'))throw new Error('Expected a single Rapier WebAssembly module')
 if(!readFileSync('dist/'+binaries[0]).equals(readFileSync('node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm')))throw new Error('Rapier binary differs from the installed package')
-if(readFileSync('dist/index.html','utf8').includes(binaries[0]))throw new Error('WebKit can download a preloaded WASM file twice')
+if(html.includes(binaries[0]))throw new Error('WebKit can download a preloaded WASM file twice')
 const physics=assets.find(p=>/^assets\/physics-[^/]+\.js$/.test(p))
 if(!physics||!readFileSync('dist/'+physics,'utf8').includes(binaries[0]))throw new Error('Missing physics URL in the packaged initializer')
 if(materials.size)throw new Error('Scene texture missing from build')
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
-if(!readFileSync('dist/index.html','utf8').includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
+if(!html.includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
 const id=version+'-'+hash.digest('hex').slice(0,12)
 writeFileSync('dist/sw.js',template.replace('__CACHE__','milky-odyssey@'+id)
   .replace('__ROUTES__',JSON.stringify(routes))

@@ -1,0 +1,51 @@
+.chooseLanguage {
+  min-height:var(--round);padding:0 .88em;gap:.43em;
+  color:var(--ivory);border-radius:4em;letter-spacing:.017em;
+  font:600 clamp(12px,2.03vmin,15px)/1.2 system-ui,Text,sans-serif;
+  border:1px solid #fff3c891;background:linear-gradient(134deg,#142f36b8,#102d30a9);
+  box-shadow:0 2px 5px #07192135,inset 0 0 0 3px #11283531;text-shadow:0 1px 2px #07222f;
+}
+.chooseLanguage svg{width:1.34em;height:1.34em;color:#fff1c1}
+.chooseLanguage:active{transform:scale(.94)}
+#overlay[data-page=language] .panel{width:min(88vw,27em)}
+#overlay[data-page=language] .option{min-height:3.22em}
+.locale[aria-pressed=true]{background:#ffd38c10;color:#ffdf92}
+.locale[aria-pressed=true] em{color:#ffdf92}
+#overlay[data-page=language] .dim{line-height:1.56;text-align:center;margin:1.19em .8em .52em}
+html[lang=en] .brand h1{transform:rotate(-4deg)}
+.englishBrand{display:block;font:italic bold .84em/.846 Georgia,'Times New Roman',serif;letter-spacing:-.048em}
+.englishBrand strong{display:block;white-space:nowrap}
+.englishBrand strong:first-child{font-size:.85em;transform:translateX(-.06em)}
+html[lang=en] .brand .stamp{position:absolute;bottom:-.04em;right:.02em}
+html[lang=en] .brand .cloudSeal{margin-bottom:.121em}
+html[lang=en] .begin span{letter-spacing:.055em;padding-left:.09em}
+html[lang=en] :is(.option span,.pageTitle h2,.pageTitle small,#guide,.option em,#objective,.version,.toolbar button,.transcript,.replies button,.speaker){letter-spacing:.015em}
+html[lang=en] .pageTitle{min-width:0}
+html[lang=en] .pageTitle h2{line-height:1.18}
+html[lang=en] .option em{max-width:50%;line-height:1.3;text-align:right}
+html[lang=en] :is(#content,.transcript,.replies button){overflow-wrap:anywhere}
+html[lang=en] .option span{line-height:1.24}
+html[lang=en] #playHint{letter-spacing:.015em}
+@media(max-width:500px){
+  html[lang=en] #overlay[data-page=awards] .pageTitle{flex-direction:column-reverse;align-items:flex-start;gap:0}
+  .chooseLanguage{padding:0 .65em}
+}
+@media(orientation:landscape) and (max-height:470px){
+  html[lang=en] #overlay:is([data-page=gear],[data-page=party],[data-page=town]) .pageTitle{display:block;min-width:0}
+  html[lang=en] #overlay:is([data-page=gear],[data-page=party],[data-page=town]) .pageTitle :is(h2,small){letter-spacing:.02em}
+  html[lang=en] #overlay:is([data-page=gear],[data-page=party],[data-page=town]) #head .round{flex:none}
+  html[lang=en] #overlay[data-page=town] h2{font-size:18px}
+}
+@media(orientation:landscape) and (max-height:360px){
+  html[lang=en] #overlay:is([data-page=gear],[data-page=town]) #content .flavour{margin-block:.12em;line-height:1.31}
+  html[lang=en] #overlay:is([data-page=gear],[data-page=town]) .trade{font-size:.95em}
+  html[lang=en] #overlay[data-page=town] .receipts{margin-top:.5em;padding-top:.5em}
+}
+@font-face{font-family:Cloudbrush;src:url('./fonts/Cloudbrush.woff2') format('woff2');font-display:swap}
+html[lang=zh-CN] :is(.brand h1,#overlay[data-page=map] h2,#overlay[data-page=crossing] h2){font-family:Cloudbrush,Song,serif}
+html[lang=en] #overlay[data-page=crossing] h2{
+  font:italic 700 clamp(27px,6.3vw,78px)/1.12 Georgia,serif;
+  letter-spacing:.012em;text-indent:0;text-align:center;
+}
+html[lang=en] #overlay[data-page=crossing] .pageTitle{flex-direction:column-reverse;align-items:center;text-align:center}
+html[lang=en] .passage{letter-spacing:.025em}

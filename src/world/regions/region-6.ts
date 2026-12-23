@@ -1,3 +1,5 @@
+import { t } from '../../i18n/sigma.ts'
+import { live } from '../../i18n/core.ts'
 import { landmark } from '../../art/landmarks/6.ts'
 import { mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -6,22 +8,22 @@ import type { Route } from '../valley.ts'
 import { heavens, orrery } from './domain/heavens.ts'
 import { clockSites, ledgeClearings, patinate, terrace } from './domain/terrace.ts'
 
-const points:Grounds={
-  back:[0,40,'星河來路'], next:[0,-39,'歸鄉之門'], seal:[-12,-17,'斷刻之印'],
-  sigma:[0,18,'西格瑪奶蛙'], before:[-18,22,'往昔碑'], now:[-32,5,'此刻碑'], after:[-9,1,'明日碑'],
-  first:[10,9,'子時盤'], second:[20,4,'午時盤'], mirror:[33,-6,'觀星石'], feast:[14,-30,'團圓臺'],
-}
+const points=live<Grounds>(()=>({
+  back:[0,40,t('back')], next:[0,-39,t('home')], seal:[-12,-17,t('seal')],
+  sigma:[0,18,t('rival')], before:[-18,22,t('pastBell')], now:[-32,5,t('nowBell')], after:[-9,1,t('tomorrowBell')],
+  first:[10,9,t('midnight')], second:[20,4,t('noon')], mirror:[33,-6,t('starStone')], feast:[14,-30,t('terrace')],
+}))
 const arena:Arena={
   center:{x:-12,z:-25},radius:10,
   foes:[['brute',-16,-23],['caster',-8,-27],['scout',-28,16],['brute',-25,-6],
     ['caster',26,11],['scout',9,-13]],
   crates:[[-14,28],[-35,11],[-18,-6],[22,17],[28,-16]],
 }
-const dew:Site[]=[
-  [-8,24,'花階晨露'],[-29,10,'銅鐘露'],[-17,-2,'斷弦露'],[-6,-9,'星橋露'],
-  [12,20,'流光露'],[29,2,'天球露'],[25,-18,'鏡水露'],[5,-28,'曙光露'],
-]
-const secrets:Site[]=[[-37,-6,'停擺的星砂'],[20,29,'未寄的家書'],[-29,-21,'第十三個時辰']]
+const dew=live<Site[]>(()=>[
+  [-8,24,t('stepsDew')],[-29,10,t('bellDew')],[-17,-2,t('stringDew')],[-6,-9,t('bridgeDew')],
+  [12,20,t('lightDew')],[29,2,t('sphereDew')],[25,-18,t('mirrorDew')],[5,-28,t('sunriseDew')],
+])
+const secrets=live<Site[]>(()=>[[-37,-6,t('sand')],[20,29,t('unsent')],[-29,-21,t('hour')]])
 
 const roads:Route[]=[]
 function path(width:number,...nodes:Pair[]){
@@ -74,8 +76,8 @@ function height(x:number,z:number){
 export const region:Region={
   points,dew,secrets,arena,
   landmark:(kind,seed)=>patinate(landmark(kind,seed)),
-  labels:[[0,18,'迎星臺'],[-21,7,'三世鐘樓'],[20,-7,'天衡鏡海'],[-12,-25,'斷刻廣場'],
-    [14,-30,'曙光花庭'],[0,-39,'歸鄉之門']],
+  labels:live<Site[]>(()=>[[0,18,t('landing')],[-21,7,t('tower')],[20,-7,t('sea')],[-12,-25,t('square')],
+    [14,-30,t('garden')],[0,-39,t('home')]]),
   climate:{
     top:0x161c52,sky:0x776fa4,haze:0xffc698,sun:0xffcf97,zenith:0xb9c4ff,bounce:0xbd849c,
     intensity:2.92,ambient:1.54,fog:0xc9b6ce,stone:0x6d6f89,high:0x8376aa,low:0x36305c,

@@ -1,10 +1,13 @@
+import {locale} from '../../i18n/core.ts'
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { MeshBuilder } from '../mesh.ts'
 import { random, smooth, TAU } from '../../engine/math.ts'
-import { fibre,ink,reading,shine,stamp,tablet,type Pen } from './leaf.ts'
+import { fibre,label,reading,shine,stamp,tablet,type Pen } from './leaf.ts'
 import type {Find} from '../../game/keepsake.ts'
 
-export const refund='到站後，請把票交還給出發前的自己。'
+// Legacy TW dialogue corpus fixture. The ticket itself reads the live row.
+export const refund=t.messages.refund[0]
 const salt='#17505b',orange='#b94322'
 function lines(p:Pen){
   fibre(p,['#f0ead6','#91b9be'],466)
@@ -53,30 +56,38 @@ function harbour(p:Pen){
     for(let x=92;x<764;x+=3)p.lineTo(x,346+i*8+4*Math.sin(.084*x+i))
     p.stroke()
   }
-  ink(p,'白 河 渡 口',438,131,93,salt,531)
-  ink(p,'今 日　／　早 船',418,416,51,salt)
-  ink(p,'單',898,200,70,salt)
-  ink(p,'程',898,302,70,salt)
-  stamp(p,'白河',727,136,95,-.146)
+  label(p,t('ferry'),locale()==='en'?388:438,131,93,salt,531)
+  label(p,t('crossing'),418,416,51,salt,614)
+  tab(p,t('oneWay'))
+  stamp(p,t('riverSeal'),727,136,95,-.146)
+}
+function tab(p:Pen,text:string){
+  if(locale()==='en')label(p,text,898,251,66,salt,248,-Math.PI/2)
+  else for(const [i,c] of [...text].entries())label(p,c,898,200+102*i,70,salt)
 }
 function seats(p:Pen){
   lines(p)
-  ink(p,'乘客一位',442,116,69,salt)
-  for(const [i,id] of ['七','八'].entries()){
+  label(p,t('passenger'),442,116,69,salt,626)
+  for(const [i,id] of [t('seatSeven'),t('seatEight')].entries()){
     const x=283+i*307
     p.fillStyle=i?'#28667516':'#28667538'
     p.fillRect(x-128,172,251,143)
     p.lineWidth=4;p.strokeStyle=salt;p.strokeRect(x-128,172,251,143)
-    ink(p,id+'號',x,246,88,i?orange:salt)
+    label(p,id,x,246,88,i?orange:salt,218)
   }
-  ink(p,refund,444,392,42,salt,685)
-  ink(p,'存',898,200,70,salt)
-  ink(p,'根',898,302,70,salt)
-  stamp(p,'印',691,318,63,.229)
+  const rule=t('refund')
+  if(locale()==='en'){
+    // Give the two halves of the instruction their own lines.
+    const cut=rule.lastIndexOf(' ',Math.ceil(rule.length/2))
+    label(p,rule.slice(0,cut),444,367,46,salt,685)
+    label(p,rule.slice(cut+1),444,417,46,salt,685)
+  }else label(p,rule,444,392,42,salt,685)
+  tab(p,t('stub'))
+  stamp(p,t('seal'),691,318,63,.229)
 }
 
 export const ticket:Find={
-  title:'銀船票',
+  get title(){return t('ticket')},
   make(){
     const card=tablet(1.123,.534,.013,0x95afac,[
       [.009,.004],[.791,.004],[.805,.056],[.818,.006],[.993,.006],[1,.419],

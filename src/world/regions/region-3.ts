@@ -1,3 +1,5 @@
+import { live } from '../../i18n/core.ts'
+import { t } from '../../i18n/city.ts'
 import { landmark } from '../../art/landmarks/3.ts'
 import { mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -8,18 +10,18 @@ import { reef } from './city/reef.ts'
 
 export { landmark }
 
-const points:Grounds={
-  back:[0,40,'回潮門'],next:[0,-39,'霜海門'],seal:[19,-16,'沉宮之印'],
-  fish:[-10,19,'避風灣'],line:[-18,18,'繫纜石'],net:[-6.5,23,'曬網臺'],
-  deep1:[-4,8,'長階盡頭'],deep2:[5,6,'珊瑚巷'],deep3:[-1,-2,'鐘樓前庭'],
-  veil:[-32,-5,'潮衣巷'],breach:[-28,-13,'斷堤'],bottle:[27,10,'琉璃埠'],lamp:[-15,-2,'孤燈嶼'],
-}
+const points=live<Grounds>(()=>({
+  back:[0,40,t('tideGate')],next:[0,-39,t('frostGate')],seal:[19,-16,t('palaceSeal')],
+  fish:[-10,19,t('shelterBay')],line:[-18,18,t('mooringStone')],net:[-6.5,23,t('netRack')],
+  deep1:[-4,8,t('stepsEnd')],deep2:[5,6,t('coralLane')],deep3:[-1,-2,t('towerCourt')],
+  veil:[-32,-5,t('clothLane')],breach:[-28,-13,t('brokenSeawall')],bottle:[27,10,t('glassWharf')],lamp:[-15,-2,t('loneLanternIsle')],
+}))
 
-const dew:Site[]=[
-  [1,27,'城門朝露'],[-23,22,'漁歌露'],[-35,5,'鹽花露'],[-25,-24,'拱廊露'],
-  [-5,-29,'望海露'],[12.5,-14,'貝殼露'],[32,16,'銅瓦露'],[16,25,'潮聲露'],
-]
-const secrets:Site[]=[[-23,31,'舊港的航圖'],[-14,-35,'鐘匠的信'],[36,-13,'珊瑚王冠']]
+const dew=live<Site[]>(()=>[
+  [1,27,t('gateDew')],[-23,22,t('fishingDew')],[-35,5,t('saltDew')],[-25,-24,t('arcadeDew')],
+  [-5,-29,t('lookoutDew')],[12.5,-14,t('shellDew')],[32,16,t('copperDew')],[16,25,t('surfDew')],
+])
+const secrets=live<Site[]>(()=>[[-23,31,t('oldChart')],[-14,-35,t('clockLetter')],[36,-13,t('coralCrown')]])
 const arena:Arena={
   center:{x:19,z:-24},radius:10,
   foes:[['scout',15,-26],['brute',24,-22],['caster',33,0],['scout',22,23],
@@ -95,7 +97,7 @@ export const region:Region={
     grass:0x175764,grassTip:0x61c295,road:0xddac77,water:0x126b87,foam:0xd5fffc,cloud:0xf2b7b3,snowline:31,
   },
   arena,points,dew,secrets,landmark,
-  labels:[[0,28,'沉沒奶城'],[-12,21,'避風灣'],[-15,-2,'孤燈嶼'],[-28,-13,'斷潮堤'],
-    [-1,-14,'珠光鐘樓'],[27,10,'琉璃埠'],[19,-24,'水母沉宮']],
+  labels:live<Site[]>(()=>[[0,28,t('cityName')],[-12,21,t('shelterBay')],[-15,-2,t('loneLanternIsle')],[-28,-13,t('tidebreak')],
+    [-1,-14,t('pearlTower')],[27,10,t('glassWharf')],[19,-24,t('jellyfishPalace')]]),
   decorate(land,walls){return [...city(land,walls),reef(land,walls)]},
 }

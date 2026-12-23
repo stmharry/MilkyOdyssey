@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Land } from '../../valley.ts'
 import { noiseAtlas } from '../../sky.ts'
 import { Craft, cos, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
@@ -131,6 +132,49 @@ export function drift(b:Craft,x:number,y:number,z:number,w:number,h:number){
   },(_,__,___,t,u)=>tint([0x57789c,0xaecfe6,0xe7f6ff,0xfffaee][3*t],.95+.07*cos(TAU*u+x)))
 }
 
+// Thin, clear run-off on the climbing line. Follow the actual terrain
+// rows under the holds and let thicker ice spill down either side.
+export function icefall(b:Craft,land:Land){
+  const step=124/172
+  const rows=[
+    [14.36,-.14,0x346488],[15,.038,0x8bdcfa],[15.38,.155,0x8ad3db],
+    [15.63,.081,0x2a5a75],[16,.091,0x5089a9],[16.45,.14,0x99d2e6],
+    [17,.084,0x378aaf],[17.41,.14,0x80def2],[17.82,.26,0xd9f7fc],
+    [18.08,.23,0xfffbef],[18.46,.06,0xf4fcff],[18.94,-.08,0xc4ddea],
+  ]
+  const tips:[number,number,number,number,number][]=[]
+  for(let i=0;i<=48;i++){
+    const x=-18+(i-24)*.169
+    const flank=smooth(.92,1.86,Math.abs(x+18))
+    const edge=smooth(2.92,4.05,Math.abs(x+18))
+    const rib=noise(x*3.26,41)+.21*sin(1.53*i)
+    const spill=noise(x*1.27,13)
+    const volume=mix(.69,1.43,flank)
+    const first=b.positions.length/3
+    for(const [j,[row,thickness,paint]] of rows.entries()){
+      const z=-row*step
+      const y=mix(land.ground(x,-Math.floor(row)*step),land.ground(x,-Math.ceil(row)*step),row%1)
+      const cap=smooth(6,9,j)
+      const wave=noise(4*x+.46*sin(j*.61),j*.23)
+      const cover=smooth(2.65,4,Math.abs(x+18)+.42*spill+.26*wave)
+      const depth=thickness*volume+(.039+.061*flank)*(rib+.62*wave)+.042*spill-.37*cover
+      const glow=.89+.21*spill+.23*rib+.21*wave
+      const lift=.079*cap*(1+spill)-edge*.24+(j===10?.054:j===11?-.23:0)
+      const t=(.095+flank*.18)*(1-cap)*(spill+.48*wave)
+      b.vertex(x+.046*wave,y+lift+t,z+depth,tint(paint,mix(glow,1.06+.06*rib,cap)))
+      if(i&&j){
+        const k=first+j
+        b.quad(k-rows.length-1,k-1,k,k-rows.length)
+      }
+    }
+    if(i%2===0&&Math.abs(x+18)>1.31&&edge<.1)
+      tips.push([x,land.ground(x,-18*step)-.072,-17.82*step+.325+.069*rib,
+        .106+.043*spill,1.18+.72*spill+.28*rib])
+  }
+  // Keep the neighbouring rows contiguous until all the quads are joined.
+  for(const tip of tips)icicle(b,...tip)
+}
+
 // Use the blue dye in glacial ice to pick up light inside the flutes.
 // Keep the ice in the opaque batch with timber, stone and powder.
 export function glaze(root:T.Group){
@@ -157,7 +201,11 @@ export function glaze(root:T.Group){
           float wood=smoothstep(.09,.36,dye.r-dye.b);
           diffuseColor.rgb*=1.+.32*(pocket.b-.5)+wood*.41*(flute.r-.5);
           diffuseColor.rgb*=1.+ice*(.75*(pocket.r-.5)+.81*(flute.r-.5)-.17);
-          diffuseColor.rgb+=ice*vec3(.48,.67,.81)*air*split;
+          // Streaks of trapped air break across the flow in the exposed ice.
+          float shear=glacier.y*1.31+.43*glacier.x+.36*pocket.g+.063*flute.b;
+          float line=abs(fract(shear)-.5);
+          float seam=(1.-smoothstep(.009,.05+fwidth(shear),line))*smoothstep(.31,.72,flute.g);
+          diffuseColor.rgb+=ice*vec3(.48,.67,.81)*(air*split+.43*seam);
         `).replace('#include <emissivemap_fragment>',`
           #include <emissivemap_fragment>
           float rim=1.-abs(dot(normal,normalize(vViewPosition)));

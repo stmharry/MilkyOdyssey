@@ -5,7 +5,10 @@ import { articulation } from '../engine/voice.ts'
 import { smooth } from '../engine/math.ts'
 import type { Framing } from './framing.ts'
 import { createActor, taller } from './souls.ts'
-import type { Stage,Line } from './director.ts'
+import { line,type Stage,type Line } from './director.ts'
+
+type MirrorBeat='answer'|'confide'
+export const mirrorLine=(mirrorBeat:MirrorBeat,say:string)=>({...line('sigma',say),mirrorBeat})
 
 /** The last roll of the duel can finish on either side of the mirror.
  * Keep the same line of sight across cuts regardless of that landing. */
@@ -32,12 +35,12 @@ export class Mirror implements Stage{
     this.court.rotation.y=1.873
     parent.add(this.court)
   }
-  frame(view:T.PerspectiveCamera,l:Line,dt:number,age:number,reduced:boolean,framing:Framing){
+  frame(view:T.PerspectiveCamera,l:Line&{mirrorBeat?:MirrorBeat},dt:number,age:number,reduced:boolean,framing:Framing){
     const {at,eye,court}=this
     const wide=l.shot==='far'
     const frog=l.actor==='frog'
-    const answer=l.say==='哥。'
-    const confide=l.say==='七年。'
+    const answer=l.mirrorBeat==='answer'
+    const confide=l.mirrorBeat==='confide'
     const breath=reduced?0:Math.exp(-age*.82)
     for(const {role,actor} of this.cast){
       const speaking=l.actor===role

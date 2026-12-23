@@ -1,3 +1,6 @@
+import { t } from '../i18n/battle.ts'
+import { locale } from '../i18n/core.ts'
+import { souls } from '../game/souls.ts'
 import * as T from 'three'
 import { chargeFull, chargeReady } from '../game/attacks.ts'
 import type { Combat } from '../game/combat.ts'
@@ -25,9 +28,11 @@ export class FightHUD {
   private shape=new T.Vector3()
   private time=0
   private timer=0
+  private language=locale()
+  private messageLanguage=locale()
   constructor(readonly f:Combat) {
-    el('actions').insertAdjacentHTML('beforeend',action('skill','天墜拳','Q'))
-    el('hud').querySelector('.toolbar')!.insertAdjacentHTML('afterbegin',round('lock','鎖定目標 · F','lock'))
+    el('actions').insertAdjacentHTML('beforeend',action('skill',souls.frog.skill,'Q'))
+    el('hud').querySelector('.toolbar')!.insertAdjacentHTML('afterbegin',round('lock',t('lockOn',{key:'F'}),'lock'))
     el('hud').insertAdjacentHTML('beforeend',`
       <div id="fight">
         <div id="boss" hidden><strong></strong><div class="gauge"><i></i></div><div class="gauge guard"><i></i></div></div>
@@ -88,6 +93,7 @@ export class FightHUD {
     return true
   }
   message(s:string,t:number) {
+    this.messageLanguage=locale()
     this.signal.textContent=s;this.timer=t
     this.signal.hidden=!s
     if(s&&!el('toast').classList.contains('pickup'))el('toast').hidden=true
@@ -101,9 +107,9 @@ export class FightHUD {
     if(!this.call.hidden)this.signal.hidden=true
     if(cast&&!this.call.hidden){
       const inside=i.zone===cast
-      const hint=inside&&g.saveData.settings.guides?
-        (cast.strike.air?'　躍起或閃避':echo?'　離開紫光':'　離開紅光'):''
-      const text=cast.strike.name+hint
+      const move=cast.strike.name
+      const text=inside&&g.saveData.settings.guides?
+        t(cast.strike.air?'jumpOrDodge':echo?'leavePurple':'leaveRed',{move}):move
       if(this.call.textContent!==text)this.call.textContent=text
       this.call.classList.toggle('echo',!!echo)
       this.call.classList.toggle('threat',inside)
@@ -137,13 +143,15 @@ export class FightHUD {
     const boss=f.boss
     this.timer-=dt
     this.time+=dt
-    if(this.timer<=0)this.signal.hidden=true
+    const changed=this.language!==locale()
+    this.language=locale()
+    if(this.timer<=0||this.messageLanguage!==this.language)this.signal.hidden=true
     this.forecast()
     this.boss.hidden=!boss?.alive
     if(boss?.alive){
+      const phase=t(boss.phase===1?'phaseOne':'phaseTwo')
       this.boss.firstElementChild!.textContent=f.trial?
-        `回聲　${boss.phase===1?'壹':'貳'}　${f.trial.clock} 秒`:
-        `${boss.name}　${boss.phase===1?'壹':'貳'}`
+        t('trialClock',{phase,clock:f.trial.clock}):t('bossPhase',{name:boss.name,phase})
       this.fills[0].style.transform=`scaleX(${boss.health/boss.max})`
       this.fills[1].style.transform=`scaleX(${boss.guard/boss.maxGuard})`
     }
@@ -153,14 +161,18 @@ export class FightHUD {
     if(!this.vitals.hidden){
       this.fills[2].style.transform=`scaleX(${Math.max(0,f.health/f.maxHP)})`
       this.fills[2].classList.toggle('shielded',f.shield>0)
-      this.vitals.lastElementChild!.textContent=(f.shield>0?'護盾　':'')+Math.ceil(f.health)+' / '+f.maxHP
+      const health=Math.ceil(f.health)+' / '+f.maxHP
+      this.vitals.lastElementChild!.textContent=f.shield>0?t('shield',{health}):health
     }
     this.count.hidden=f.hits<2||f.comboTimer<=0
-    if(!this.count.hidden&&this.count.firstElementChild?.textContent!==String(f.hits))this.count.innerHTML=`<strong>${f.hits}</strong> 連擊`
+    if(changed||!this.count.hidden&&this.count.firstElementChild?.textContent!==String(f.hits)){
+      this.count.innerHTML=`<strong>${f.hits}</strong> ${t('combo')}`
+    }
     if(f.lock?.alive&&f.active!=='finish'){
       this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56))
     }else this.focus.hidden=true
     const key=el('hud').querySelector<HTMLElement>('[data-do=lock]')!
+    if(changed)key.ariaLabel=key.title=t('lockOn',{key:f.game.input.labels?t('rightStick'):'F'})
     key.classList.toggle('tracking',!!f.lock)
     key.hidden=!active&&!f.lock&&!f.target(11)
     const label=f.skillTime>0?String(Math.ceil(f.skillTime)):''
@@ -187,9 +199,9 @@ export class FightHUD {
       this.gauge.classList.toggle('full',full)
     }
     punch.classList.toggle('charged',ready||f.canFinish)
-    const term=aim?'丟樹枝':'攻擊'
+    const term=aim?t('throwStick'):t('attack')
     if(punch.ariaLabel!==term){punch.ariaLabel=term;punch.title=term+' · '+(f.game.input.labels?.attack??'J')}
-    const mode=aim?(full?'遠投':'丟'):f.canFinish?'終結':full?'滿力':ready?'蓄力':''
+    const mode=aim?(full?t('longThrow'):t('toss')):f.canFinish?t('finisher'):full?t('fullPower'):ready?t('charging'):''
     if(punch.dataset.remain!==mode)punch.dataset.remain=mode
     this.stack.style.setProperty('--hit',String(clamp(f.red*.78)))
     this.stack.style.setProperty('--slow',String(clamp(f.slowTime*1.68)))
@@ -206,8 +218,9 @@ export class FightHUD {
     this.hint.hidden=!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
     if(!this.hint.hidden){
       const pad=f.game.input.labels
-      const hint=pad?`${pad.attack} 連擊或長按蓄力　空中 ${pad.attack} 重擊　${pad.skill} 天墜拳　按右搖桿鎖定`:
-        f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
+      const move=souls.frog.skill
+      const hint=pad?t('padHint',{attack:pad.attack,skill:pad.skill,move}):
+        f.game.input.touch?t('touchHint'):t('keyboardHint',{move})
       if(this.hint.textContent!==hint)this.hint.textContent=hint
     }
   }

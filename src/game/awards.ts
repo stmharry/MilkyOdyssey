@@ -1,3 +1,4 @@
+import { t } from '../i18n/honours.ts'
 import { river,bank } from '../world/valley.ts'
 import { TAU } from '../engine/math.ts'
 import { FamilyAwards } from './awards/family.ts'
@@ -154,7 +155,7 @@ export class Achievements {
     if(ui.mode==='title'&&this.pending[0]!=='play-before')return
     if(ui.mode==='playing'&&document.getElementById('signal')?.hidden===false)return
     this.pending.length=0
-    ui.toast('成就　'+name+(more?'　＋'+more:''),2240,ui.mode==='playing')
+    ui.toast(more?t('more',{name,count:more}):t('notice',{name}),2240,ui.mode==='playing')
     this.quiet=3.8
   }
 }

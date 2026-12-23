@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {locale,type Language} from '../i18n/core.ts'
+import {t} from '../i18n/artvillage.ts'
 import { mix } from '../engine/math.ts'
 
 /** Folded over the near rim, the paper has a flat writing surface and
@@ -22,10 +24,12 @@ export function wishPaper(){
   mesh.name='白河心願箋'
   mesh.position.set(.313,.037,0)
   mesh.rotation.set(-.3,Math.PI*.5,.027,'YXZ')
-  let text:string|undefined
+  let text:string|undefined,language:Language|undefined,loading=false
   function write(note:string){
-    if(text===note)return
+    const next=locale()
+    if(text===note&&language===next&&(!loading||document.fonts.status==='loading'))return
     text=note
+    language=next
     const sky=paint.createLinearGradient(0,0,0,192)
     sky.addColorStop(0,'#fffcce')
     sky.addColorStop(1,'#e7b07b')
@@ -39,13 +43,14 @@ export function wishPaper(){
       paint.fillStyle='#b04a27'
       paint.fillRect(x,60,72,72)
       paint.fillStyle='#fff6bb'
-      paint.font='54px Song,serif'
+      paint.font=next==='en'?'bold 54px Georgia,serif':'54px Song,serif'
       paint.textAlign='center';paint.textBaseline='middle'
-      paint.fillText(x===33?'白':'河',x+36,98)
+      paint.fillText(x===33?t('whiteSeal'):t('riverSeal'),x+36,98)
     }
     paint.fillStyle='#432317'
-    paint.font='71px Song,serif'
+    paint.font=next==='en'?'bold 71px Georgia,serif':'71px Song,serif'
     paint.fillText(note,480,101,709)
+    loading=document.fonts?.status==='loading'
     map.needsUpdate=true
   }
   write('')

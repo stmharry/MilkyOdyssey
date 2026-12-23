@@ -48,6 +48,7 @@ export class Recollection implements Stage {
   private wrist=new T.Vector3()
   private eye=new T.Vector3()
   private look=new T.Vector3()
+  private readonly shots=new WeakMap<Line,number>()
   private last=-1
   private lastTime=-1
   private played=0
@@ -57,6 +58,9 @@ export class Recollection implements Stage {
 
   constructor(private r:Expedition,find:Find){
     const g=r.g,land=g.world.land
+    // The director queues these lines by reference. A language switch
+    // can replace the chapter's live array midway through the same cut.
+    r.ch.outro.forEach((line,i)=>this.shots.set(line,i))
     this.treasure=find.make(r.state)
     this.mask=r.get('sealAfter').root
     this.visible=this.mask.visible
@@ -72,7 +76,7 @@ export class Recollection implements Stage {
   }
   frame(c:T.PerspectiveCamera,l:Line,dt:number,age:number,still:boolean,framing:Framing){
     const {r,hero,treasure,eye,look}=this
-    const shot=r.ch.outro.indexOf(l)
+    const shot=this.shots.get(l)??r.ch.outro.indexOf(l)
     const voice=l.actor==='frog'
     if(this.last!==shot){
       this.last=shot

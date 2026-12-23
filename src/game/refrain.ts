@@ -1,38 +1,40 @@
+import { t } from '../i18n/battle.ts'
+import { live } from '../i18n/core.ts'
 import * as T from 'three'
 import { Warning } from '../art/battle.ts'
 import type { Enemy } from './enemy.ts'
 import { attacks, evadeWindow, inside, type Strike, type Zone } from './attacks.ts'
 import type { XZ } from '../engine/math.ts'
 
-export const counsels=[
-  '地面要震了。跳起來躲。',
-  '樹根會鑽出來抓腳。腳底一亮就換個地方站。',
-  '蠍尾掃完，日光會橫切過來。朝蠍子或背對牠跑出光帶。',
-  '水會圍成一圈。貼近守護者，或跳過那圈水。',
-  '牛角落地，前面的雪會裂開。跳過去或繞到牛屁股後面。',
-  '花粉會在你剛站的地方炸開。留在花心裡，別急著跑。',
-  '鐘會再打一次上一招。別站回去，先躲紫光。'
-]
+export const counsels=live(()=>[
+  t('bellTip'),
+  t('owlTip'),
+  t('scorpionTip'),
+  t('jellyfishTip'),
+  t('yakTip'),
+  t('orchidTip'),
+  t('clockTip')
+])
 
 /** Geometry of a second, independently dodgeable hit. Freeze the
  * coordinates when the first strike is released. No tracking afterwards. */
 export function response(i:number,origin:XZ,p:XZ,yaw:number,first:Zone,previous?:Zone):Zone{
-  const strike=(base:Strike,name:string,radius:number,depth:number,air=false):Strike=>({
-    ...base,name,radius,depth,air,wind:1.2,power:14,active:0,
+  const strike=(base:Strike,name:()=>string,radius:number,depth:number,air=false):Strike=>({
+    ...base,get name(){return name()},radius,depth,air,wind:1.2,power:14,active:0,
   })
   switch(i){
-    case 1:return {origin:{...p},yaw,strike:strike(attacks.seal,'回聲　·　抓腳',2.47,0)}
+    case 1:return {origin:{...p},yaw,strike:strike(attacks.seal,()=>t('grab'),2.47,0)}
     case 2:{
       const side=yaw+Math.PI/2
       return {origin:{x:p.x-6*Math.sin(side),z:p.z-6*Math.cos(side)},yaw:side,
-        strike:strike(attacks.bolt,'回聲　·　日光橫切',1.22,12)}
+        strike:strike(attacks.bolt,()=>t('sunbeam'),1.22,12)}
     }
-    case 3:return {origin:{...origin},yaw,strike:strike(attacks.nova,'回聲　·　水圈',8.18,3.47,true)}
-    case 4:return {origin:{...origin},yaw,strike:strike(attacks.hook,'回聲　·　雪裂了',7.87,1.03,true)}
-    case 5:return {origin:{...p},yaw,strike:strike(attacks.nova,'回聲　·　花粉圈',6.38,2.31)}
+    case 3:return {origin:{...origin},yaw,strike:strike(attacks.nova,()=>t('waterRing'),8.18,3.47,true)}
+    case 4:return {origin:{...origin},yaw,strike:strike(attacks.hook,()=>t('snowCrack'),7.87,1.03,true)}
+    case 5:return {origin:{...p},yaw,strike:strike(attacks.nova,()=>t('pollenRing'),6.38,2.31)}
     case 6:{
       const from=previous??first
-      return {origin:{...from.origin},yaw:from.yaw,strike:strike(from.strike,'再打一次　·　'+from.strike.name,
+      return {origin:{...from.origin},yaw:from.yaw,strike:strike(from.strike,()=>t('repeat',{move:from.strike.name}),
         from.strike.radius,from.strike.depth,from.strike.air)}
     }
     default:throw new RangeError('No second voice here')

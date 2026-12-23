@@ -1,0 +1,165 @@
+.travelSlip,.travelPaper:not(.travelCard *),.travelCard {
+  --paper:#f6e7bd;
+  color:#2c3935;
+  border:1px solid #b79e6b;
+  border-radius:5px;
+  background:
+    linear-gradient(96deg,#b0783621,transparent 15%,transparent 84%,#b0783624),
+    repeating-linear-gradient(168deg,#fcf4cd15 0 1px,#ac86230a 1px 2px,transparent 2px 5px),
+    var(--paper);
+  box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #b29257a8,0 2px 0 #0b212499;
+}
+.travelSlip {
+  position:relative;
+  margin:.68em 0 .2em;
+  width:100%;
+  min-height:48px;
+  justify-content:flex-start;
+  gap:1em;
+  padding:.65em 1.35em;
+  text-align:left;
+}
+.travelSlip:before {
+  content:"";
+  position:absolute;
+  inset:-1px -1px auto auto;
+  width:17px;height:17px;
+  background:linear-gradient(45deg,#be9456 49%,#233f41 50%);
+}
+.travelSlip b,.travelPaper b {font:600 1.1em/1.35 var(--serif);letter-spacing:.04em;white-space:nowrap}
+.travelSlip b {padding-right:.85em;border-right:1px dashed #976b40}
+.travelSlip svg {margin-left:auto;color:#903e28}
+.travelSlip:active {filter:brightness(.92)}
+#overlay[data-page=travelbook] .panel {width:min(610px,100%)}
+[data-page=travelbook] .pageTitle small {font-size:.93em;letter-spacing:.06em}
+[data-page=travelbook] h2 {white-space:nowrap}
+.travelPaper {list-style:none;margin:0;padding:.35em .95em}
+.travelPaper li {
+  display:grid;
+  grid-template-columns:7.7em 1fr 3.5em;
+  gap:.48em;
+  align-items:center;
+  padding:.5em 0;
+  line-height:1.42;
+}
+.travelPaper li+li {border-top:1px solid #ad94666b}
+.travelPaper b {display:flex;align-items:center;gap:.45em;color:#185350}
+.travelPaper svg {width:1.28em;height:1.28em;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.travelPaper em {font-style:normal;font-weight:600;color:#175f58;text-align:center;white-space:nowrap}
+.travelPaper .filed em {
+  justify-self:center;
+  font:600 .98em/1.35 var(--serif);
+  padding:1px .36em;
+  border:1px solid;
+  outline:1px solid;
+  outline-offset:-3px;
+  color:#a53824;
+  transform:rotate(-6deg);
+}
+.travelPaper .unseen b {padding-left:1.73em}
+.travelPaper .unseen,.travelPaper .unseen b,.travelPaper .later em {color:#736047}
+.largeText :is(.travelPaper:not(.travelCard *),.travelCard,.travelSlip) {font-size:1.13em}
+@media(max-height:380px){
+  #overlay[data-page=travelbook] .panel {padding:12px 13px}
+  .travelPaper {padding:.32em .66em}
+  .travelPaper li {padding:.22em 0;grid-template-columns:7.1em 1fr 2.9em;gap:.31em}
+  .travelPaper b {gap:.32em;font-size:1.03em}
+  .travelPaper .unseen b {padding-left:1.6em}
+}
+@media(max-width:500px){
+  .travelPaper li {grid-template-columns:1fr auto;gap:.1em}
+  .travelPaper span {grid-column:1/-1;grid-row:2}
+  .travelSlip {gap:.48em;padding:.68em .92em}
+  .travelSlip b {padding-right:.48em}
+}
+
+.travelDesk {
+  display:flex;align-items:center;justify-content:flex-end;
+  margin:0 .75em;padding:.32em 0 .55em;
+  border-top:1px dashed #976b40;
+  white-space:nowrap;
+}
+.travelDesk span {margin-right:auto;color:#604d39}
+.travelDesk output {
+  box-sizing:border-box;width:8.2em;margin-right:.55em;
+  font:600 1em/1.42 var(--serif);letter-spacing:.13em;
+  text-align:center;color:#9b2d1d;transform:rotate(-3deg);
+}
+.travelDesk output:not(:empty) {border:3px double;padding-block:1px}
+.travelSeal {
+  position:relative;width:6.2em;height:44px;border-radius:5px;
+  padding-left:2.3em;background:#1a504c;color:#fff6dc;
+  font-weight:600;letter-spacing:.16em;
+}
+.travelSeal i {
+  position:absolute;left:.42em;bottom:8px;width:2em;height:28px;
+  pointer-events:none;transform-origin:50% 100%;
+  background:linear-gradient(90deg,#79391a,#e3a45b,#803818) center 10px/30% 15px no-repeat;
+}
+.travelSeal i:before,.travelSeal i:after {content:"";position:absolute;border:1px solid #552d1c}
+.travelSeal i:before {
+  inset:0 16% 13px;border-radius:55%;
+  background:radial-gradient(ellipse at 33% 25%,#ffe1a1,#b9602d 52%,#763315);
+}
+.travelSeal i:after {
+  inset:auto 0 0;height:6px;border-radius:2px;
+  background:linear-gradient(#ffdc84,#b7612c 60%,#772919 62%);
+  box-shadow:0 2px #a63520;
+}
+@media(prefers-reduced-motion:no-preference){
+  .travelDesk:not(.still) output:not(:empty) {animation:travelInk .85s both}
+  .travelDesk:not(.still) output:not(:empty)+button i {animation:travelPress .85s linear both}
+}
+@keyframes travelInk {0%,45%{opacity:0}46%,100%{opacity:1}}
+@keyframes travelPress {
+  0%,100%{transform:none}
+  25%,36%{transform:translate(-6.07em,-13px) rotate(-3deg)}
+  46%,61%{transform:translate(-6.07em,3px) rotate(-3deg) scaleY(.9)}
+  75%{transform:translate(-6.07em,-13px) rotate(-3deg)}
+}
+@media(max-height:420px){
+  .travelCard .travelPaper li {padding:.15em 0}
+  .travelDesk {padding:.18em 0 .4em}
+}
+@media(max-height:350px){
+  .travelCard .travelPaper {padding-block:5px 2px}
+  .travelCard .travelPaper li {padding:0}
+  .travelCard .filed em {line-height:1.11;padding-block:0;transform:rotate(-3deg)}
+  .travelDesk {padding:1px 0 5px}
+}
+@media(max-width:500px){
+  .travelCard .travelPaper {padding-inline:.6em}
+  .travelCard .travelPaper li {padding-block:.18em}
+}
+@media(max-width:420px){
+  .travelDesk span {display:none}
+  .travelDesk {justify-content:center}
+}
+
+html[lang=en] .travelSeal {letter-spacing:0}
+html[lang=en] .travelDesk output {letter-spacing:.025em}
+html[lang=en] .travelPaper b {white-space:normal;letter-spacing:0;font-size:1em;line-height:1.14}
+html[lang=en] .travelPaper svg {flex-shrink:0}
+html[lang=en] .travelPaper li {line-height:1.18;letter-spacing:0}
+html[lang=en] .travelPaper em {letter-spacing:0}
+html[lang=en] .travelPaper li span {text-wrap:balance}
+html[lang=en] .travelPaper .filed em {padding-inline:.24em;margin-inline:3px}
+@media(min-width:501px){
+  html[lang=en] .travelPaper li {grid-template-columns:8em 1fr minmax(3.85em,max-content)}
+}
+@media(max-height:380px) and (min-width:501px){
+  html[lang=en] #overlay[data-page=travelbook] .panel {padding:8px 10px}
+  html[lang=en] .travelPaper li {padding:.07em 0;line-height:1.13;grid-template-columns:7.55em 1fr minmax(3.5em,max-content)}
+  html[lang=en] .travelPaper {padding-inline:.56em}
+  html[lang=en] .travelCard .travelPaper li {padding-block:0;grid-template-columns:8.85em 1fr minmax(3.5em,max-content)}
+  html[lang=en] .travelCard .travelPaper b {gap:.25em;font-size:.91em}
+  html[lang=en] .travelPaper b {font-size:.94em}
+  html[lang=en] .travelPaper .filed em {font-size:.91em}
+  html[lang=en] .travelPaper li span {font-size:.92em}
+}
+@media(max-width:420px){
+  #overlay[data-page=travelbook] .panel {padding:14px 10px}
+  .travelCard .travelPaper li {line-height:1.24;padding-block:.12em}
+  .travelCard .travelPaper b {line-height:1.21}
+  .travelDesk {margin-inline:.32em}
+}

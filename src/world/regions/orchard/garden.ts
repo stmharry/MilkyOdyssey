@@ -28,7 +28,7 @@ export class Garden {
   fire=new Sparks()
   stitches:number[]=[]
   petalUV:number[]=[]
-  bursts:Point[]=[]
+  bursts:(Point|null)[]=[]
   rng:ReturnType<typeof random>
   constructor(readonly land:Land,readonly walls:Wall[]){
     this.rng=random(land.seed+23)
@@ -100,7 +100,12 @@ export class Garden {
   }
 
   // Raised keels, rolled backs and a bite missing from one edge of each petal.
-  orchid([x,y,z]:Point,r:number){
+  orchid([x,y,z]:Point,r:number,spent=false){
+    // Spent petals hold their shape. The fleshy edges dry to a dusty lilac,
+    // leaving the last red pigment in the throat and along the midrib.
+    const petals=spent?[0x371632,0x711f50,0x853860,0x774279,0x99658d,0x522d56]:
+      [0x651637,0xb91949,0xea3759,0xff6664,0xff967a,0xfc3853]
+    const anther=spent?0x986278:gold
     const {body,leaves:b,fire,rng}=this
     for(let i=0;i<11;i++){
       const a=i*TAU/11, l=r*rng(.73,1.23), curl=i%2?.41:.09
@@ -108,7 +113,7 @@ export class Garden {
       const tear=i%3?-1:1
       for(let j=0;j<6;j++){
         const u=[.04,.36,.66,.75,.87,1][j],w=[.05,.19,.23,.21,.16,.013][j]
-        const base=[0x651637,0xb91949,0xea3759,0xff6664,0xff967a,0xfc3853][j]
+        const base=petals[j]
         for(let s=-1;s<=1;s++){
           const idx=b.positions.length/3*2
           this.petalUV[idx]=Math.round((s+1)*127.5)
@@ -124,11 +129,11 @@ export class Garden {
         }
       }
       const tip=around(a,r*.23,y+r*rng(.58,.97),x,z)
-      body.sweep([[x,y,z,.027*r],[...tip,.009*r]],claret,gold,4,1)
-      fire.jewel(tip,.046*r,.18*r,gold,4)
+      body.sweep([[x,y,z,.027*r],[...tip,.009*r]],claret,anther,4,1)
+      fire.jewel(tip,.046*r,.18*r,anther,4)
     }
-    fire.oval([x,y+r*.24,z],[.24*r,.36*r,.24*r],0xff622b,undefined,7)
-    this.bursts.push([x,y+.7*r,z])
+    fire.oval([x,y+r*.24,z],[.24*r,.36*r,.24*r],spent?0x782944:0xff622b,undefined,7)
+    this.bursts.push(spent?null:[x,y+.7*r,z])
   }
 
   // Spent husks pinch inward. The ripe fruit sags to one side, splitting

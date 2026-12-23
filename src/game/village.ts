@@ -1,3 +1,5 @@
+import {t} from '../i18n/village.ts'
+import {live} from '../i18n/core.ts'
 import * as T from 'three'
 import { Locality,type PointOfInterest } from './locality.ts'
 import { Garden } from './garden.ts'
@@ -27,23 +29,24 @@ import { distance, smooth } from '../engine/math.ts'
 import type { Adventure } from './adventure.ts'
 import { glow } from './dew.ts'
 import { line, prose } from './director.ts'
+import { travelSlip } from '../ui/travelbook.ts'
 import '../ui/quest.css'
 
-export const memories=[
-  {title:'第十八雙筷子',say:'十七張椅子，十八雙筷子。兩雙都刻著「奶蛙」。你試著用四根夾菜。'},
-  {title:'沒有寄出的明信片',say:'「奶粉，妳說沙子很燙。我寄了兩塊冰。」信封濕了，郵戳是七年後。'},
-  {title:'誰要洗鍋子',say:'鍋蓋上寫著「我沒回來就先吃」。底下有十六個人簽名同意。鍋子是空的。'},
-]
+export const memories=live(()=>[
+  {title:t('chopsticksTitle'),say:t('chopsticksMemory')},
+  {title:t('postcardTitle'),say:t('postcardMemory')},
+  {title:t('potTitle'),say:t('potMemory')},
+])
 export const bellSequence=['river','leaf','wind'] as const
 export function ringBell(index:number,id:string) {
   return bellSequence[index]===id?index+1:id===bellSequence[0]?1:0
 }
-const regalia={river:{color:0x378586,name:'河',pitch:.76},leaf:{color:0x6f9147,name:'葉',pitch:1},wind:{color:0xf0af38,name:'風',pitch:1.27}}
-const letters=[
-  ['寄給昨天的信','「明天會下雨。門口的傘借我。」爪印很濕。下面又寫了「現在」。'],
-  ['寄給今天的信','「叫大家起床就交給你了。」背面畫了一顆蛋。「請用嘴叫，不要一直看。」'],
-  ['寄給明天的信','「樹枝我撿回來了。你沒在原地。下次換你坐好，等我說可以再走。」'],
-]
+const regalia=live(()=>({river:{color:0x378586,name:t('river'),pitch:.76},leaf:{color:0x6f9147,name:t('leaf'),pitch:1},wind:{color:0xf0af38,name:t('wind'),pitch:1.27}}))
+const letters=live(()=>[
+  [t('yesterdayTitle'),t('yesterdayLetter')],
+  [t('todayTitle'),t('todayLetter')],
+  [t('tomorrowTitle'),t('tomorrowLetter')],
+])
 export class Village extends Locality {
   watcher=createActor('sigma')
   private highland:ReturnType<typeof spire>
@@ -63,30 +66,30 @@ export class Village extends Locality {
   constructor(game:Adventure) {
     super(game)
     this.view=new Sites(game)
-    const light=this.point('float','放河燈',new T.Group(),1.53,3.06,()=>this.festival.choose(),1.21,2.72)
+    const light=this.point('float',()=>t('launchPoint'),new T.Group(),1.53,3.06,()=>this.festival.choose(),1.21,2.72)
     this.festival=new Festival(game,light)
     this.highland=spire(game.world.meadow.time)
     game.world.root.add(this.highland.root)
     this.root.add(this.watcher.root)
     this.watcher.root.position.copy(this.highland.root.position).add(new T.Vector3(.2,ledge,0))
     this.watcher.root.rotation.y=.19
-    this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),taller('egg'))
-    this.guest('dog','接奶狗回家',createActor('dog'),-17,-29,()=>this.meetDog(),taller('dog'))
+    this.guest('egg',()=>names.egg,this.egg,-1.44,16.52,()=>this.meetEgg(),taller('egg'))
+    this.guest('dog',()=>t('bringDog'),createActor('dog'),-17,-29,()=>this.meetDog(),taller('dog'))
     const table=breakfast(this.steam)
     table.rotation.y=.15
-    this.point('table','查看早餐',table,16.17,24.12,()=>this.table(),1.24,3.25)
+    this.point('table',()=>t('breakfastPoint'),table,16.17,24.12,()=>this.table(),1.24,3.25)
     table.position.y-=.118
     for(const [i,[x,z]] of [[-6.6,12.05],[9.78,-20.52],[-25.96,-17.85]].entries()){
       const id='nose0/'+i
-      const urn=this.point(id,'挖出封好的陶罐',buried(),x,z,()=>this.letter(id),.54,2.76)
+      const urn=this.point(id,()=>t('digUrn'),buried(),x,z,()=>this.letter(id),.54,2.76)
       urn.enabled=()=>this.book.has('rescued0')&&!this.book.data.found.includes(id)
     }
-    this.guest('well','守井人陶伯',guardian('well'),-2.746,-8.617,()=>this.well())
-    this.guest('mill','守風人阿轉',guardian('mill'),8.58,-9.73,()=>this.mill())
+    this.guest('well',()=>t('wellKeeper'),guardian('well'),-2.746,-8.617,()=>this.well())
+    this.guest('mill',()=>t('windKeeper'),guardian('mill'),8.58,-9.73,()=>this.mill())
     const bells:[typeof bellSequence[number],number,number][]=[['river',-6.58,-4.8],['wind',-10.78,-3.55],['leaf',-14.79,-5.62]]
     for(const [code,x,z] of bells){
       const prop=cairn(regalia[code].color)
-      this.point(code,'敲響「'+regalia[code].name+'」鈴',prop.root,x,z,()=>this.ring(code),1.51,2.08)
+      this.point(code,()=>t('ringBell',{bell:regalia[code].name}),prop.root,x,z,()=>this.ring(code),1.51,2.08)
       prop.root.rotation.y=Math.PI*.07
     }
     const finds:[number,number,number][]=[[-16.12,20.87,.21],[25.3,16.2,-.96],[-24.75,-11.04,2.12]]
@@ -94,7 +97,7 @@ export class Village extends Locality {
       const id='memory0/'+i
       const prop=chest(this.book.data.found.includes(id))
       prop.root.rotation.y=angle
-      const poi=this.point(id,'打開木匣',prop.root,x,z,()=>this.openChest(id,i),1.06,2.55)
+      const poi=this.point(id,()=>t('openChest'),prop.root,x,z,()=>this.openChest(id,i),1.06,2.55)
       poi.enabled=()=>!this.book.data.found.includes(id)
       this.local.push({point:poi,animate:dt=>prop.animate(dt,!poi.enabled())})
       prop.animate(0,!poi.enabled())
@@ -109,14 +112,18 @@ export class Village extends Locality {
     plinth.pillar([0,.54,0],.173,.148,.53,0xad762a,14)
     plinth.oval([0,.86,.005],[.18,.13,.17],0xffd782)
     this.sign.position.y=.85;this.echo.add(plinth.mesh(new T.MeshStandardMaterial({vertexColors:true})),this.sign)
-    this.point('echo','查看爪印',this.echo,-14.67,-20.67,()=>this.checkEcho(),1.25,2.35)
+    this.point('echo',()=>this.book.has('chapter0')?t('echoTrial'):
+      this.book.has('echo')&&!this.book.has('boss0')?t('ringVillage'):t('checkPrints'),this.echo,-14.67,-20.67,()=>this.checkEcho(),1.25,2.35)
     const gateway=new T.Group()
-    this.point('gate','查看山門',gateway,11,-35.7,()=>this.book.has('chapter0')&&ready(1)?void game.travel.go(1):this.talk('gate',[
-      prose('山門告示','往迷霧森林，吃完早飯再過。上次有人餓到把路標啃了。','far'),
+    const gateOpen=()=>this.book.has('chapter0')&&ready(1)
+    this.point('gate',()=>gateOpen()?t('toMistwood'):t('inspectGate'),gateway,11,-35.7,()=>gateOpen()?void game.travel.go(1):this.talk('gate',[
+      prose(t('gateTitle'),t('gateNotice'),'far'),
     ]),2.5,2.92)
-    const signs:[string,string,number,number][]=[
-      ['gear','旅裝舖',-5.57,-15.02],['learn','山風道場',-28.91,-21.44],
-      ['town:0','整修白河磨坊',9.42,-13.06],['town:1','整修橋頭食堂',3.39,-6.99],['town:2','整修山風驛站',8.18,-34.81],
+    const signs:[string,()=>string,number,number][]=[
+      ['gear',()=>t('outfitters'),-5.57,-15.02],['learn',()=>t('dojo'),-28.91,-21.44],
+      ['town:0',()=>this.book.data.houses[0]===3?t('income'):t('repairMill'),9.42,-13.06],
+      ['town:1',()=>this.book.data.houses[1]===3?t('income'):t('repairCafe'),3.39,-6.99],
+      ['town:2',()=>this.book.data.houses[2]===3?t('income'):t('repairStation'),8.18,-34.81],
     ]
     for(const [key,label,x,z] of signs){
       const type=key==='gear'||key==='learn'?key:'town'
@@ -127,7 +134,7 @@ export class Village extends Locality {
     }
     for(const address of addresses){
       const {x,z,role}=address
-      const point=this.point('home/'+role,'',new T.Group(),x,z,()=>this.visit(home),taller(role),2.67)
+      const point=this.point('home/'+role,()=>Neighbour.label(game,role),new T.Group(),x,z,()=>this.visit(home),taller(role),2.67)
       const home=new Neighbour(address,point)
       point.enabled=()=>point.root.visible
       this.homes.push(home)
@@ -140,7 +147,7 @@ export class Village extends Locality {
     const [a,b,c]=doorstep(this.book.data,role)
     this.talk(home.point.id,[
       line(role,a),line('frog',b,'hero'),line(role,c),
-      {...prose(names[role]+'的河燈','「'+wishes[role]+'」','prop'),
+      {...prose(t('lanternTitle',{name:names[role]}),t('lanternSlip',{wish:wishes[role]}),'prop'),
         insert:[x+Math.sign(x)*.49,y+1.69,z+1.69,x,y+1.003,z,38]},
     ],()=>{
       if(!this.book.find('wish/'+role))return
@@ -151,77 +158,77 @@ export class Village extends Locality {
       g.effects.burst('bell',tip,0,.79,color)
       const n=lights(this.book.data).length
       g.audio.play('bell',0,1,.8+n*.045)
-      g.ui.toast('點亮河燈　'+n+' / 16　·　'+names[role]+(gain?' 羈絆 ＋'+gain:' 心願已收錄'))
+      g.ui.toast(gain?t('lanternBond',{n,name:names[role],gain}):t('lanternSaved',{n,name:names[role]}))
     })
   }
   meetEgg() {
     if(this.book.has('met')){
-      this.talk('egg',[line('egg',this.book.has('rescued0')?'奶狗叫一聲，我就開飯。今天吃了八次。':this.book.has('echo')?'奶狗在鐘裡搖尾巴。聽起來很貴。':
-        this.book.has('well')?'去問風車旁的阿轉。他一直在看。轉一圈就看一次。':'陶伯在橋那頭的井邊。我後來也有往右看。')])
+      this.talk('egg',[line('egg',this.book.has('rescued0')?t('eggBreakfast'):this.book.has('echo')?t('eggTail'):
+        this.book.has('well')?t('eggMill'):t('eggRight'))])
       return
     }
     this.game.director.stage=new Morning(this.game,this.get('egg').root)
     this.talk('egg',[
-      prose('第一章　｜　白河','你睡過頭了。河變白了。還往山上流。','far'),
-      line('egg','早。你家的人都不見了。'),
-      line('frog','你有找嗎？'),
-      line('egg','有。'),
-      {...line('egg','我有往左看。'), choices:[
-        {label:'那你怎麼沒不見？',reply:[{...line('egg','你拿我當枕頭。'),beat:'pillow'},line('egg','我有說借過。')]},
-        {label:'河先關一下。',reply:[{...line('egg','家裡的水龍頭都關了。'),beat:'stream'},line('egg','河的在哪？')],onChoose:()=>this.book.mark('faucet')},
+      prose(t('introTitle'),t('overslept'),'far'),
+      line('egg',t('eggMorning')),
+      line('frog',t('frogAskSearch')),
+      line('egg',t('eggYes')),
+      {...line('egg',t('eggLeft')), choices:[
+        {label:t('askWhyHere'),reply:[{...line('egg',t('eggPillow')),beat:'pillow'},line('egg',t('eggExcuse'))]},
+        {label:t('stopRiver'),reply:[{...line('egg',t('eggTaps')),beat:'stream'},line('egg',t('eggRiverTap'))],onChoose:()=>this.book.mark('faucet')},
       ]},
-      line('frog','山上那個是我嗎？','summit'),
-      prose('山巔上的影子','你慢了一聲。上來的時候帶張椅子。','summit'),
-      line('egg','村鐘裡有奶狗在叫。過橋找陶伯，他聽得懂。'),
+      line('frog',t('frogSummit'),'summit'),
+      prose(t('shadow'),t('bringChair'),'summit'),
+      line('egg',t('eggFindDog')),
     ],()=>{
       this.game.party.recruit('egg')
-      this.reward('met',12,'奶蛋加入　·　召喚朝陽盾')
+      this.reward('met',12,t('eggJoins'))
     })
   }
   meetDog(){
     this.game.director.stage=new Reunion(this.game,this.get('dog').root)
     this.talk('dog',[
-      {...prose('鐘野　｜　歸來','奶狗咬住鐘擺，拚命往回撥。看起來非常開心。','far'),beat:'striker'},
-      line('dog','汪！'),
-      line('frog','你怎麼還笑得出來？'),
-      {...prose('被咬花的銅牌','「撿到奶狗，請送回日照祠。撿到奶蛙，請把我放開。」'),beat:'plate'},
-      line('frog','你是來救我的喔？'),
-      {...line('dog','汪。'),choices:[
-        {label:'蹲下，伸出手',reply:[{...prose('奶狗','牠把下巴放進你掌心。口水也放了。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
-        {label:'把狗繩收起來',reply:[{...prose('奶狗','牠把狗繩套在你手腕上。你可以去散步了。'),beat:'leash'}]},
+      {...prose(t('dogReturn'),t('dogClapper'),'far'),beat:'striker'},
+      line('dog',t('bark')),
+      line('frog',t('frogLaugh')),
+      {...prose(t('tagTitle'),t('tagText')),beat:'plate'},
+      line('frog',t('frogRescue')),
+      {...line('dog',t('quietBark')),choices:[
+        {label:t('kneel'),reply:[{...prose(names.dog,t('dogChin')),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
+        {label:t('stashLeash'),reply:[{...prose(names.dog,t('dogWalk')),beat:'leash'}]},
       ]},
-      {...prose('銅牌背面','你的字。「早飯。七年後的今天。」還畫了一顆荷包蛋。'),beat:'reverse'},
-      line('frog','走，回日照祠吃飯。慢一點，我跟不上。'),
+      {...prose(t('tagBack'),t('breakfastDate')),beat:'reverse'},
+      line('frog',t('frogSlowDown')),
     ],()=>{
       const g=this.game
       g.party.recruit('dog',true)
       if(this.book.has('kneel'))g.party.gain(2,'dog')
-      this.reward('rescued0',42,'奶狗同行　·　支援鍵可嗅跡尋寶')
+      this.reward('rescued0',42,t('dogJoins'))
     })
   }
   table(){
     if(this.book.has('chapter0')){
       this.game.audio.play('heal')
       this.game.fight.health=this.game.fight.maxHP
-      this.game.ui.toast('熱騰騰的早飯　·　生命已回復')
+      this.game.ui.toast(t('healed'))
       return
     }
     this.get('egg').root.visible=false
     this.game.director.stage=new Homecoming(this.get('table').root,this.ground)
     this.talk('table',[
-      prose('日照祠　｜　第三碗','三碗熱飯。奶狗已經吃到第三碗。','far'),
-      line('egg','那天晚上，大家在這裡等你回來。'),
-      line('frog','我有回來嗎？'),
-      line('egg','有。你一進門就說你要出去找你。'),
-      prose('山巔上的影子','上次是你把鐘按停的。這次換我按。','summit'),
-      prose('打開信封','一根雞毛。信上只寫了「我叫不出來」。署名，迷霧森林的奶雞。','prop'),
-      line('frog','我去森林叫奶雞。'),
-      line('dog','汪。'),
-      line('egg','先把飯從牠嘴裡拿回來。'),
-      prose('第一章　｜　少了一聲','七分鐘後，鐘走了七分鐘。飯沒拿回來。','far'),
+      prose(t('thirdBowl'),t('dogEating'),'far'),
+      line('egg',t('eggWaiting')),
+      line('frog',t('frogCameBack')),
+      line('egg',t('eggLookForYou')),
+      prose(t('shadow'),t('shadowClock'),'summit'),
+      prose(t('openEnvelope'),t('feather'),'prop'),
+      line('frog',t('frogCallRooster')),
+      line('dog',t('quietBark')),
+      line('egg',t('eggGetRice')),
+      prose(t('chapterEnd'),t('sevenMinutes'),'far'),
     ],()=>{
       this.game.party.gain(3,'dog');this.game.party.gain(3,'egg');this.game.party.gain(3,'frog')
-      this.reward('chapter0',50,'第一章完成　·　少了一聲')
+      this.reward('chapter0',50,t('chapterDone'))
       this.game.audio.play('win')
     })
   }
@@ -230,41 +237,41 @@ export class Village extends Locality {
     const part=this.posts
     if(part>=letters.length||this.book.data.found.includes(id))return
     const [title,text]=letters[part]
-    this.talk(id,[prose('奶狗的郵局　·　'+title,text,'prop'),line('dog',part===2?'嗚。':'汪。')],()=>{
+    this.talk(id,[prose(t('dogPost',{title}),text,'prop'),line('dog',part===2?t('whine'):t('quietBark'))],()=>{
       // Pagehide can save during the dialogue. Commit the letter, coins and
       // friendship together only when it finishes, including a deliberate skip.
       if(!this.book.find(id,26))return
       this.game.party.gain(3,'dog')
       this.game.party.trace=undefined
       if(part===2){
-        this.reward('post',72,'奶狗的郵局　·　三封信都送到了')
-      }else this.game.ui.toast('找到信件　'+(part+1)+' / 3　＋26 蛙幣')
+        this.reward('post',72,t('postDone'))
+      }else this.game.ui.toast(t('letterFound',{n:part+1}))
       this.game.audio.play('chest')
     })
   }
   well(){
     if(this.book.has('rescued0')){
-      this.talk('well',[prose('陶伯',this.book.has('r6/meal')?
-        '水清了。找到了我的茶杯。裡面都是水。':
-        '奶狗每天來對著井叫。下面那隻也很準時。')]);return
+      this.talk('well',[prose(t('tao'),this.book.has('r6/meal')?
+        t('taoCup'):
+        t('taoDog'))]);return
     }
     if(!this.book.has('met')){
-      this.talk('well',[prose('陶伯','坡下那顆蛋在找你。找半天了，一步都沒走。')]);return
+      this.talk('well',[prose(t('tao'),t('taoEgg'))]);return
     }
     if(this.book.has('well')){
-      this.talk('well',[prose('陶伯','井底不叫了。去問風車下的阿轉。你別對著井喊。')]);return
+      this.talk('well',[prose(t('tao'),t('taoMill'))]);return
     }
     this.talk('well',[
-      prose('陶伯','昨晚河水變白了。剛剛我打了一桶上來，會汪。'),
-      line('frog','整桶嗎？'),
-      prose('陶伯','我沒分開裝。你去敲岸邊那三個鈴。'),
-      prose('陶伯','先敲河，再敲葉，最後敲風。敲錯就從河開始。'),
+      prose(t('tao'),t('taoBucket')),
+      line('frog',t('frogWholeBucket')),
+      prose(t('tao'),t('taoThree')),
+      prose(t('tao'),t('taoOrder')),
     ],()=>this.book.mark('bellStart'))
   }
   ring(code:typeof bellSequence[number]) {
     if(!this.book.has('bellStart')){
       this.game.audio.play('bell',0,.63,regalia[code].pitch)
-      this.game.ui.toast('鈴聲傳到井邊。陶伯抬起頭。');return
+      this.game.ui.toast(t('taoHears'));return
     }
     this.game.audio.play('bell',0,1,regalia[code].pitch)
     const root=this.get(code).root
@@ -274,72 +281,72 @@ export class Village extends Locality {
     const good=next>this.tone
     this.tone=next
     if(next<3){
-      this.game.ui.toast(good?`水聲回來了　${next} / 3`:'順序錯了。從「河」鈴開始。')
+      this.game.ui.toast(good?t('bellProgress',{n:next}):t('bellReset'))
       this.refresh();this.game.status()
     }else{
       this.talk(code,[
-        prose('回聲','一截狗繩浮出來了。上面有兩排牙印。','prop'),
-        line('dog','汪！汪……'),
-        line('frog','是奶狗。牠上次也這樣咬我的鞋。'),
-        prose('陶伯的回音','昨晚風車倒著轉。去找風車下的阿轉。'),
-      ],()=>this.reward('well',28,'找回白河的聲音'))
+        prose(t('echoTitle'),t('leashFound'),'prop'),
+        line('dog',t('echoBark')),
+        line('frog',t('frogShoe')),
+        prose(t('taoEcho'),t('taoSpin')),
+      ],()=>this.reward('well',28,t('riverSound')))
     }
   }
   mill(){
     if(this.book.has('rescued0')){
-      this.talk('mill',[prose('阿轉',this.book.has('r6/meal')?
-        '山上那個終於下來了。他叫人帶的椅子還在上面。':
-        '每戶都有一盞河燈。我點過一次，風車把它吹熄了。')]);return
+      this.talk('mill',[prose(t('spin'),this.book.has('r6/meal')?
+        t('spinChair'):
+        t('spinLantern'))]);return
     }
     if(!this.book.has('well')){
-      this.talk('mill',[prose('阿轉','我有點暈。先不要跟著我轉。'),prose('阿轉','井邊的陶伯正找人幫忙。')]);return
+      this.talk('mill',[prose(t('spin'),t('spinDizzy')),prose(t('spin'),t('spinWell'))]);return
     }
     if(this.book.has('mill')){
-      this.talk('mill',[prose('阿轉','西北方，鐘野的石臺。跟著爪印走，別跟著我轉。')]);return
+      this.talk('mill',[prose(t('spin'),t('spinFollow'))]);return
     }
     this.talk('mill',[
-      prose('阿轉','昨晚奶狗在追一口鐘。鐘跑得比較快。'),
-      line('frog','村鐘會跑？'),
-      prose('阿轉','平常用走的。'),
-      {...prose('阿轉','牠往北跑，背對日出。鐘野在哪邊？'),choices:[
-        {label:'東北方的山門',reply:[prose('阿轉','那邊是日出。牠是背對日出。你再猜一次。')]},
-        {label:'西北方的草地',reply:[prose('阿轉','對。帶著狗繩，去西北方石臺找爪印。鐘的腳比較大。')],onChoose:()=>this.book.mark('tracks')},
+      prose(t('spin'),t('spinChase')),
+      line('frog',t('frogRunningBell')),
+      prose(t('spin'),t('spinWalk')),
+      {...prose(t('spin'),t('spinQuestion')),choices:[
+        {label:t('northEast'),reply:[prose(t('spin'),t('spinWrong'))]},
+        {label:t('northWest'),reply:[prose(t('spin'),t('spinRight'))],onChoose:()=>this.book.mark('tracks')},
       ]},
-    ],()=>{if(this.book.has('tracks'))this.reward('mill',24,'發現奶狗的蹤跡')})
+    ],()=>{if(this.book.has('tracks'))this.reward('mill',24,t('foundTracks'))})
   }
   checkEcho(){
-    if(!this.book.has('mill')){this.game.ui.toast('村鐘不在。基座上有幾枚小爪印。');return}
+    if(!this.book.has('mill')){this.game.ui.toast(t('missingBell'));return}
     if(this.book.has('echo')&&!this.book.has('boss0')){this.game.fight.invite();return}
     if(this.book.has('chapter0')){
       const s=this.book.data
-      const record=s.fastest?bestTimes(s,0)+'。':'第一名是你。第二名仍在睡覺。'
+      const record=s.fastest?t('trialTime',{time:bestTimes(s,0)}):t('trialFirst')
       let again=false
       this.talk('echo',[{
-        ...prose('鐘野　｜　回聲試煉',record+'　挑戰更強的鐘獸，獲得 60 蛙幣。無傷再得 30。','prop'),
+        ...prose(t('trialTitle'),t('trialChallenge',{record}),'prop'),
         choices:[
-          {label:'先歇一會兒',reply:[]},
-          {label:'再次敲鐘',reply:[],onChoose:()=>{again=true}},
+          {label:t('rest'),reply:[]},
+          {label:t('retry'),reply:[],onChoose:()=>{again=true}},
         ],
       }],()=>{if(again)this.game.fight.invite(true)})
       return
     }
     if(this.book.has('echo')){
-      this.talk('echo',[prose('奶蛙的手札','狗繩放在石臺上了。希望鐘不會叼走。','prop')]);return
+      this.talk('echo',[prose(t('frogJournal'),t('leashPlaced'),'prop')]);return
     }
     this.talk('echo',[
-      prose('鐘野','狗繩一放下去，地底的鐘就響了。慢一拍。','prop'),
-      line('dog','汪！'),
-      line('frog','是牠。'),
-      prose('山巔上的影子','上次你來晚了。牠都叫到沒聲音了。','summit'),
-      line('frog','我來過？'),
-    ],()=>this.reward('echo',36,'委託完成　·　少了一聲'))
+      prose(t('bellfield'),t('bellBelow'),'prop'),
+      line('dog',t('bark')),
+      line('frog',t('frogRecognizes')),
+      prose(t('shadow'),t('shadowLate'),'summit'),
+      line('frog',t('frogBeenHere')),
+    ],()=>this.reward('echo',36,t('questDone')))
   }
   openChest(id:string,i:number) {
     if(!this.book.find(id,32))return
     this.game.effects.burst('coin',this.get(id).root.position.clone().add(new T.Vector3(0,1,0)))
     this.game.audio.play('chest')
-    this.talk(id,[prose('餐桌回憶　·　'+memories[i].title,memories[i].say,'prop')],
-      ()=>this.game.ui.toast('回憶收進手札　＋32 蛙幣'))
+    this.talk(id,[prose(t('memoryTitle',{title:memories[i].title}),memories[i].say,'prop')],
+      ()=>this.game.ui.toast(t('memorySaved')))
   }
   refresh(){
     const b=this.book
@@ -363,35 +370,35 @@ export class Village extends Locality {
     }
     const waiting=unlit(b.data).sort((a,b)=>distance(player,a)-distance(player,b))
     const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
-    if(!b.has('met'))goal('到坡下找奶蛋','egg')
-    else if(!b.has('bellStart'))goal('過橋拜訪守井人陶伯','well')
-    else if(!b.has('well'))goal(`敲響河、葉、風三鈴　${this.tone}/3`,bellSequence[this.tone])
-    else if(!b.has('mill'))goal('在風車下詢問阿轉','mill')
-    else if(!b.has('echo'))goal('查看鐘野的爪印','echo')
+    if(!b.has('met'))goal(t('goalEgg'),'egg')
+    else if(!b.has('bellStart'))goal(t('goalWell'),'well')
+    else if(!b.has('well'))goal(t('goalBells',{n:this.tone}),bellSequence[this.tone])
+    else if(!b.has('mill'))goal(t('goalMill'),'mill')
+    else if(!b.has('echo'))goal(t('goalPrints'),'echo')
     else if(!b.has('boss0')){
       const waiting=this.game.fight&&!this.game.fight.canBegin()
-      goal(waiting?'擊退鐘野的守衛':'在爪印石臺喚醒村鐘','echo')
-    }else if(!b.has('rescued0'))goal('去鐘野中央接奶狗回家','dog')
-    else if(!b.has('chapter0'))goal('回日照祠吃早飯','table')
-    else if(!b.has('chapter1')&&ready(1))goal('穿過北方山門，前往迷霧森林','gate')
-    else if(readyToLaunch(b.data))goal(waiting.length?'到白河橋上放河燈':'把十七盞河燈送進白河','float')
+      goal(waiting?t('goalGuards'):t('goalWake'),'echo')
+    }else if(!b.has('rescued0'))goal(t('goalDog'),'dog')
+    else if(!b.has('chapter0'))goal(t('goalBreakfast'),'table')
+    else if(!b.has('chapter1')&&ready(1))goal(t('goalMistwood'),'gate')
+    else if(readyToLaunch(b.data))goal(waiting.length?t('goalLaunch'):t('goalAllLights'),'float')
     else if(b.has('r6/meal')&&waiting.length){
       const next=waiting[0]
-      goal('到'+next.place+'找'+names[next.role]+'　'+lights(b.data).length+'/16','home/'+next.role)
+      goal(t('goalVisit',{place:next.place,name:names[next.role],n:lights(b.data).length}),'home/'+next.role)
     }else if(!b.has('post')){
-      goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
+      goal(t('goalPost',{n:this.posts}))
       if(!this.game.party?.has('dog'))this.objective.invite='dog'
-    }else if(waiting.length)goal('點亮家人的河燈　'+lights(b.data).length+'/16','home/'+waiting[0].role)
-    else if(this.fetch&&!b.has('fetch'))goal('到風起坡西南找奶狗的信','twig')
-    else if(this.garden?.next)goal('到日照祠東邊'+this.garden.next.label,this.garden.next.id)
-    else goal('探索白河流域，收集晨露與木匣')
+    }else if(waiting.length)goal(t('goalFamily',{n:lights(b.data).length}),'home/'+waiting[0].role)
+    else if(this.fetch&&!b.has('fetch'))goal(t('goalFetch'),'twig')
+    else if(this.garden?.next)goal(t('goalGarden',{action:this.garden.next.label}),this.garden.next.id)
+    else goal(t('goalExplore'))
     this.objective=this.fetch?.objective??this.objective
     this.keys=earned(b.data)
     if(this.keys.length&&!this.rack){
       const g=this.game
       this.rack=sevenChimes()
       const {root}=this.rack
-      this.point('chimes','七音風鈴',root,-6.3,23.55,()=>g.command('chimes'),2.64,2.61)
+      this.point('chimes',()=>t('chimes'),root,-6.3,23.55,()=>g.command('chimes'),2.64,2.61)
       const {x,y,z}=root.position
       root.rotation.y=1.04
       this.rack.update(g.elapsed,this.keys)
@@ -400,7 +407,6 @@ export class Village extends Locality {
       g.physics.add(wall)
       g.physics.world.step()
     }
-    this.get('gate').label=b.has('chapter0')&&ready(1)?'前往迷霧森林':'查看山門'
     this.get('egg').root.visible=!b.has('chapter0')&&(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
     this.watcher.root.visible=!b.has('r6/join-sigma')&&!b.has('r6/meal')
     this.game.world.water.material.uniforms.clearRiver.value=b.has('r6/meal')?1:0
@@ -420,8 +426,6 @@ export class Village extends Locality {
       this.game.camera.lookPast(table,1.31,1.51)
     }
     for(const p of this.points)if(p.id.startsWith('nose'))p.root.visible=p.enabled()&&p.id===this.game.party?.trace?.id
-    this.get('echo').label=b.has('chapter0')?'回聲試煉':b.has('echo')&&!b.has('boss0')?'敲響村鐘':'查看爪印'
-    for(let i=0;i<3;i++)if(b.data.houses[i]===3)this.get('town'+i).label='查看村莊收益'
     for(const p of this.plaques)p.root.visible=p.enabled()
     this.echo.visible=true
     this.sign.visible=b.has('chapter0')||(b.has('mill')&&!b.has('boss0'))
@@ -435,17 +439,18 @@ export class Village extends Locality {
   }
   journal(){
     return `<div id="questNotes">
-      <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯那桶水會汪。風鈴照「河、葉、風」的順序敲。</p>':''}</div>
-      ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
+      <div class="record"><h3>${t('chapterJournal')}</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?`<p class="dim">${t('bellsTip')}</p>`:''}</div>
+      ${travelSlip(this.book.data)}
+      ${this.book.has('rescued0')?`<div class="record"><h3>${t('postJournal',{n:this.posts})}</h3><p>${t('postTip')}</p></div>
       ${this.fetch?.journal()??''}
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
-      ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　'+bestTimes(this.book.data,0):''}</p></div>`:''}
+      ${this.book.has('chapter0')?`<div class="record"><h3>${t('trialJournal')}</h3><p>${t('trialTip')}${this.book.data.trials?t('trialWins',{n:this.book.data.trials,record:bestTimes(this.book.data,0)}):''}</p></div>`:''}
       ${gardenNotes(this.book.data)}
       ${festivalNotes(this.book.data)}
       ${familyNotes(this.book.data)}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
         `<div class="record"><h3>${s.title}</h3><p>${s.say}</p></div>`:
-        `<div class="record"><h3>未拆的木匣</h3><p class="dim">${['竹窗後院的草叢','日照祠後方，朝向河岸','西邊河岸，一棵紅樹以西'][i]}</p></div>`).join('')}
+        `<div class="record"><h3>${t('sealedChest')}</h3><p class="dim">${[t('chestWindow'),t('chestShrine'),t('chestTree')][i]}</p></div>`).join('')}
     </div>`
   }
   animate(t:number,dt:number) {

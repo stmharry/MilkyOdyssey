@@ -1,3 +1,4 @@
+import { t } from '../i18n/battle.ts'
 import * as T from 'three'
 import { clamp, distance, mix, turn, type XZ } from '../engine/math.ts'
 import type { Motor } from '../engine/physics.ts'
@@ -82,7 +83,7 @@ export class Relay {
   }
 }
 
-const actions=['跳躍','閃避','出拳']
+const actions=['jump','dodge','punch'] as const
 const accepts=[
   (a:MotionEvent|Blow)=>a==='jump',
   (a:MotionEvent|Blow)=>a==='roll',
@@ -98,7 +99,7 @@ export class Duet {
   assisted=false
   private accepted=false
   get complete(){return this.progress===3}
-  get name(){return actions[this.progress]??''}
+  get name(){const key=actions[this.progress];return key?t(key):''}
   get window(){return this.assisted?1.9:.94}
   get pulse(){return clamp(this.time/1.2)}
   get ready(){return this.time>=1.2}

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/forest.ts'
 import { twoShadows } from '../../art/two-shadows.ts'
 import { smooth } from '../../engine/math.ts'
 import { Clearing,type Lens } from '../clearing.ts'
@@ -60,20 +61,20 @@ class SecondStep extends Clearing{
 }
 
 export function teach(r:Expedition,steps:EchoBeats,mark:()=>void){
-  if(r.joined('little'))return r.say('little',[line('little','我現在會閉嘴了。你看。你看。欸。')])
-  if(!r.joined('trickster'))return r.say('little',[line('little','等一下。辦個展的那坨也要回家。')])
+  if(r.joined('little'))return r.say('little',[line('little',t('quietNow'))])
+  if(!r.joined('trickster'))return r.say('little',[line('little',t('waitForArtist'))])
   if(r.has('lesson')){
     r.g.director.stage=new SecondStep(r,steps)
     const lines:Answer[]=[
-      {...line('little','我學得像不像？'),echo:'copy'},
-      {...line('frog','你多打了一拳。','hero'),echo:'hope'},
-      {...line('little','那拳是打回音的。牠學我。'),echo:'reply'},
-      {...line('little','山上那個你也會學。影子站錯邊了。'),echo:'shadows'},
+      {...line('little',t('goodCopy')),echo:'copy'},
+      {...line('frog',t('extraPunch'),'hero'),echo:'hope'},
+      {...line('little',t('punchForEcho')),echo:'reply'},
+      {...line('little',t('wrongShadow')),echo:'shadows'},
     ]
     return r.say('little',lines,()=>r.recruit('little'))
   }
   r.say('little',[
-    line('little','你教我打回音。牠一直學我講話。'),
-    line('little','先出拳，再閃，最後跳起來出拳。慢一點，我要偷看。'),
+    line('little',t('teachMe')),
+    line('little',t('showSlowly')),
   ],()=>{r.mark('class');mark();r.update()})
 }

@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { locale } from '../i18n/core.ts'
+import { t } from '../i18n/artforest.ts'
 import { dropShadow,MeshBuilder,tint,type Point } from './mesh.ts'
-import { ink,pigment,stamp,fibre } from './keepsakes/leaf.ts'
+import { label,inscription,stamp,fibre } from './keepsakes/leaf.ts'
 import { mix,smooth,TAU } from '../engine/math.ts'
 
 const gold=0xe8a749,shade=0x653026
@@ -20,22 +22,22 @@ function rope(b:MeshBuilder,from:Point,to:Point){
   }
 }
 
-function label(visitor:boolean,monster:boolean){
-  const texture=pigment(p=>{
+function placard(visitor:boolean,monster:boolean){
+  const {map:texture,refresh}=inscription(p=>{
     fibre(p,['#ffe6a2','#e8bc75'])
     const paint='#602d1f'
     p.lineWidth=9;p.strokeStyle='#81371f';p.strokeRect(25,25,974,462)
     p.lineWidth=2;p.strokeRect(39,39,946,434)
-    ink(p,'《 等 人 》',478,157,168,paint,842)
+    label(p,t('title'),locale()==='en'?512:478,157,168,paint,842)
     p.fillStyle=paint;p.fillRect(131,253,761,5)
-    ink(p,'觀眾　'+(visitor?'一':'零')+' 名',405,362,116,paint,551)
-    if(visitor)stamp(p,monster?'獸':'蛙',841,359,144,-.219)
+    label(p,visitor?t('attended'):t('empty'),405,362,116,paint,551)
+    if(visitor)stamp(p,monster?t('beastSeal'):t('frogSeal'),841,359,144,-.219)
   },768,384)
   const mat=new T.MeshStandardMaterial({map:texture,roughness:.85,emissive:0x817167,emissiveMap:texture})
   mat.addEventListener('dispose',()=>texture.dispose())
   const face=new T.Mesh(new T.PlaneGeometry(.959,.476),mat)
   face.position.set(0,-.322,.063)
-  return face
+  return {face,refresh}
 }
 
 /** A salon hung on one branch in the wetlands. Leave a real opening in
@@ -104,7 +106,8 @@ export function salon(visitor:boolean,monster:boolean){
     b.box([0,.89,0],[1.483,.052,1.122],0xa22322)
   }
   const timber=new T.MeshStandardMaterial({vertexColors:true,roughness:.63})
-  sign.add(p.mesh(timber),label(visitor,monster))
+  const card=placard(visitor,monster)
+  sign.add(p.mesh(timber),card.face)
   sign.position.set(1.647,1.993,0)
   frame.add(b.mesh(timber),sign)
   const patch=dropShadow()
@@ -112,6 +115,7 @@ export function salon(visitor:boolean,monster:boolean){
   frame.add(patch)
   root.add(frame)
   function swing(t:number,still:boolean){
+    card.refresh()
     sign.rotation.x=still?0:-.31*Math.sin(t*7.91)*Math.exp(-t*1.63)
     sign.rotation.z=still?0:.052*(1-smooth(.066,1.294,t))*Math.sin(9.2*t)
   }

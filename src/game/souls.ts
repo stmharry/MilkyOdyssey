@@ -1,3 +1,5 @@
+import { live } from '../i18n/core.ts'
+import { t } from '../i18n/shop.ts'
 import { stature } from './stature.ts'
 import { Hero } from '../art/hero.ts'
 import { companionArt } from '../art/companions.ts'
@@ -45,22 +47,22 @@ export function chooseRole(s:Save,slot:'lead'|'partner',role:Role) {
 type Sheet={epithet:string;skill:string;about:string;use:string;remark:string}
 const page=(epithet:string,skill:string,about:string,use:string,remark:string):Sheet=>({epithet,skill,about,use,remark})
 
-export const souls:Record<Role,Sheet>={
-  frog:page('白河守夜人','天墜拳','托著下巴想了半天。早餐店老闆還按著吐司。','伸縮拳連打後高高躍起，震碎周圍敵人的架勢。','我在想，切一半，哪一半比較大？'),
-  egg:page('第一個醒來的','朝陽盾','請奶蛋看一下門。門拆掉三年了，牠還在看。','召喚護盾吸收攻擊。和奶蛋同行，瀕死時可由牠救起一次。','……'),
-  dog:page('嗅風的信差','追風嗅跡','拍證件照笑到整張糊掉。只有牙齒很清楚。','向敵人飛撲破勢。沒有敵人時嗅出埋藏的祕密、晨露與木匣。','汪。……噗。哈哈哈哈哈哈哈！'),
-  rooster:page('不眠的晨星','長風振翅','每天啼完都抬著一隻腳，等山那頭回一聲。','掀起風浪。同行時在空中按住跳躍可以滑翔。','聽到了吧。山上也有一隻。'),
-  fish:page('倒游的引路人','潮汐','上岸先側著眼看地板，再用肚子試一下水溫。','引來冰潮減速。同行時能在深水中潛游。','這一帶的水很乾。'),
-  sigma:page('七度晨光','停刻','進門先過一邊肩膀。停住時間，想另一邊怎麼辦。','讓周遭時間緩流，趁隙發動強力反擊。','門再開大一點。牆那邊。'),
-  trickster:page('泥地的藝術家','伏地香','埋好陷阱，自己蹲在旁邊當記號。','留下會引爆的陷阱，震暈並持續傷害敵人。','剛才有人插了根小旗子在我頭上。'),
-  veil:page('聽牆的裁縫','層雲壁','替自己做雨衣。從領口往上縫，縫到換季。','築起防壁，擊退靠近的敵人並抵擋傷害。','樓上的，幫我看一下帽子有沒有歪。'),
-  mouse:page('流沙雜貨商','聚寶袋','先招兩下手。你揮回去，牠又招兩下。','拋出一把響錢，破壞敵人架勢。同行時購物打折。','你先停，不然我沒空算錢。'),
-  little:page('回聲練習生','有樣學樣','學奶蛙跨過水溝。奶蛙都到家了，腳還舉著。','模仿隊伍另一位的招式，能在兩次冷卻之間再用一次。','剛才放下來的是哪一隻？'),
-  bean:page('停不下的種子','滾石','坐車也在跑。兩隻小腳剛好搆不到地。','捲起身體向前猛衝，沿路撞飛敵人。','司機說上坡了，我有加快。'),
-  powder:page('一拳入雲','牽星索','把人摔出去，兩手一叉，等對方把話講完。','以長索勾住敵人或金色索環，飛身接近後重擊。','你剛剛飛過去那句，我沒聽清楚。'),
-  cat:page('夜簷上的客人','踏影','盯著牆，慢慢把杯子推到桌邊。','閃到敵人背後突襲。同行時能攀上有貓爪印的峭壁。','奇怪，桌子剛才有到這裡。'),
-  rabbit:page('落雪前一步','逐月步','送掛號跳過兩道牆，按了門鈴才發現人在屋裡。','急速衝刺。同行時可以在空中再跳一次，閃避更快。','不好意思，你可以出去幫我開門嗎？'),
-  soy:page('熬夜的藥師','百味釜','端湯滑倒，湯一滴都沒灑。人還躺在那裡。','煉製藥霧，使敵人中毒並回復自己的生命。','可以先拿一下嗎？很燙。'),
-  tea:page('倒影戲法師','空杯戲','變出分身去排隊。兩個都排在對方後面。','放出能吸引敵人攻擊的分身，取得喘息空間。','前面那個說他也是最後一個。'),
-  bottle:page('深海的燈','滿溢','幫奶蛋把了兩次脈。診間好安靜。','釋出暖流，回復大量生命並獲得短暫保護。','請問我摸到的是左手還是右手？'),
-}
+export const souls=live<Record<Role,Sheet>>(()=>({
+  frog:page(t('frogTitle'),t('frogSkill'),t('frogBio'),t('frogUse'),t('frogReply')),
+  egg:page(t('eggTitle'),t('eggSkill'),t('eggBio'),t('eggUse'),t('eggReply')),
+  dog:page(t('dogTitle'),t('dogSkill'),t('dogBio'),t('dogUse'),t('dogReply')),
+  rooster:page(t('roosterTitle'),t('roosterSkill'),t('roosterBio'),t('roosterUse'),t('roosterReply')),
+  fish:page(t('fishTitle'),t('fishSkill'),t('fishBio'),t('fishUse'),t('fishReply')),
+  sigma:page(t('sigmaTitle'),t('sigmaSkill'),t('sigmaBio'),t('sigmaUse'),t('sigmaReply')),
+  trickster:page(t('tricksterTitle'),t('tricksterSkill'),t('tricksterBio'),t('tricksterUse'),t('tricksterReply')),
+  veil:page(t('veilTitle'),t('veilSkill'),t('veilBio'),t('veilUse'),t('veilReply')),
+  mouse:page(t('mouseTitle'),t('mouseSkill'),t('mouseBio'),t('mouseUse'),t('mouseReply')),
+  little:page(t('littleTitle'),t('littleSkill'),t('littleBio'),t('littleUse'),t('littleReply')),
+  bean:page(t('beanTitle'),t('beanSkill'),t('beanBio'),t('beanUse'),t('beanReply')),
+  powder:page(t('powderTitle'),t('powderSkill'),t('powderBio'),t('powderUse'),t('powderReply')),
+  cat:page(t('catTitle'),t('catSkill'),t('catBio'),t('catUse'),t('catReply')),
+  rabbit:page(t('rabbitTitle'),t('rabbitSkill'),t('rabbitBio'),t('rabbitUse'),t('rabbitReply')),
+  soy:page(t('soyTitle'),t('soySkill'),t('soyBio'),t('soyUse'),t('soyReply')),
+  tea:page(t('teaTitle'),t('teaSkill'),t('teaBio'),t('teaUse'),t('teaReply')),
+  bottle:page(t('bottleTitle'),t('bottleSkill'),t('bottleBio'),t('bottleUse'),t('bottleReply')),
+}))

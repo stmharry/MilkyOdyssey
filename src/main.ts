@@ -1,3 +1,4 @@
+import {t,GraphicsUnavailable} from './i18n/loading.ts'
 import { Adventure } from './game/adventure.ts'
 import { initPhysics } from './engine/physics.ts'
 import { loadSurfaces } from './world/pigment.ts'
@@ -11,7 +12,7 @@ async function boot() {
     meter.style.width=prepared+'%'
   }
   advance(0)
-  if(!window.WebGL2RenderingContext)throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
+  if(!window.WebGL2RenderingContext)throw new GraphicsUnavailable()
   await Promise.all([initPhysics().then(()=>advance(22)),loadSurfaces(()=>advance(6))])
   await new Promise(requestAnimationFrame)
   const game=new Adventure(el<HTMLCanvasElement>('game'))
@@ -27,11 +28,11 @@ async function boot() {
     const scope=import.meta.env.BASE_URL
     const worker=scope+'sw.js?release='+encodeURIComponent(__VERSION__)
     void navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'})
-      .catch(()=>game.ui.toast('目前無法儲存離線版本，連線遊玩不受影響。'))
+      .catch(()=>game.ui.toast(t('offline')))
   }
 }
 boot().catch(e=>{
   console.error(e)
-  el('loadText').textContent=e instanceof Error&&e.message.startsWith('請')?e.message:'白河暫時起霧，請重新載入。'
+  el('loadText').textContent=e instanceof GraphicsUnavailable?e.message:t('mist')
   el('retry').hidden=false
 })

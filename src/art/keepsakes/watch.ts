@@ -1,9 +1,11 @@
+import {locale} from '../../i18n/core.ts'
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { medallion } from '../medal.ts'
 import { MeshBuilder,type Point } from '../mesh.ts'
 import { mix,smooth,TAU } from '../../engine/math.ts'
 import type { Find } from '../../game/keepsake.ts'
-import { ink,pigment,shine,type Pen } from './leaf.ts'
+import { label,inscription,shine,type Pen } from './leaf.ts'
 
 const {sin,cos,PI}=Math
 const shell=0x753424,gold=0xc77c31,gilt=0xffcd64,bronze=0x98521b
@@ -31,9 +33,10 @@ function dial(p:Pen){
   }
   p.strokeStyle='#bd7a39';p.lineWidth=7
   p.beginPath();p.arc(0,0,287,0,TAU);p.stroke()
+  const hours=['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'] as const
   for(let i=0;i<12;i++){
     const a=i*TAU/12
-    ink(p,['十二','一','二','三','四','五','六','七','八','九','十','十一'][i],
+    label(p,t(hours[i]),
       361*sin(a),-361*cos(a),i%3?67:88,'#183441',128)
   }
   p.fillStyle='#234451';p.beginPath();p.arc(0,0,271,0,TAU);p.fill()
@@ -69,20 +72,23 @@ function casework(five:boolean){
     b.beam([0,-.429,-.044],[s*.093,-.429,-.044],.012,night)
     b.beam([s*.024,-.417,-.044],[s*.031,-.368,-.044],.009,night)
   }
-  const page=pigment(dial,640,640)
+  const page=inscription(dial,640,640)
   const face=new T.Mesh(new T.CircleGeometry(.34,64),new T.MeshStandardMaterial({
-    map:page,roughness:.486,emissiveMap:page,emissive:0x666664,
+    map:page.map,roughness:.486,emissiveMap:page.map,emissive:0x666664,
   }))
   face.position.z=.054
-  const motto=pigment(p=>{
-    ink(p,five?'再睡五分鐘':'叫你起床',514,251,314,'#ffde90',975)
+  const motto=inscription(p=>{
+    // The brass plate is almost twice as wide as the page coordinates.
+    const stretch=locale()==='en'?1.75:1
+    p.scale(1/stretch,1)
+    label(p,five?t('snooze'):t('wakeUp'),514*stretch,251,314,'#ffde90',975*stretch)
   },384,96)
   const text=new T.Mesh(new T.PlaneGeometry(.381,.112),new T.MeshBasicMaterial({
-    map:motto,transparent:true,depthWrite:false,
+    map:motto.map,transparent:true,depthWrite:false,
   }))
   text.position.set(0,-.468,.046)
   frame.add(b.mesh(craft()),face,text)
-  return {frame,dispose(){page.dispose();motto.dispose()}}
+  return {frame,refresh(){page.refresh();motto.refresh()},dispose(){page.map.dispose();motto.map.dispose()}}
 }
 
 function pinion(x:number,y:number,n:number,color:number){
@@ -110,10 +116,10 @@ function hand(h:number,r:number,color:number,z:number){
 }
 
 export const timepiece:Find={
-  title:'多出的一秒',
+  get title(){return t('watch')},
   make(s){
     const item=new T.Group()
-    const {frame,dispose}=casework(s.flags.includes('r6/five'))
+    const {frame,refresh,dispose}=casework(s.flags.includes('r6/five'))
     const first=pinion(-.056,-.054,12,gilt),second=pinion(.075,-.035,8,gold)
     const balance=pinion(.024,.071,9,sea)
     const hour=hand(.164,.017,shell,.105),minute=hand(.248,.012,night,.123),secondHand=hand(.283,.006,red,.141)
@@ -128,6 +134,7 @@ export const timepiece:Find={
     item.add(frame)
     return {item,dispose,yaw:1.03,grip:[.356,-.017,.042],
       move({shot,t,beat,still}){
+        refresh()
         const age=shot===0?t:3.043
         const advance=smooth(.392,1.056,age)
         const after=smooth(1.056,1.674,age)

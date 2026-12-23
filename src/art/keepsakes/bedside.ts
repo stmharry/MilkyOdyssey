@@ -1,14 +1,15 @@
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { MeshBuilder,type Point } from '../mesh.ts'
 import { random,smooth,TAU } from '../../engine/math.ts'
 import type { Find } from '../../game/keepsake.ts'
-import { grain,ink,reading,shine,tablet,type Pen } from './leaf.ts'
+import { grain,label,reading,shine,tablet,type Pen } from './leaf.ts'
 
 const {cos,sin}=Math
 const smoke='#331a1b',light='#ffe5aa'
 function engraving(p:Pen,text:string,x:number,y:number,w:number,size:number){
-  ink(p,text,x-2,y-4,size,smoke,w,-.014)
-  ink(p,text,x,y,size,light,w,-.014)
+  label(p,text,x-2,y-4,size,smoke,w,-.014)
+  label(p,text,x,y,size,light,w,-.014)
 }
 function edge(p:Pen){
   grain(p,true)
@@ -39,7 +40,7 @@ function dawn(p:Pen){
     p.lineTo(511+91*Math.cos(a),189-91*Math.sin(a))
   }
   p.stroke()
-  engraving(p,'最早醒來的人',512,268,722,103)
+  engraving(p,t('earlyRiser'),512,268,722,103)
   p.beginPath()
   for(let j=0;j<7;j++){
     const x=388+j*38
@@ -49,9 +50,9 @@ function dawn(p:Pen){
 }
 function answer(p:Pen){
   edge(p)
-  engraving(p,'那我就等你。',503,161,528,86)
-  engraving(p,'等到你醒來，',530,260,448,70)
-  engraving(p,'再一起把今天過完。',526,358,656,77)
+  engraving(p,t('promise'),503,161,528,86)
+  engraving(p,t('waking'),530,260,448,70)
+  engraving(p,t('together'),526,358,656,77)
 }
 
 function tie(){
@@ -70,7 +71,7 @@ function tie(){
   return rope.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.714}))
 }
 export const bedside:Find={
-  title:'床頭木牌',
+  get title(){return t('bedside')},
   make(){
     const sign=tablet(1.162,.519,.058,0x2f1b1f,[
       [0,.033],[.097,.06],[.085,.016],[.152,.031],[.206,.015],[.789,0],[.942,.017],[1,.061],

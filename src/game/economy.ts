@@ -1,44 +1,46 @@
+import { live } from '../i18n/core.ts'
+import { t } from '../i18n/shop.ts'
 import {flowerCount,flowerKey,ripe} from './seeds.ts'
 import type { Save } from './save.ts'
 import type { Role } from './roster.ts'
 
-export const projects=[
-  {name:'白河磨坊',at:'風車下',income:3,stages:['掛上麥穗旗','安置穀斗與麵粉袋','轉動磨輪']},
-  {name:'橋頭食堂',at:'橋北的攤車',income:2,stages:['掛好花布簾','裝上蒸籠與茶爐','點亮夜燈']},
-  {name:'山風驛站',at:'北方山門',income:2,stages:['漆好信箱','掛上紙鶴風鈴','升起風向旗']},
-] as const
-export const disciplines=[
-  {name:'山鳴拳',base:'每階增加 8% 傷害',talents:[
-    ['破勢','蓄力、重擊、落地攻擊的破勢提高 35%。'],
-    ['連環','每段連擊多 4% 傷害，最高 24%。'],
+export const projects=live(()=>[
+  {name:t('millName'),at:t('millSite'),income:3,stages:[t('millFlag'),t('millFlour'),t('millWheel')]},
+  {name:t('dinerName'),at:t('dinerSite'),income:2,stages:[t('dinerCurtain'),t('dinerStove'),t('dinerLight')]},
+  {name:t('postName'),at:t('postSite'),income:2,stages:[t('postBox'),t('postChime'),t('postFlag')]},
+] as const)
+export const disciplines=live(()=>[
+  {name:t('fistName'),base:t('fistBase'),talents:[
+    [t('breakGuard'),t('breakEffect')],
+    [t('combo'),t('comboEffect')],
   ]},
-  {name:'朝陽守',base:'每階增加 10 點生命',talents:[
-    ['回暖','完美閃避時回復 8% 生命。'],
-    ['硬殼','生命不到一半時，受到的傷害減少 25%。'],
+  {name:t('guardName'),base:t('guardBase'),talents:[
+    [t('warmth'),t('warmthEffect')],
+    [t('hardShell'),t('hardShellEffect')],
   ]},
-  {name:'逐風步',base:'每階縮短領隊技能冷卻 6%',talents:[
-    ['輕身','跑步速度提升 12%，翻滾更快。'],
-    ['同心','默契累積加快 25%，支援冷卻縮短 15%。'],
+  {name:t('stepName'),base:t('stepBase'),talents:[
+    [t('lightFeet'),t('lightFeetEffect')],
+    [t('inSync'),t('inSyncEffect')],
   ]},
-] as const
+] as const)
 
-export const slots=['武器','信物','衣裝'] as const
+export const slots=live(()=>[t('weaponSlot'),t('keepsakeSlot'),t('outfitSlot')] as const)
 export type Piece={
   id:string;slot:number;name:string;price:number;desc:string
   project?:number;rank?:number;needs?:string;reason?:string
 }
-export const items:Piece[]=[
-  {id:'reed',slot:0,name:'青竹杖',price:26,desc:'近身出招延長 1.1 公尺。'},
-  {id:'ladle',slot:0,name:'百味長勺',price:68,desc:'出招破勢提高 32%。',project:1,rank:1},
-  {id:'blade',slot:0,name:'碎星刃',price:112,desc:'出招傷害提高 18%。',needs:'rematch',reason:'在鐘野完成一次回聲試煉'},
-  {id:'shell',slot:1,name:'白河貝',price:38,desc:'受到的傷害減少 14%。'},
-  {id:'bell',slot:1,name:'信差鈴',price:63,desc:'撿晨露、打破木箱或擊退守衛，多得 3 蛙幣。',project:2,rank:1},
-  {id:'star',slot:1,name:'遲到的星',price:105,desc:'合鳴技傷害提高 30%。',needs:'post',reason:'送完奶狗的三封信'},
-  {id:'wick',slot:1,name:'長明燈',price:0,desc:'完美閃避時，同行支援冷卻縮短 3 秒。',needs:'allLights',reason:'在白河橋放完十七盞河燈'},
-  {id:'scarf',slot:2,name:'碧波圍巾',price:24,desc:'只改變外觀。'},
-  {id:'straw',slot:2,name:'風穗笠',price:52,desc:'只改變外觀。',project:0,rank:1},
-  {id:'chef',slot:2,name:'白河主廚',price:0,desc:'只改變外觀。',project:1,rank:3},
-]
+export const items=live<Piece[]>(()=>[
+  {id:'reed',slot:0,name:t('reedName'),price:26,desc:t('reedEffect')},
+  {id:'ladle',slot:0,name:t('ladleName'),price:68,desc:t('ladleEffect'),project:1,rank:1},
+  {id:'blade',slot:0,name:t('bladeName'),price:112,desc:t('bladeEffect'),needs:'rematch',reason:t('bladeUnlock')},
+  {id:'shell',slot:1,name:t('shellName'),price:38,desc:t('shellEffect')},
+  {id:'bell',slot:1,name:t('bellName'),price:63,desc:t('bellEffect'),project:2,rank:1},
+  {id:'star',slot:1,name:t('starName'),price:105,desc:t('starEffect'),needs:'post',reason:t('starUnlock')},
+  {id:'wick',slot:1,name:t('wickName'),price:0,desc:t('wickEffect'),needs:'allLights',reason:t('wickUnlock')},
+  {id:'scarf',slot:2,name:t('scarfName'),price:24,desc:t('cosmetic')},
+  {id:'straw',slot:2,name:t('strawName'),price:52,desc:t('cosmetic'),project:0,rank:1},
+  {id:'chef',slot:2,name:t('chefName'),price:0,desc:t('cosmetic'),project:1,rank:3},
+])
 export const rankCost=[18,32,51,76,112]
 export const projectCost=[40,78,128]
 export const piece=(id:string)=>items.find(p=>p.id===id)
@@ -98,9 +100,9 @@ export function chooseTalent(s:Save,index:number,branch:number){
 }
 export function locked(s:Save,p:Piece){
   if(s.inventory.includes(p.id))return ''
-  if(s.region!==0&&!hasMember(s,'mouse'))return '請回奶蛙村購買'
-  if(!s.flags.includes('met'))return '先到坡下找奶蛋'
-  if(p.project!==undefined&&s.houses[p.project]<p.rank!)return projects[p.project].name+'修復至第 '+p.rank+' 階'
+  if(s.region!==0&&!hasMember(s,'mouse'))return t('buyInVillage')
+  if(!s.flags.includes('met'))return t('meetEgg')
+  if(p.project!==undefined&&s.houses[p.project]<p.rank!)return t('repairRequired',{name:projects[p.project].name,rank:p.rank!})
   if(p.needs&&!s.flags.includes(p.needs))return p.reason!
   return ''
 }

@@ -85,7 +85,7 @@ function caldera(g:Garden){
   }
 }
 
-function bloom(g:Garden,x:number,z:number,h:number,r:number){
+function bloom(g:Garden,x:number,z:number,h:number,r:number,spent=false){
   const y=g.land.ground(x,z),a=g.rng(0,TAU)
   g.trunk(x,z,.34,h+.47)
   const p=around(a,.44,y+h,x,z)
@@ -95,7 +95,7 @@ function bloom(g:Garden,x:number,z:number,h:number,r:number){
     const [u,,v]=around(a+j*2.4,r*.71,0,x,z)
     if(!g.land.clear(u,v,.4))g.shoots([u,g.land.ground(u,v)-.09,v],r*.38,a+j,8,0xff954a)
   }
-  g.orchid(p,r)
+  g.orchid(p,r,spent)
 }
 
 // The uninfected herbs stop at the stream. Across the water only
@@ -190,8 +190,13 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     [-28,-24,8.5,1.5],[-17,-6,7.8,-1.7],[-32,-2,11,-2.05],[-13,-38,9.5,1.16],
   ])g.tree(x,z,h,a,h>9.5)
   props.push(g.batch('枯心林',true))
+  // The flowers uphill from the line have already shed their pollen.
+  // Keep their stamens out of the gold clips' colour range.
+  bloom(g,-25,-16,3,2.8,true)
+  bloom(g,-27,-11,2.22,1.9,true)
+  bloom(g,-20,-9,1.9,1.64,true)
   for(const [x,z,h,r] of [
-    [-25,-16,3,2.8],[-27,-11,2.22,1.9],[-20,-9,1.9,1.64],[13,7,2.4,2.07],
+    [13,7,2.4,2.07],
     [-5,13,2.55,2.41],[19,31,2.17,1.63],[25,-22,3.4,2.81],[37,-4,1.88,1.67],
   ])bloom(g,x,z,h,r)
   understory(g)

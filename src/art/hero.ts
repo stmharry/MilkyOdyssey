@@ -1,3 +1,4 @@
+import { modelName } from '../game/roster.ts'
 import * as T from 'three'
 import { contact } from './contact.ts'
 import { clamp, decay, mix, smooth, TAU } from '../engine/math.ts'
@@ -199,7 +200,8 @@ export class Hero {
     this.pink = pink
     const contacts=[V(),V(),V(),V()]
     this.material=skinShader(pink,contacts,this.gape)
-    this.root.name = pink ? '奶粉' : '奶蛙'
+    this.root.userData.role=pink?'powder':'frog'
+    this.root.name=modelName(this.root.userData.role)
     this.root.add(this.model)
     const bone = (name:string, parent:T.Object3D, x:number,y:number,z:number) => {
       const part = new T.Bone()

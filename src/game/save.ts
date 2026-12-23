@@ -1,3 +1,4 @@
+import {t} from '../i18n/archive.ts'
 import { clamp } from '../engine/math.ts'
 import { fieldKits, roles, type Role } from './roster.ts'
 import { piece } from './economy.ts'
@@ -5,7 +6,7 @@ import { spawn } from '../world/valley.ts'
 import {archiveKey,profileKey,selected,selectionKey,uniqueId} from './library.ts'
 export {SAVE_KEY} from './library.ts'
 export const SCHEMA=6
-const timedTrials=['race','ledge','clock','dawn',
+const timedTrials=['race','ledge','clock','dawn','second',
   ...Array.from({length:6},(_,i)=>'echo'+(i+1)),
   ...Array.from({length:7},(_,i)=>'perfect'+i)]
 export interface Settings {
@@ -45,9 +46,9 @@ const triple=(v:unknown,limit:number)=>[0,1,2].map(i=>Array.isArray(v)?int(v[i],
 
 export class NewerSave extends Error {}
 export function migrate(input:unknown,now=Date.now()):Save {
-  if(!dict(input))throw new Error('存檔格式無法辨識')
-  if(Number(input.schema)>SCHEMA)throw new NewerSave('存檔來自更新的旅程版本')
-  if(!Number.isInteger(input.schema)||Number(input.schema)<0)throw new Error('存檔缺少版本')
+  if(!dict(input))throw new Error(t('unknownFormat'))
+  if(Number(input.schema)>SCHEMA)throw new NewerSave(t('newerSave'))
+  if(!Number.isInteger(input.schema)||Number(input.schema)<0)throw new Error(t('missingVersion'))
   const s=fresh(now)
   s.updatedAt=num(input.updatedAt,now,0,Number.MAX_SAFE_INTEGER)
   s.started=input.started===true
@@ -106,7 +107,7 @@ export function migrate(input:unknown,now=Date.now()):Save {
 /** A new morning carries memories and property forward, but all gates,
  * one-time encounters and story choices belong to this journey alone. */
 export function anotherMorning(old:Save,now=Date.now()):Save {
-  if(!old.flags.includes('chapter6')||!old.flags.includes('r6/meal')||old.run>=999)throw new Error('先和大家一起吃過早飯。')
+  if(!old.flags.includes('chapter6')||!old.flags.includes('r6/meal')||old.run>=999)throw new Error(t('breakfastFirst'))
   const pass=migrate(old,now)
   return {...fresh(now),run:old.run+1,found:pass.found.filter(id=>/^(?:photo\/(?:[0-6]|set)|garden\/(?:[0-6]|eighth)|award\/[a-z0-9-]+)$/.test(id)),
     party:pass.party,lead:pass.lead,partner:pass.partner,
@@ -125,13 +126,15 @@ export function readable(storage:Store,id:string,active=storage.getItem(profileK
     try{return {raw,save:migrate(JSON.parse(raw))}}
     catch(error){if(error instanceof NewerSave)throw error}
   }
-  if(id||active||backup)throw new Error('找不到可以讀取的存檔')
+  if(id||active||backup)throw new Error(t('noReadableSave'))
   return {raw:null,save:undefined}
 }
 
 export class Journal {
   data=fresh()
-  error=''
+  // A warning can outlive the language that was active when it occurred.
+  private notice?:()=>string
+  get error(){return this.notice?.()??''}
   protected=false
   stale=false
   private leaving=false
@@ -152,28 +155,27 @@ export class Journal {
       try{
         const {raw,save}=readable(this.storage,this.profile,this.expected)
         if(save)this.data=save
-        if(raw!==this.expected){this.recovered=true;this.error='已從上一份存檔復原'}
+        if(raw!==this.expected){this.recovered=true;this.notice=()=>t('recovered')}
       }catch(e){
         this.protected=true
-        this.error=e instanceof NewerSave?'存檔版本較新，請連線更新遊戲。原存檔已保留。':
-          '存檔讀取失敗。已保留原檔，本次進度暫存於記憶體。'
+        this.notice=e instanceof NewerSave?()=>t('updateToLoad'):()=>t('readFailed')
       }
-    }catch{this.protected=true;this.error='儲存空間無法使用，本次進度只保留到離開。'}
+    }catch{this.protected=true;this.notice=()=>t('storageUnavailable')}
   }
   private changed(live:string|null){
     if(this.storage?.getItem(selectionKey)!==this.marker){
       this.protected=this.stale=true
-      this.error='另一個分頁已切換存檔。請重新開啟遊戲。'
+      this.notice=()=>t('saveChanged')
       return true
     }
     if(live===this.expected)return false
     this.protected=this.stale=true
-    this.error='這個分頁的進度已過期，請重新開啟遊戲。'
+    this.notice=()=>t('progressChanged')
     if(live){
       try{
-        if(migrate(JSON.parse(live)).run!==this.data.run)this.error='另一個分頁已切換旅程。請重新開啟遊戲。'
+        if(migrate(JSON.parse(live)).run!==this.data.run)this.notice=()=>t('journeyChanged')
       }catch(e){
-        if(e instanceof NewerSave)this.error='請連線更新遊戲，原存檔已保留。'
+        if(e instanceof NewerSave)this.notice=()=>t('updateRequired')
       }
     }
     return true
@@ -210,7 +212,7 @@ export class Journal {
     const saved=this.storage?.getItem(archiveKey(this.profile,run))
     if(saved==null)return
     const data=migrate(JSON.parse(saved))
-    if(data.run!==run)throw new Error('存檔編號不符')
+    if(data.run!==run)throw new Error(t('saveIdMismatch'))
     return data
   }
   /** Commit to the active key last. A failure writing any preceding copy
@@ -237,7 +239,7 @@ export class Journal {
       this.leaving=true
       return true
     }catch(e){
-      this.error=e instanceof NewerSave?'旅程來自較新的版本，請先更新遊戲。':'切換失敗，原本的旅程已保留。請確認儲存空間。'
+      this.notice=e instanceof NewerSave?()=>t('newerJourney'):()=>t('switchFailed')
       return false
     }
   }
@@ -252,11 +254,11 @@ export class Journal {
       }
       this.data.updatedAt=Date.now()
       this.commit(this.storage,this.data)
-      this.error=''
+      this.notice=undefined
       return true
     }catch{
       this.unsaved=true
-      this.error='無法存檔，請確認裝置的可用空間。'
+      this.notice=()=>t('writeFailed')
       return false
     }
   }

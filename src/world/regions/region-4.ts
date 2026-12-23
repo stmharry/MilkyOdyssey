@@ -1,3 +1,5 @@
+import { live } from '../../i18n/core.ts'
+import { t } from '../../i18n/snow.ts'
 import { landmark } from '../../art/landmarks/4.ts'
 import { fbm, mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -6,17 +8,17 @@ import type { Route } from '../valley.ts'
 import { decorate } from './snow/pass.ts'
 import { freeze, shore } from './snow/lake.ts'
 
-const points:Grounds={
-  back:[0,40,'雪谷山門'],next:[9,-40,'雲外關'],seal:[21,-14,'霜峰氂牛之印'],
-  rabbit:[-6,25,'奶兔'],hare1:[-14,22,'雪脊初印'],hare2:[-21,17,'松間足印'],hare3:[-23,10,'斷崖足印'],
-  jump:[-22,5,'迎風臺'],ledge:[-22,-1,'飛雪臺'],cat:[-24,-5.5,'奶貓'],
-  foot:[-18,-10,'冰壁下緣'],peak:[-18,-14,'冰壁上緣'],letter:[-22,-21,'雪中信箱'],
-}
-const dew:Site[]=[
-  [5,28,'晴雪'],[-17,15.5,'霧松'],[-30,2,'風紋'],[-10,-18,'晚霞'],
-  [3,11,'冰心'],[19,17,'銀鈴'],[15,-7,'霜華'],[6,-28,'雲階'],
-]
-const secrets:Site[]=[[-31,18,'古燈藏雪'],[31,10,'鐘樓餘音'],[-9,-35,'雲寺背光處']]
+const points=live<Grounds>(()=>({
+  back:[0,40,t('mountainGate')],next:[9,-40,t('cloudPass')],seal:[21,-14,t('yakSeal')],
+  rabbit:[-6,25,t('bunnyName')],hare1:[-14,22,t('firstTracks')],hare2:[-21,17,t('pineTracks')],hare3:[-23,10,t('cliffTracks')],
+  jump:[-22,5,t('windwardTerrace')],ledge:[-22,-1,t('snowdriftTerrace')],cat:[-24,-5.5,t('catName')],
+  foot:[-18,-10,t('iceWallBase')],peak:[-18,-14,t('iceWallTop')],letter:[-22,-21,t('postbox')],
+}))
+const dew=live<Site[]>(()=>[
+  [5,28,t('sunlitSnow')],[-17,15.5,t('mistyPines')],[-30,2,t('windRipples')],[-10,-18,t('sunset')],
+  [3,11,t('iceHeart')],[19,17,t('silverBell')],[15,-7,t('frostBloom')],[6,-28,t('cloudSteps')],
+])
+const secrets=live<Site[]>(()=>[[-31,18,t('lanternChest')],[31,10,t('bellChest')],[-9,-35,t('templeChest')]])
 const arena:Arena={
   center:{x:21,z:-22},radius:10,
   foes:[['scout',-12,10],['scout',17,23],['caster',-1,-11],['brute',-31,-13],
@@ -82,8 +84,8 @@ const land=sculpt({
 
 export const region:Region={
   land,points,dew,secrets,arena,landmark,decorate,
-  labels:[[-21,17,'尋兔雪脊'],[2,10,'凝乳冰湖'],[25,9,'聽雪鐘樓'],[-18,-12,'飛霜壁'],
-    [-22,-21,'松風驛'],[-1,-35,'霞光雲寺'],[21,-22,'氂牛雪原']],
+  labels:live<Site[]>(()=>[[-21,17,t('bunnyRidge')],[2,10,t('frozenLake')],[25,9,t('bellTower')],[-18,-12,t('frostWall')],
+    [-22,-21,t('pinewindStation')],[-1,-35,t('cloudTemple')],[21,-22,t('yakSnowfield')]]),
   climate:{
     top:0x344b8a,sky:0x82bcea,haze:0xffd5bc,sun:0xffdbac,zenith:0xc2dcff,bounce:0xb3a9d9,
     intensity:3.24,ambient:1.42,fog:0x98b7d9,stone:0xd2e1f8,high:0x6d8db9,low:0x163854,

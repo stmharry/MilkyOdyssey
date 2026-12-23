@@ -2,7 +2,7 @@ import * as T from 'three'
 import { contact } from '../contact.ts'
 import { clamp, decay, mix, TAU } from '../../engine/math.ts'
 import {detachable} from './kit.ts'
-import { names,fieldKits } from '../../game/roster.ts'
+import { modelName,roles,fieldKits } from '../../game/roster.ts'
 import type { Actor, OtherRole } from '../contracts.ts'
 import type { Point } from '../mesh.ts'
 import { Finish, type Surface } from './surface.ts'
@@ -62,8 +62,9 @@ export class Rig extends DetailBuilder {
 
   constructor(private role:OtherRole, hip:number, neck?:number) {
     super()
-    this.root.name = names[role]
-    this.seed = Object.keys(names).indexOf(role)*1.41
+    this.root.name = modelName(role)
+    this.root.userData.role=role
+    this.seed = roles.indexOf(role)*1.41
     if (abs(this.seed%3.98-2.65)<.15) this.seed+=.28
     this.root.add(this.model)
     this.body = this.joint('body',[0,hip,0],this.model)
@@ -225,6 +226,7 @@ export class Rig extends DetailBuilder {
     }
     this.finishMap.apply(mesh)
     mesh.name = this.root.name
+    mesh.userData.role=this.role
     // A conservative local bound covers leaps, rolls and extended limbs.
     // Three can cull the whole rig in the colour and shadow passes without
     // reskinning thousands of vertices to find a new sphere each frame.

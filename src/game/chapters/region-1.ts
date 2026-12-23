@@ -1,3 +1,5 @@
+import { t } from '../../i18n/forest.ts'
+import { live } from '../../i18n/core.ts'
 import * as T from 'three'
 import { dawn } from './dawn.ts'
 import { tableCorner } from '../../art/keepsakes/table.ts'
@@ -9,10 +11,10 @@ import type { Chapter, Expedition, Story } from '../expedition.ts'
 
 import { EchoBeats } from '../echo-beats.ts'
 import { teach } from './second-step.ts'
-import { exhibition } from './exhibition.ts'
+import { exhibition,repeatExhibition } from './exhibition.ts'
 import { FirstCall,forestEntry,stops,sunrise } from './first-call.ts'
-const clues=['長按出拳再放開，敲響樹洞的鐘','在溪畔的鐘邊靜立兩秒','跳起後出拳，震響樹冠的鐘']
-const practice=['出一拳','閃避一次','跳起後出拳，落地重擊']
+const clues=live(()=>[t('hollowHint'),t('brookHint'),t('crownHint')])
+const practice=live(()=>[t('punchOnce'),t('dodgeOnce'),t('slam')])
 const punch=['jab','cross','wheel','rise','heavy']
 function forest(r:Expedition):Story{
   const g=r.g,m=g.motor,f=g.fight
@@ -20,7 +22,7 @@ function forest(r:Expedition):Story{
   r.friend('rooster',()=>sunrise(r))
   const stones=stops.map((id,i)=>{
     const stone=listeningStone(i)
-    const p=r.spot(id,'讀取刻痕',()=>r.notice(clues[i]),stone,()=>!r.has(id),1.62,3.24)
+    const p=r.spot(id,()=>t('readMarks'),()=>r.notice(clues[i]),stone,()=>!r.has(id),1.62,3.24)
     p.root.rotation.y=[1.08,.24,-.31][i]
     if(r.has(id))stone.sound(-9)
     return stone
@@ -31,35 +33,36 @@ function forest(r:Expedition):Story{
     stone.sound(g.elapsed)
     g.audio.play('bell',0,1,[.75,1,1.5][i])
     g.effects.burst('bell',r.get(id).root.position,0,1.13,stone.tone)
-    r.award(id,12,'早安　'+(notes()+1)+' / 3')
+    r.award(id,12,t('greetings',{count:notes()+1}))
   }
   const wind=breezeGate(),launch=dial(1.89,0xf7e8ad,8)
   launch.set(1)
-  const brink=r.spot('brink','迎風站好',()=>{
+  r.spot('brink',()=>r.complete?t('findMinutes'):t('faceWind'),()=>{
     if(r.complete)return morning.offer()
-    if(!r.travelling('rooster'))return r.notice('先邀奶雞同行。')
+    if(!r.travelling('rooster'))return r.notice(t('bringRooster'))
     g.camera.reset(0)
     m.facing=Math.PI
-    r.notice('向前跑，跳起後一直按住跳躍，穿過對岸的羽環。')
+    r.notice(t('runAndGlide'))
   },{root:new T.Group().add(launch.root),update:launch.update},()=>r.complete?morning.available():r.joined('rooster')&&!r.has('soar'),.52,3.1)
   const morning=dawn(r)
-  r.spot('drift','觀察羽環',()=>r.notice('從南岸的乘風崖起跳，帶著奶雞滑翔。'),wind,()=>!r.has('soar'),2.35)
+  r.spot('drift',()=>t('inspectRing'),()=>r.notice(t('otherBank')),wind,()=>!r.has('soar'),2.35)
   g.camera.forget(wind.root)
   r.friend('trickster',()=>exhibition(r))
   const trap=knot(),green=trap.root
   trap.ring.set(1)
-  r.spot('snare','讀展覽說明',()=>r.notice('把巡邏獸引入綠圈，或跳起後出拳震動地面。'),trap,()=>r.has('exhibit')&&!r.has('sprung'),.68)
+  r.spot('snare',()=>t('showGuide'),()=>r.notice(t('snareHint')),trap,()=>r.has('exhibit')&&!r.has('sprung'),.68)
+  const jury=repeatExhibition(r)
   function spring(critic=false){
     if(!r.has('exhibit')||r.has('sprung'))return
     if(critic)r.mark('critic')
     g.party.powers.spring(green.position)
-    r.award('sprung',16,'個展　·　到場一名')
+    r.award('sprung',16,t('attendance'))
   }
   const demonstration=new EchoBeats()
   const tiny=r.friend('little',()=>teach(r,demonstration,setLesson))
   let count=0,rest=0,flight=0,fromEdge=false,echo=0,beat=0
   const steps=dial(3.26,0xffda73,9)
-  const mat=r.spot('mimic','看動作順序',()=>r.notice('出拳　→　閃避　→　跳起後出拳'),{root:new T.Group().add(steps.root),update:steps.update},
+  const mat=r.spot('mimic',()=>t('seeMoves'),()=>r.notice(t('moves')),{root:new T.Group().add(steps.root),update:steps.update},
     ()=>r.has('class')&&!r.has('lesson'),.35,3.28)
   g.camera.forget(mat.root)
   const setLesson=()=>{
@@ -79,31 +82,30 @@ function forest(r:Expedition):Story{
     steps.set(count/3)
     g.audio.play('chime',0,.78,.84+count*.22)
     g.effects.burst('shock',tiny.root.position,0,.67,0xffed83)
-    if(count===3)r.award('lesson',19,'學會了　·　回聲拳')
-    else {r.notice('下一個動作　·　'+practice[count]);r.refresh();g.status()}
+    if(count===3)r.award('lesson',19,t('echoPunch'))
+    else {r.notice(t('nextMove',{move:practice[count]}));r.refresh();g.status()}
   }
   return {
     arrival:()=>new FirstCall(r),
     objective(){
-      if(!r.has('heard')&&notes()<3)return ['看看沒出聲的奶雞','rooster']
+      if(!r.has('heard')&&notes()<3)return [t('silentRooster'),'rooster']
       const i=stops.findIndex(k=>!r.has(k))
-      if(i>=0)return [clues[i]+'　'+notes()+'/3',stops[i]]
-      if(!r.joined('rooster'))return ['帶三聲早安回去找奶雞','rooster']
+      if(i>=0)return [t('bellGoal',{clue:clues[i],count:notes()}),stops[i]]
+      if(!r.joined('rooster'))return [t('returnCalls'),'rooster']
       if(!r.has('soar')){
-        if(!r.travelling('rooster'))return ['邀奶雞同行，乘風滑翔','brink','rooster']
-        return fromEdge?['按住跳躍，滑翔穿過羽環','drift']:['從乘風崖跳起，按住跳躍滑翔','brink']
+        if(!r.travelling('rooster'))return [t('glideTogether'),'brink','rooster']
+        return fromEdge?[t('glideThrough'),'drift']:[t('glideFromCliff'),'brink']
       }
-      if(!r.has('exhibit'))return ['探訪浮葉灣的奶屎','trickster']
-      if(!r.has('sprung'))return ['引獸入圈，或跳起出拳震動展品','snare']
-      if(!r.joined('trickster'))return ['向奶屎發表感想','trickster']
-      if(!r.has('class'))return ['找出在和回音吵架的小奶蛙','little']
-      if(!r.has('lesson'))return ['在圓坪'+practice[count]+'　'+count+'/3','mimic']
-      if(!r.joined('little'))return ['聽聽小奶蛙的發現','little']
+      if(!r.has('exhibit'))return [t('visitArtist'),'trickster']
+      if(!r.has('sprung'))return [t('springTrap'),'snare']
+      if(!r.joined('trickster'))return [t('giveReview'),'trickster']
+      if(!r.has('class'))return [t('findLittle'),'little']
+      if(!r.has('lesson'))return [t('practiceGoal',{move:practice[count],count}),'mimic']
+      if(!r.joined('little'))return [t('hearLittle'),'little']
     },
     coda:morning.coda,record:morning.record,
-    refresh(){if(r.complete)brink.label='找回八分鐘'},
     event(action){
-      if(action==='jump')morning.jump()
+      if(action==='jump'){morning.jump();jury.jump()}
       if(action==='heavy'&&r.range('hollow')<4.24)sound(0)
       if(action==='air'){
         if(r.range('crown')<4.23)sound(2)
@@ -117,6 +119,7 @@ function forest(r:Expedition):Story{
     },
     step(dt){
       morning.step(dt)
+      jury.step(dt)
       if(!r.has('brook')){
         rest=r.range('brook')<2.98&&m.speed<.21&&m.grounded&&!m.roll?rest+dt:0
         stones[1].ring.set(rest/2)
@@ -126,7 +129,7 @@ function forest(r:Expedition):Story{
         if(m.gliding)flight+=dt
         if(flight>.44&&r.range('drift')<3.25&&Math.abs(m.position.y-wind.root.position.y-3.21)<2.72){
           g.effects.burst('petals',m.position,0,1.26,0xfff1ba)
-          fromEdge=false;r.award('soar',24,'隨風過溪')
+          fromEdge=false;r.award('soar',24,t('crossCreek'))
         }else if(m.grounded){fromEdge=false;r.refresh();g.status()}
       }
       if(r.has('exhibit')&&!r.has('sprung')&&f.foes.some(e=>e.alive&&distance(e.position,green.position)<2.51))spring(true)
@@ -159,24 +162,24 @@ function forest(r:Expedition):Story{
   }
 }
 
-export const chapter:Chapter={
-  id:1,keepsake:tableCorner,start:'rooster',title:'林間的第一聲',
+export const chapter=live<Chapter>(()=>({
+  id:1,keepsake:tableCorner,start:'rooster',title:t('chapterTitle'),
   intro:forestEntry,
   boss:[
-    prose('月棲之印','你以為有兩個月亮。剛才有一個閉起來了。','boss'),
-    prose('霧林角鴞','第二聲會把你吸過去。跳起來，或趁回音還沒到就閃開。','boss'),
+    prose(t('moonSeal'),t('twoMoons'),'boss'),
+    prose(t('owl'),t('secondCall'),'boss'),
   ],
   outro:[
-    prose('遲到的早安','掉下來一塊桌角。上面有十七個名字。','prop'),
-    line('frog','我家的。去年過年刻的。沒人要坐這邊。','hero'),
-    prose('桌角','背面黏著一雙小筷子。兩根都刻著「奶蛙」。','prop'),
-    line('frog','七年前被白河沖走那雙。飯粒還黏著。','hero'),
-    prose('白河上游','筷子裡掉出一粒粉紅色的沙。往上游走，還能聽到繩子繃緊的聲音。','far'),
+    prose(t('lateMorning'),t('fallenCorner'),'prop'),
+    line('frog',t('familyTable'),'hero'),
+    prose(t('tableCorner'),t('chopsticks'),'prop'),
+    line('frog',t('washedAway'),'hero'),
+    prose(t('upstream'),t('pinkGrain'),'far'),
   ],
   memories:[
-    '你對著樹洞打了個哈欠。它沒還你。過一陣子，隔壁那棵打了。',
-    '螺殼響了七年。接起來，對方問：「現在方便講話嗎？」',
-    '角鴞的值夜簿。最後一行寫著「今早有兩個日出。我只領一份薪水。」底下蓋了兩次章。',
+    t('yawn'),
+    t('phoneShell'),
+    t('nightLog'),
   ],
   play:forest,
-}
+}))

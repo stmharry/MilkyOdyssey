@@ -4,21 +4,28 @@ import { tint } from '../../../art/mesh.ts'
 import { mix } from '../../../engine/math.ts'
 import type { Pair } from '../../region.ts'
 import type { Pass } from './pass.ts'
+import { halo, lamplight } from './lantern.ts'
 import { drift, icicle } from './ice.ts'
 
 const ink=0x212f4d,wood=0x662431,red=0xc73529,scarlet=0xf45c3d,gold=0xffbc5a
 const brass=0xb87536,light=0xffda88,stone=0x596881,ice=0xafd8f8,snow=0xfff9ed
 
-export function lantern({body:b,glow:g,land,solid,rng:r}:Pass,x:number,z:number){
+export function lantern({body:b,glow:g,light:lamps,land,solid,rng:r}:Pass,x:number,z:number){
   const y=land.ground(x,z)-r(0,.37)
-  b.stack(x,z,[[y-.69,.46,ink],[y+.3,.38,stone],[y+.39,.26,ink],[y+.86,.21,stone],
+  b.stack(x,z,[[y-.69,.46,ink],[y+.3,.38,stone],[y+.39,.26,ink],
+    [y+.63,.23,0x35546b],[y+.69,.245,brass],[y+.86,.21,stone],
     [y+.96,.44,stone],[y+1.06,.4,snow],[y+1.09,.28,wood]],6)
   // Amber paper darkens at the frame, brightest just above the wick.
   g.stack(x,z,[[y+1.075,.28,0xb64921],[y+1.18,.276,0xffb846],
     [y+1.32,.268,0xfff4b3],[y+1.49,.257,light],[y+1.605,.25,0xcb5c27]],6)
-  for(let i=0;i<6;i++)b.pillar(around(TAU*i/6,.27,y+1.34,x,z),.036,.036,.56,ink,4)
+  // The mounting rings close the ends of each slender mullion.
+  for(let i=0;i<6;i++){
+    const [u,,v]=around(TAU*i/6,.27,y,x,z)
+    b.stack(u,v,[[y+1.06,.036,ink],[y+1.62,.036,ink]],4)
+  }
   b.stack(x,z,[[y+1.57,.28,wood],[y+1.62,.56,ink],[y+1.69,.57,ice],
     [y+1.77,.54,snow],[y+1.97,.2,snow],[y+2,.09,gold],[y+2.22,.003,gold]],6)
+  lamplight(lamps,land,x,y+1.34,z)
   drift(b,x,y+.09,z,.76,.32)
   solid(x,z,y-.45,2.53,.77)
 }
@@ -99,6 +106,7 @@ export function pavilion(p:Pass,x:number,z:number,tower:boolean){
       b.box([x+s*2.65,base+1.51,z],[.3,.14,3.86],red)
       b.box([x+s*2.65,base+1.62,z],[.32,.1,3.9],snow)
       solid(x+s*2.65,z,base-.4,2,.25,3.8)
+      halo(p.light,x+s*1.48,base+2.33,z-1.8,2.5)
       g.box([x+s*1.48,base+2.33,z-1.96],[1.33,1.72,.05],light)
       for(let j=-2;j<=2;j++)b.box([x+s*1.48+.29*j,base+2.33,z-1.9],[.058,1.82,.08],wood)
       for(const j of [-1,1])b.box([x+s*1.48,base+2.33+j*.39,z-1.89],[1.41,.06,.08],red)

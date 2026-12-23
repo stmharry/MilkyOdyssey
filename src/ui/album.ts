@@ -1,3 +1,5 @@
+import { live } from '../i18n/core.ts'
+import { t } from '../i18n/shop.ts'
 import { Studio } from '../art/studio.ts'
 import { bondLevel, souls } from '../game/souls.ts'
 import { fieldKits, names, roles, type Role } from '../game/roster.ts'
@@ -6,14 +8,14 @@ import { el, round } from './shell.ts'
 import { icon } from './icons.ts'
 import './album.css'
 
-const questions:Record<Role,string>={
-  frog:'吐司要切嗎？',egg:'可以換班了嗎？',dog:'這次忍得住嗎？',
-  rooster:'在等誰？',fish:'水溫怎樣？',sigma:'需要幫忙嗎？',
-  trickster:'頭上那根是？',veil:'帽子合頭嗎？',mouse:'所以多少錢？',
-  little:'怎麼不走了？',bean:'跑這麼快幹嘛？',powder:'有聽到嗎？',
-  cat:'杯子呢？',rabbit:'誰去開門？',soy:'還好嗎？',
-  tea:'誰排第一個？',bottle:'脈搏怎麼樣？',
-}
+const questions=live<Record<Role,string>>(()=>({
+  frog:t('frogQuestion'),egg:t('eggQuestion'),dog:t('dogQuestion'),
+  rooster:t('roosterQuestion'),fish:t('fishQuestion'),sigma:t('sigmaQuestion'),
+  trickster:t('tricksterQuestion'),veil:t('veilQuestion'),mouse:t('mouseQuestion'),
+  little:t('littleQuestion'),bean:t('beanQuestion'),powder:t('powderQuestion'),
+  cat:t('catQuestion'),rabbit:t('rabbitQuestion'),soy:t('soyQuestion'),
+  tea:t('teaQuestion'),bottle:t('bottleQuestion'),
+}))
 
 export class Album {
   studio?:Studio
@@ -30,27 +32,27 @@ export class Album {
     const trait=souls[role]
     const i=s.party.indexOf(role),n=s.party.length
     const stars=bondLevel(s,role)
-    const mark=s.lead===role?'領隊':s.partner===role?'同行':'在村裡'
-    const turn=(next:boolean)=>round('party:'+s.party[(i+n+(next?1:-1))%n],next?'下一位':'上一位',next?'arrow':'back')
+    const mark=s.lead===role?t('leadMark'):s.partner===role?t('partnerMark'):t('inVillage')
+    const turn=(next:boolean)=>round('party:'+s.party[(i+n+(next?1:-1))%n],next?t('nextMember'):t('prevMember'),next?'arrow':'back')
     const action=(slot:'lead'|'partner',label:string,now:string)=>
       `<button data-do="pick:${slot}:${role}" ${n<=1||s[slot]===role?'disabled':''}>${icon(s[slot]===role?'check':slot==='lead'?'star':'partner')} ${s[slot]===role?now:label}</button>`
-    const bond=`<span class="hearts" aria-label="羈絆 ${stars} 級">${Array.from({length:5},(_,k)=>`<i class="${k<stars?'filled':''}">${icon('heart')}</i>`).join('')}</span>`
+    const bond=`<span class="hearts" aria-label="${t('bondRank',{stars})}">${Array.from({length:5},(_,k)=>`<i class="${k<stars?'filled':''}">${icon('heart')}</i>`).join('')}</span>`
     const kit=fieldKits[role],worn=s.kits.includes(role)
     this.useStudio().show(role,undefined,-1,worn)
     g.audio.voice(role)
     g.ui.panel('party',names[role],trait.epithet,`
       <div class="albumTools">${n>1?turn(false):''}<span>${mark}<span class="albumNumber">${i+1} / ${n}</span></span>${bond}${n>1?turn(true):''}</div>
-      <div class="enlist">${action('lead','設為領隊','目前領隊')}${action('partner','邀請同行','正在同行')}</div>
+      <div class="enlist">${action('lead',t('makeLead'),t('currentLead'))}${action('partner',t('makePartner'),t('currentPartner'))}</div>
       <article class="entry">
-        ${kit?`<button class="fieldKit" data-do="kit:${role}" aria-pressed="${worn}">${icon(worn?'check':'diamond')} ${kit}　·　${worn?'收起':'帶上'}</button>
-          ${worn&&role===s.lead&&s.gear[2]?'<p class="dim">領隊穿著衣裝時，行囊會暫時收起。</p>':''}`:''}
+        ${kit?`<button class="fieldKit" data-do="kit:${role}" aria-pressed="${worn}">${icon(worn?'check':'diamond')} ${t('kitLabel',{kit,action:worn?t('stow'):t('bring')})}</button>
+          ${worn&&role===s.lead&&s.gear[2]?`<p class="dim">${t('kitHidden')}</p>`:''}`:''}
         <h3>${icon('skill')} ${trait.skill}</h3>
         <p>${trait.use}</p>
         <p class="bio">${trait.about}</p>
-        ${stars>=2?`<blockquote>${questions[role]}「${trait.remark}」</blockquote>`:`<p class="dim">${questions[role]}（羈絆兩顆心看回答）</p>`}
+        ${stars>=2?`<blockquote>${t('reply',{question:questions[role],answer:trait.remark})}</blockquote>`:`<p class="dim">${t('unanswered',{question:questions[role]})}</p>`}
       </article>
       <div class="portraits">${s.party.map(k=>`<button class="${role===k?'current':''}" data-do="party:${k}">${names[k]}</button>`).join('')}</div>
-      <p class="dim">已相聚　${n} / ${roles.length}　·　拖曳角色轉動視角</p>
+      <p class="dim">${t('reunited',{n,total:roles.length})}</p>
     `,'menu')
     this.draw(.016)
   }

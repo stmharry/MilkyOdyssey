@@ -60,14 +60,26 @@ export function lake():Prop{
   const surface=new T.PlaneGeometry(32,29).rotateX(-Math.PI/2)
   const t={value:0}
   const sheet=new T.Mesh(surface,new ScenicMaterial({
-    uniforms:{clock:t,atlas:{value:noiseAtlas()}},
+    lights:true,
+    uniforms:{...T.UniformsUtils.clone(T.UniformsLib.lights),clock:t,atlas:{value:noiseAtlas()}},
     vertexShader:`
+      #include <common>
+      #include <shadowmap_pars_vertex>
       varying vec3 p;
       void main(){
-        p=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        vec4 worldPosition=modelMatrix*vec4(position,1.);
+        vec4 mvPosition=viewMatrix*worldPosition;
+        vec3 transformedNormal=normalMatrix*normal;
+        #include <shadowmap_vertex>
+        p=worldPosition.xyz;
+        gl_Position=projectionMatrix*mvPosition;
       }`,
     fragmentShader:`
+      #include <common>
+      #include <bsdfs>
+      #include <lights_pars_begin>
+      #include <shadowmap_pars_fragment>
+      #include <shadowmask_pars_fragment>
       uniform sampler2D atlas;
       uniform float clock;
       varying vec3 p;
@@ -83,16 +95,28 @@ export function lake():Prop{
         float shelf=smoothstep(6.1,9.4,length(shore)+body.r*1.7+grain.b*.46);
         float frost=smoothstep(.58,.91,body.r+grain.b*.09+shelf*.19+.09*(dust.r-.5));
         float rim=pow(1.-max(0.,eye.y),3.);
-        vec3 glass=mix(vec3(.035,.235,.42),vec3(.23,.697,.807),body.r*.91+shelf*.09);
-        glass=mix(glass,vec3(.812,.952,.98),frost*.43+grain.r*.11+shelf*.24);
-        glass=mix(glass,vec3(.98,.875,.831),rim*.37);
+        vec3 glass=mix(vec3(.026,.18,.32),vec3(.19,.6,.76),body.r*.91+shelf*.09);
+        glass=mix(glass,vec3(.812,.952,.98),frost*.24+grain.r*.09+shelf*.22);
+        glass=mix(glass,vec3(.98,.875,.831),rim*.26);
         float crust=smoothstep(.54,.8,dust.r+.23*grain.b);
         glass+=vec3(.081,.092,.097)*crust*(frost+.52*shelf+.26);
         float glint=pow(max(0.,dot(eye,normalize(vec3(-.5,.286,.94)))),21.);
         glass+=vec3(1.,.93,.85)*glint*(.071+.247*smoothstep(.59,.84,grain.g+body.a*.18+.06*sin(clock+31.*body.r)));
+        // Long cloudy inclusions sit below the brittle surface fractures.
+        // As the eye moves, trapped air slides under the top sheet.
+        vec2 below=streak+eye.xz*(.36-.17*body.g);
+        vec4 air=texture2D(atlas,below*vec2(.056,.32)+.061*body.gb);
+        float vein=1.-smoothstep(.003,.047,abs(air.g+.093*dust.r-.59));
+        float eddy=smoothstep(.48,.77,air.r+.13*grain.b);
+        float fringe=smoothstep(9.46,11.94,length(shore)+.66*air.r+.58*dust.b);
+        glass+=vec3(.13,.29,.27)*(.43*eddy+.29*vein*(1.-eddy));
+        glass=mix(glass,vec3(.84,.93,1.),fringe*(.37+.51*grain.g));
+        // Let passing feet and the ridge interrupt the reflected sky.
+        glass*=mix(vec3(.69,.81,.91),vec3(1.),getShadowMask());
         gl_FragColor=vec4(glass,1.);
       }`,
   }))
+  sheet.receiveShadow=true
   sheet.position.set(1.5,level,11)
   root.add(sheet,cracks)
   return {root,update:time=>{t.value=time}}

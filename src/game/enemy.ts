@@ -1,3 +1,5 @@
+import { t } from '../i18n/battle.ts'
+import { live } from '../i18n/core.ts'
 import * as T from 'three'
 import { Refrain } from './refrain.ts'
 import { Warning } from '../art/battle.ts'
@@ -9,7 +11,7 @@ import { inside, evadeWindow, attacks, guardFor, hpFor, nextPattern, type Patter
 import type { Combat } from './combat.ts'
 
 export type EnemyState='idle'|'chase'|'wind'|'strike'|'recover'|'exposed'|'rage'|'dead'
-const labels={scout:'裂盞',brute:'石舂',caster:'燭魘',boss:''}
+const labels=live(()=>({scout:t('scout'),brute:t('brute'),caster:t('caster'),boss:''}))
 
 export class Enemy {
   state:EnemyState='idle'
@@ -141,7 +143,7 @@ export class Enemy {
       this.phase=2;this.guard=this.maxGuard
       this.transition('rage',1.31)
       f.game.effects.burst('bell',this.position,this.yaw,2.7)
-      f.game.audio.play('roar');f.signal('第二式　·　回鳴',1.73)
+      f.game.audio.play('roar');f.signal(t('secondForm'),1.73)
       f.game.camera.shake=.12
     }else if(vulnerable){
       if(finisher){
@@ -153,7 +155,7 @@ export class Enemy {
       if(!this.guard) {
         this.interrupt(this.boss?2.24:1.59)
         f.soundAt('break',this.position)
-        f.signal('破勢　·　靠近按攻擊使出終結技',1.68)
+        f.signal(t('guardBreak'),1.68)
       }else if(this.state==='idle')this.transition('chase')
     }
     return previous-this.health
@@ -259,7 +261,7 @@ export class Enemy {
           if(this.kind==='scout'&&this.missedBite&&this.guard>1){
             this.guard=1
             this.hurt=.142
-            f.float(this.position,'咬到舌頭','hurt',this.top+.55)
+            f.float(this.position,t('bitTongue'),'hurt',this.top+.55)
           }
         }
         break

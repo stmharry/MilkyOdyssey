@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {locale} from '../../i18n/core.ts'
 import {mix,random,smooth,TAU} from '../../engine/math.ts'
 import type { Point } from '../mesh.ts'
 import type {Cut} from '../../game/keepsake.ts'
@@ -12,14 +13,33 @@ type Paint=(p:Pen)=>void
 export function pigment(draw:Paint,w=1024,h=512){
   const page=document.createElement('canvas')
   page.width=w;page.height=h
-  const pen=page.getContext('2d')!
-  pen.save();pen.scale(w/1024,h/512)
-  draw(pen)
-  pen.restore()
+  paint(page,draw)
   const map=new T.CanvasTexture(page)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   return map
+}
+
+function paint(page:HTMLCanvasElement,draw:Paint){
+  const pen=page.getContext('2d')!,{width:w,height:h}=page
+  pen.save();pen.scale(w/1024,h/512)
+  draw(pen)
+  pen.restore()
+}
+
+// Refresh only the ink on an already open keepsake. The postcard's moving
+// reveal, for example, must keep its current UVs when the language changes.
+export function inscription(draw:Paint,w=1024,h=512){
+  const map=pigment(draw,w,h)
+  let language=locale()
+  return {map,refresh(){
+    if(language===locale())return
+    language=locale()
+    const page=map.image as HTMLCanvasElement
+    page.getContext('2d')!.clearRect(0,0,w,h)
+    paint(page,draw)
+    map.needsUpdate=true
+  }}
 }
 
 export function ink(p:Pen,text:string,x:number,y:number,size:number,color:string,width=1000,angle=0){
@@ -30,6 +50,21 @@ export function ink(p:Pen,text:string,x:number,y:number,size:number,color:string
   p.fillText(text,0,0,width)
   p.restore()
 }
+// Keep the original Song lettering for Chinese. Fit the actual Latin
+// glyphs before drawing, so a long word retains its stroke proportions.
+export function label(p:Pen,text:string,x:number,y:number,size:number,color:string,width=1000,angle=0){
+  if(locale()!=='en')return ink(p,text,x,y,size,color,width,angle)
+  p.save();p.translate(x,y);p.rotate(angle)
+  const font=(n:number)=>'bold '+n+'px Georgia, serif'
+  p.font=font(size)
+  const span=p.measureText(text).width
+  if(span>width)p.font=font(size*width/span)
+  p.textAlign='center';p.textBaseline='middle'
+  p.fillStyle=color
+  p.fillText(text,0,0,width)
+  p.restore()
+}
+
 export function stamp(p:Pen,name:string,x:number,y:number,w:number,tilt=.08){
   p.save();p.translate(x,y);p.rotate(tilt)
   const red='#a93922'
@@ -88,7 +123,7 @@ export function tablet(w:number,h:number,d:number,edge:number,
   body.castShadow=body.receiveShadow=true
   leaf.add(body)
   const pages=[front,back].map((draw,i)=>{
-    const map=pigment(draw)
+    const page=inscription(draw),{map}=page
     const g=new T.ShapeGeometry(face(i?-1:1))
     const {position:p,uv}=g.attributes
     for(let j=0;j<p.count;j++)uv.setXY(j,p.getX(j)/w+.5,p.getY(j)/h+.5)
@@ -98,10 +133,11 @@ export function tablet(w:number,h:number,d:number,edge:number,
     card.position.z=(i?-1:1)*(d*.5+bevel+.0007)
     if(i)card.rotation.x=Math.PI
     leaf.add(card)
-    return map
+    return page
   })
   const grip:Point=[w*.5-.064,0,-.12]
   function turn(shot:number,t:number,still:boolean){
+    for(const page of pages)page.refresh()
     // Toss, then catch. Turning a thin page about its centre without
     // the small arc drove its trailing edge through both palms.
     const u=shot===2&&!still?Math.min(1,Math.max(0,(t-.082)/.801)):0
@@ -114,7 +150,7 @@ export function tablet(w:number,h:number,d:number,edge:number,
     hinge.rotation.set(-1.254+b*.076,Math.PI,-.005+.003*b,'YXZ')
     leaf.rotation.x=Math.PI*opening(shot,t)
   }
-  return {item,leaf,grip,turn,dispose:()=>pages.forEach(p=>p.dispose())}
+  return {item,leaf,grip,turn,dispose:()=>pages.forEach(p=>p.map.dispose())}
 }
 
 const opening=(shot:number,t:number)=>shot<=1?0:shot===2?smooth(.082,.883,t):1

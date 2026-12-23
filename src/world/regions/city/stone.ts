@@ -4,6 +4,7 @@ import { around, Craft, cos, finish, PI, random, sin, TAU, type Point } from '..
 import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { Masonry, Watchtowers } from './masonry.ts'
+import { ferry, inlay } from './waterfront.ts'
 import { clockTower } from './clock.ts'
 
 const bone=0xffe7c8,ash=0x98b5c4,shadow=0x375773,slate=0x19394e
@@ -71,7 +72,7 @@ function rotunda(b:Craft,l:Craft,x:number,z:number,r:number,y:number) {
         b.quad(m,m+1,m+5,m+4)
       }
     }
-    if(litBay(i,y))l.box(around(a,r,y-1.53,x,z),[r*.113,1.29,.072],lit,[0,a,0])
+    if(litBay(i,y))inlay(l,around(a,r+.036,y-1.53,x,z),a,r*.113,1.29,lit)
     if(!far) {
       b.box(around(a,r,y-.83,x,z),[.28,.28,.14],brass,[0,a,.785])
       b.box(around(a,r,y-2.5,x,z),[r*.41,.17,.31],green,[0,a,0])
@@ -137,7 +138,7 @@ function gauge(b:Craft,x:number,z:number,side:number){
   b.box([x,.54,z+.452],[.23,1.93,.067],slate)
   for(let i=-2;i<=7;i++){
     const w=i%3?.113:.207
-    b.box([x+side*(.104-w*.5),.195*i,z+.49],[w,.049,.02],i%3?bone:brass)
+    inlay(b,[x+side*(.104-w*.5),.195*i,z+.5],0,w,.049,i%3?bone:brass)
   }
   const rope:[number,number,number,number][]=[]
   for(let i=0;i<=28;i++){
@@ -348,6 +349,7 @@ export function city(land:Land,walls:Wall[]):Prop[]{
   for(const [x,z,r,y] of domes){
     rotunda(b,l,x,z,r,y)
     walls.push({x,z,y:(y-6+r)/2,width:r*2.1,depth:r*2.1,height:y+6+r,round:true})
+    if(x===14)ferry(b,l,x,z,y)
     if(x===14||x===-17.6)ribs(b,walls,x,z,r,y)
   }
   for(const [x,z,r,y,left,right] of arches)arcade(b,l,land,walls,x,z,r,y,left,right)

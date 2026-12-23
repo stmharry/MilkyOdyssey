@@ -1,3 +1,4 @@
+import {t} from '../i18n/family.ts'
 import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
 import { disposeTree, MeshBuilder } from '../art/mesh.ts'
@@ -75,6 +76,8 @@ function furniture(){
   return b.mesh(new T.MeshStandardMaterial({vertexColors:true}))
 }
 
+interface FeastLine extends Line {hands?:'compare'|'offer'}
+
 class AllTogether implements Stage{
   readonly music='ending'
   private cast=new T.Group()
@@ -99,10 +102,10 @@ class AllTogether implements Stage{
     root.add(this.cast)
     this.cast.add(furniture())
   }
-  frame(c:T.PerspectiveCamera,l:Line,dt:number,age:number,reduced:boolean,framing:Framing){
+  frame(c:T.PerspectiveCamera,l:FeastLine,dt:number,age:number,reduced:boolean,framing:Framing){
     const {eye,at,cast,family}=this
     const settle=reduced?1:1-Math.exp(-age*3.82)
-    const reach=l.who==='兩隻手'||l.say==='這雙長的，給你。'
+    const reach=!!l.hands
     for(const {actor,role,reach:offer} of family){
       const speaking=l.actor===role
       const brothers=role==='frog'||role==='sigma'
@@ -120,7 +123,7 @@ class AllTogether implements Stage{
     const drift=reduced?0:.27*Math.exp(-age*.594)
     const speaker=family.find(p=>p.role===l.actor)
     const portrait=c.aspect<1.22
-    if(l.who==='兩隻手'){
+    if(l.hands==='compare'){
       eye.set(-.18,1.944,.744+drift)
       at.set(.012,1.195,-.977)
       c.fov=portrait?61:36
@@ -163,32 +166,32 @@ export function celebrate(r:Expedition,table:ReturnType<typeof banquet>){
   const g=r.g,heard=r.has('meal')
   const choice=r.has('five')
   g.director.stage=new AllTogether(table.root)
-  const lines:Line[]=[
-    prose('曙光花庭　｜　第十八雙筷子','十七個人。沒有人肯先坐。'),
-    line('egg','我想請教一個問題。'),
-    line('frog','你說。'),
-    line('egg','還有人在等什麼人嗎？'),
-    line('dog',r.state.flags.includes('kneel')?'汪。':'汪！'),
-    line('mouse','應該還有一位。你訂了十八雙筷子。'),
-    prose('桌子中間','兩雙筷子，一長一短。都刻著「奶蛙」。短的那雙，尾端有被河石磕過的痕跡。','prop'),
-    line('sigma','小時候那雙，我替你撿回來了。'),
-    line('sigma','又訂了一雙長的。我想，你長大了，手也應該長大了。'),
-    line('frog','伸手。'),
-    prose('兩隻手','七年，只有一隻手長大了。','prop'),
-    line('frog','這雙長的，給你。'),
-    line('sigma','可是，都寫了你的名字。'),
-    line('frog','那你記得，明天還我。'),
-    line('sigma','……明天？'),
-    line('frog',choice?'嗯。明天可以再睡五分鐘。':'嗯。明天換我叫你起床。'),
-    line('egg',r.state.flags.includes('post')?'郵差已經下班了。奶狗，今天可以不用去找誰了。':'我要把假單收回來了。'),
-    line('dog','汪。'),
-    prose('第二天　｜　奶蛙傳說',choice?'奶蛙早起了五分鐘。牠把鐘往遠處挪了挪，讓弟弟多睡一會兒。':'奶蛙起得很早。喊到第十七個名字的時候，白河已經清了。','far'),
-    prose('明天見','七個早晨，終於連在了一起。','far'),
+  const lines:FeastLine[]=[
+    prose(t('feastTitle'),t('feastStand')),
+    line('egg',t('feastQuestion')),
+    line('frog',t('feastGoOn')),
+    line('egg',t('feastWait')),
+    line('dog',r.state.flags.includes('kneel')?t('barkFlat'):t('bark')),
+    line('mouse',t('feastOrder')),
+    prose(t('feastCenter'),t('feastEngraving'),'prop'),
+    line('sigma',t('feastFound')),
+    line('sigma',t('feastLong')),
+    line('frog',t('feastReach')),
+    {...prose(t('feastHands'),t('feastYears'),'prop'),hands:'compare'},
+    {...line('frog',t('feastOffer')),hands:'offer'},
+    line('sigma',t('feastName')),
+    line('frog',t('feastReturn')),
+    line('sigma',t('feastTomorrow')),
+    line('frog',choice?t('feastFive'):t('feastWake')),
+    line('egg',r.state.flags.includes('post')?t('feastOffDuty'):t('feastLeave')),
+    line('dog',t('barkFlat')),
+    prose(t('feastNextDay'),choice?t('feastClock'):t('feastRiver'),'far'),
+    prose(t('feastFarewell'),t('feastMornings'),'far'),
   ]
   r.say('feast',lines,()=>{
-    if(heard){r.notice('明天見。');return}
+    if(heard){r.notice(t('feastReplay'));return}
     for(const id of g.saveData.party)g.party.gain(3,id)
-    r.award('meal',180,'全家到齊　·　明日之書已開啟')
+    r.award('meal',180,t('feastReward'))
     g.audio.play('win')
   })
 }

@@ -1,7 +1,9 @@
+import {locale} from '../../i18n/core.ts'
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { random,smooth,TAU } from '../../engine/math.ts'
 import type { Find } from '../../game/keepsake.ts'
-import { fibre,ink,pigment,reading,shine,stamp,tablet,type Pen } from './leaf.ts'
+import { fibre,label,inscription,reading,shine,stamp,tablet,type Pen } from './leaf.ts'
 
 const red='#ad3929',blue='#214955',black='#252433'
 function letter(p:Pen){
@@ -66,7 +68,7 @@ function scene(p:Pen,draw:boolean){
   p.fillStyle='#7c523ca3';p.fillRect(565,78,3,343)
   if(draw)seats(p)
   else{
-    ink(p,'我醒了',301,225,127,blue,397,-.063)
+    label(p,t('awake'),301,225,127,blue,397,-.063)
     p.save();p.translate(216,333);p.rotate(-.09)
     p.fillStyle=blue;p.fillRect(0,0,228,5)
     p.restore()
@@ -83,9 +85,12 @@ function scene(p:Pen,draw:boolean){
     p.beginPath();p.arc(-76+19*i,-82,5,0,TAU);p.fill()
   }
   p.restore()
-  stamp(p,'松風',733,164,83,-.129)
-  ink(p,'收件人',699,293,43,blue)
-  ink(p,'弟',838,354,152,black,200,.069)
+  stamp(p,t('pineSeal'),733,164,83,-.129)
+  label(p,t('recipient'),699,293,43,blue)
+  if(locale()==='en'){
+    const words=t('younger').split(' ')
+    for(const [i,word] of words.entries())label(p,word,838,324+62*i,62,black,248,.069)
+  }else label(p,t('younger'),838,354,152,black,200,.069)
   const rng=random(2928)
   for(let i=0;i<127;i++){
     const x=rng(656,798),y=353+14*Math.sin(x*.065)+rng(-14,19)
@@ -101,8 +106,8 @@ function address(p:Pen){
   letter(p)
   p.strokeStyle='#90592e8c';p.lineWidth=3
   for(const y of [147,247,357]){p.beginPath();p.moveTo(88,y);p.lineTo(931,y);p.stroke()}
-  ink(p,'給　哥',184,99,55,blue,212,.022)
-  stamp(p,'回郵',827,406,84,-.108)
+  label(p,t('older'),184,99,55,blue,212,.022)
+  stamp(p,t('replySeal'),827,406,84,-.108)
   for(let i=0;i<6;i++)shine(p,109+i*37,414,9,red)
 }
 function tea(){
@@ -128,15 +133,15 @@ function tea(){
 }
 
 export const postcard:Find={
-  title:'融雪的明信片',
+  get title(){return t('postcard')},
   make(s){
     const card=tablet(1.132,.562,.012,0xc79156,[
       [0,.018],[.058,.008],[.223,.014],[.885,.003],[.992,.014],[.976,.078],
       [1,.067],[.995,.911],[.971,1],[.91,.995],[.022,.985],[.013,.906],
     ],p=>scene(p,s.flags.includes('r4/table')),address,.004)
-    const map=pigment(p=>{
-      ink(p,'先別喝。',328,196,68,red,340,-.031)
-      ink(p,'河裡的東西，不是牛奶。',512,304,73,black,816,-.01)
+    const {map,refresh}=inscription(p=>{
+      label(p,t('wait'),328,196,68,red,locale()==='en'?430:340,-.031)
+      label(p,t('riverWarning'),512,304,73,black,816,-.01)
     })
     const words=new T.Mesh(new T.PlaneGeometry(1.132,.562),new T.MeshBasicMaterial({
       map,transparent:true,depthWrite:false,
@@ -147,6 +152,7 @@ export const postcard:Find={
     const {time,mist}=tea()
     card.item.add(mist)
     return {item:card.item,yaw:2.721,grip:card.grip,move({shot,t,still,beat}){
+      refresh()
       card.turn(shot,t,still)
       time.value=t
       const f=shot===3?1:smooth(.969,2.019,t)

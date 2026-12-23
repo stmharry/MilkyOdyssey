@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="zh-Hant" translate="no">
+<html lang="zh-TW" translate="no">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#152e32">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="奶蛙傳說">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="description" content="白河逆流的清晨，奶蛙的家人消失了。穿越山河、尋回家人，解開山巔那道身影的祕密。免費繁體中文 3D 動作冒險。">
+    <meta name="description" content="白河逆流的清晨，奶蛙的家人消失了。穿越山河、尋回家人，解開山巔那道身影的祕密。免費 3D 動作冒險。">
     <title>奶蛙傳說 · The Milky Odyssey</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
     <style>
-      @font-face {font-family:River;src:url('./src/ui/fonts/Whiteriver.woff2') format('woff2');font-display:swap}
-      @font-face {font-family:Recovery;src:url('./src/ui/fonts/Shoretext.woff2') format('woff2');font-display:swap}
+      @font-face {font-family:River;src:url('./src/ui/fonts/Whiteriver.woff2?inline') format('woff2');font-display:swap}
       * { box-sizing:border-box }
       html,body { margin:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none; touch-action:none; background:#122b32; color:#fff8dd; }
       #app { position:fixed; inset:0; overflow:hidden }
@@ -32,8 +32,9 @@
       #load i { display:block; width:77%; height:2px; background:#f9f1d635; margin:auto; position:relative }
       #load b { position:relative; display:block; background:linear-gradient(90deg,#d9a86b,#fff3c1); height:100%; width:7%; transition:width .27s }
       #load b::after { content:""; position:absolute;right:-3px;top:-2px;width:6px;height:6px;background:#fff3ac;transform:rotate(45deg);box-shadow:0 0 11px #ffdd80 }
-      #load:has(#retry:not([hidden])) #loadText{font-family:system-ui,Recovery,sans-serif}
-      #load button:not([hidden]){display:block;margin:1em auto;border:0;padding:.6em 2em;background:#ffe8aa;color:#233d3b;border-radius:2em;font:600 15px system-ui,Recovery,sans-serif}
+      html[lang=en] #load p{letter-spacing:.047em}
+      #load:has(#retry:not([hidden])) #loadText{font-family:system-ui,River,sans-serif}
+      #load button:not([hidden]){display:block;margin:1em auto;border:0;padding:.6em 2em;background:#ffe8aa;color:#233d3b;border-radius:2em;font:600 15px system-ui,River,sans-serif}
       @keyframes turn {to{ transform:rotate(-360deg) }}
       @keyframes drift {to{ transform:translateX(24px) }}
       @media (prefers-reduced-motion:reduce){#load,#load *{animation:none!important;transition:none!important}}
@@ -46,7 +47,7 @@
           function interrupted(){
             const retry=document.getElementById('retry')
             if(!retry)return
-            document.getElementById('loadText').textContent='連線中斷'
+            document.getElementById('loadText').textContent=retry.dataset.failure||'連線中斷'
             retry.hidden=false
           }
           if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',interrupted)
@@ -132,7 +133,7 @@
         </div>
       </div>
     </main>
-    <noscript>開啟 JavaScript 即可遊玩。</noscript>
+    <noscript>開啟 JavaScript 即可遊玩。 Enable JavaScript to play. 开启 JavaScript 即可游玩。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

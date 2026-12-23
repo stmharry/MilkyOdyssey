@@ -1,3 +1,5 @@
+import { t } from '../i18n/prints.ts'
+import { live } from '../i18n/core.ts'
 import type { Adventure } from '../game/adventure.ts'
 import { names, regions } from '../game/roster.ts'
 import { viewSites } from '../game/viewsites.ts'
@@ -16,18 +18,18 @@ const seal=(i:number)=>`<svg class="cancellation" viewBox="0 0 84 54" aria-hidde
   <path d="M42 21Q35 18 27 21T12 21T1 21M42 26Q35 23 27 26T12 26T1 26M42 31Q35 28 27 31T12 31T1 31"/>
   <text x="55" y="39" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="1">0${i+1}</text>
 </svg>`
-const replies:Partial<Record<typeof viewSites[number]['role'],string>>={
-  rooster:'那盞燈一亮我就叫。昨晚早上了八次。',
-  mouse:'我拿神殿上面那枚付。老闆說他找不開。',
-  fish:'鐘樓的長針借我剔個牙。現在都整點。',
-  rabbit:'鐘聲寄到了嗎？我這邊還有一點嗡嗡嗡。',
-  soy:'藥方寫一朵花。我摘了。屋頂沒了。',
-}
+const replies=live<Partial<Record<typeof viewSites[number]['role'],string>>>(()=>({
+  rooster:t('roosterReply'),
+  mouse:t('mouseReply'),
+  fish:t('fishReply'),
+  rabbit:t('rabbitReply'),
+  soy:t('soyReply'),
+}))
 const letter=(i:number)=>{
   const s=viewSites[i]
-  return `<blockquote>${replies[s.role]??s.line}<cite>${names[s.role]}　寄自${regions[i]}</cite></blockquote>`
+  return `<blockquote>${replies[s.role]??s.line}<cite>${t('signedFrom',{name:names[s.role],region:regions[i]})}</cite></blockquote>`
 }
-const saveButton=()=>option('savePrint','下載相片','save','JPG')
+const saveButton=()=>option('savePrint',t('download'),'save','JPG')
 
 // Copy from the live framebuffer in the drawing task. Browsers can
 // discard a non-preserving WebGL drawing buffer before the next frame.
@@ -58,7 +60,7 @@ export class Photo{
   private negative?:Blob
   private busy=false
   constructor(private g:Adventure){this.prints=new Prints(g.book.profile)}
-  menu(){return option('postbox','風景郵局','letter',stamps(this.g.saveData)+' / 7')}
+  menu(){return option('postbox',t('postOffice'),'letter',stamps(this.g.saveData)+' / 7')}
   private url(blob:Blob){
     const url=URL.createObjectURL(blob)
     this.urls.push(url)
@@ -80,15 +82,15 @@ export class Photo{
       const done=marked(s,i)
       return `<button data-do="letter:${i}" class="mail ${done?'stamped':''}" ${known?'':'disabled'}>
         <span class="proof" id="proof${i}">${icon(known?done?'letter':'camera':'diamond')}</span>
-        <span><b>${known?site.name:'未抵達'}</b><small>${String(i+1).padStart(2,'0')}　${regions[i]}</small></span>
+        <span><b>${known?site.name:t('notVisited')}</b><small>${t('cardRegion',{number:String(i+1).padStart(2,'0'),region:regions[i]})}</small></span>
         ${icon(done?'check':known?'arrow':'lock')}
       </button>`
     }).join('')
-    g.ui.panel('postbox','風景郵局',`風景郵戳　${count} / 7`,`
-      <div class="postalDesk">${option('freelens','隨手拍','camera')}
-      <p class="mailIntro">${count===7?'七枚郵戳都蓋好了。還有一枚蓋在桌上。':'找三腳架上的相機。把金星移進框裡，拍下地標就有明信片。隨手拍可以拍屁股。'}</p></div>
+    g.ui.panel('postbox',t('postOffice'),t('postmarks',{count}),`
+      <div class="postalDesk">${option('freelens',t('snapshot'),'camera')}
+      <p class="mailIntro">${count===7?t('deskComplete'):t('deskHint')}</p></div>
       <div class="mailGrid">${cards}</div>
-      <p class="fineprint">同一份存檔的各趟旅程，每地共用一張相片。清除網站資料前，記得在遊戲設定裡下載備份。</p>`,'menu')
+      <p class="fineprint">${t('storageNote')}</p>`,'menu')
     for(let i=0;i<viewSites.length;i++)if(marked(s,i))void this.prints.read(i).then(blob=>{
       if(!blob||this.roll!==roll)return
       const img=new Image()
@@ -103,20 +105,20 @@ export class Photo{
     this.clear()
     const roll=this.roll
     this.reading=i
-    g.ui.panel('letter',s.name,regions[i]+'　／　0'+(i+1),`
+    g.ui.panel('letter',s.name,t('numbered',{title:regions[i],n:i+1}),`
       <div class="correspondence">
         <div class="printSide" id="printSide">${sketch(i)}</div>
         <div class="reply">
-          ${got?letter(i):'<h3>相機在哪裡</h3>'}
-          <p class="postHint">${!i&&!got&&!g.book.has('met')?'先和坡下的奶蛋會合，再回來找相機。':s.clue}</p>
+          ${got?letter(i):`<h3>${t('findCamera')}</h3>`}
+          <p class="postHint">${!i&&!got&&!g.book.has('met')?t('meetEgg'):s.clue}</p>
           <div id="reprint"></div>
-          ${option('postbox','其他明信片','letter')}
+          ${option('postbox',t('otherCards'),'letter')}
         </div>
       </div>`,'postbox')
     if(got)void this.prints.read(i).then(blob=>{
       if(roll!==this.roll)return
       if(!blob){
-        el('reprint').textContent='相片未留在這裡。回到原地可以重拍。'
+        el('reprint').textContent=t('missingPrint')
         return
       }
       this.setImage(blob)
@@ -126,7 +128,7 @@ export class Photo{
   private setImage(blob:Blob){
     this.current=this.url(blob)
     const image=new Image()
-    image.alt='風景相片'
+    image.alt=t('photoAlt')
     image.src=this.current
     el('printSide').replaceChildren(image)
     if(!this.rig||this.rig.site)el('printSide').insertAdjacentHTML('beforeend',seal(this.reading))
@@ -158,7 +160,7 @@ export class Photo{
     // Process the last gesture synchronously before scoring this shot.
     const shots=rig.render(true)
     if(!rig.ready){
-      el('expose').textContent='再移近一些，讓金星落在框內。'
+      el('expose').textContent=t('aimCloser')
       return
     }
     this.busy=true
@@ -172,7 +174,7 @@ export class Photo{
       if(roll!==this.roll)return
       this.busy=false
       el('glass').classList.remove('shut')
-      el('expose').textContent='暫時無法成像。請稍後再拍。'
+      el('expose').textContent=t('failedShot')
       return
     }
     if(this.roll!==roll)return
@@ -187,34 +189,34 @@ export class Photo{
       reward=postmark(g.book,i)
       if(reward){g.save();g.audio.play('quest')}
     }
-    const message=reward?(reward>9?'集滿七枚郵戳':'新郵戳')+'　＋'+reward+' 蛙幣':regions[i]
-    g.ui.panel('print',s?.name??'隨手拍',message,`
+    const message=reward>9?t('setReward',{n:reward}):reward?t('newReward',{n:reward}):regions[i]
+    g.ui.panel('print',s?.name??t('snapshot'),message,`
       <div class="correspondence">
         <div id="printSide" class="printSide"></div>
         <div class="reply">
           ${s?letter(i):''}
-          <div id="filing" role="status">${s?'正在沖洗相片…':'隨手拍要自己下載。關掉就失憶了。'}</div>
+          <div id="filing" role="status">${s?t('developing'):t('snapshotNote')}</div>
           <div class="finishPrint">
-          ${option('leaveLens',s?'繼續旅程':'回風景郵局','play')}
-          ${option('againLens','再拍一張','camera')}
+          ${option('leaveLens',s?t('resume'):t('backToPost'),'play')}
+          ${option('againLens',t('retake'),'camera')}
           ${saveButton()}</div>
         </div>
       </div>`,'leaveLens')
     this.setImage(blob)
     for(const id of shots)g.awards.earn(id)
     if(!s)return
-    if(g.book.stale){el('filing').textContent='此分頁只供下載。';return}
+    if(g.book.stale){el('filing').textContent=t('staleTab');return}
     await this.keep(false)
   }
   private async keep(replace:boolean){
     if(!this.negative||this.busy||this.g.book.stale||!this.rig?.site)return
     const roll=this.roll
     this.busy=true
-    el('filing').textContent='正在收藏…'
+    el('filing').textContent=t('saving')
     const saved=await this.prints.keep(this.g.here,this.negative,replace)
     if(roll!==this.roll)return
-    if(saved==='occupied')el('filing').innerHTML=option('keepPrint','換成這張相片','letter')
-    else el('filing').textContent=saved==='saved'?'已收進風景郵局。':'空間不足或無法儲存。請先下載相片。'
+    if(saved==='occupied')el('filing').innerHTML=option('keepPrint',t('replace'),'letter')
+    else el('filing').textContent=saved==='saved'?t('saved'):t('saveFailed')
     this.busy=false
   }
   command(id:string){
@@ -231,7 +233,8 @@ export class Photo{
         if(!this.current)break
         const a=document.createElement('a')
         a.href=this.current
-        a.download='奶蛙傳說－'+regions[this.reading]+'－'+(this.rig&&!this.rig.site?'隨手拍':viewSites[this.reading].name)+'.jpg'
+        const title=this.rig&&!this.rig.site?t('snapshot'):viewSites[this.reading].name
+        a.download=t('fileName',{region:regions[this.reading],title})+'.jpg'
         document.body.appendChild(a);a.click();a.remove()
         break
       }

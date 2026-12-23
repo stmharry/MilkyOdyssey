@@ -6,6 +6,7 @@
   background:radial-gradient(ellipse at 10% 0%,#315553,transparent 70%),linear-gradient(155deg,#193a3e,#102630);
 }
 #overlay[data-page=awards] #head{margin-bottom:6px}
+html[lang=en] #overlay[data-page=awards] h2{line-height:1.34}
 [data-page=awards] .pageTitle{
   flex:1;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px;
 }

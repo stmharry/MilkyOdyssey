@@ -1,15 +1,16 @@
+import {t} from '../i18n/family.ts'
 import type * as T from 'three'
 import {spoonTrail,spring,teacup,waterDrops} from '../art/bowls.ts'
 import {distance,smooth} from '../engine/math.ts'
 import type {Adventure} from './adventure.ts'
 import {prose,type Line} from './director.ts'
 import {water} from './economy.ts'
-import type {PointOfInterest} from './locality.ts'
+import type {Label,PointOfInterest} from './locality.ts'
 import {regions} from './roster.ts'
 import {drops,flowerCount,inBloom,letter,nursery,ripe,seeds} from './seeds.ts'
 
 const tune=[0,2,4,3,1,5,6]
-type Place=(id:string,label:string,root:T.Object3D,x:number,z:number,use:()=>void,height:number,radius:number)=>PointOfInterest
+type Place=(id:string,label:Label,root:T.Object3D,x:number,z:number,use:()=>void,height:number,radius:number)=>PointOfInterest
 export function bed(i:number){
   const a=(i-3)*.454
   return {x:nursery.x-4.56*Math.cos(a),z:nursery.z-4.56*Math.sin(a),yaw:Math.PI*.5-a}
@@ -45,13 +46,14 @@ export class Garden {
     }
     for(const [i,bowl] of this.bowls.entries()){
       const {x,z,yaw}=bed(i)
-      const site=place('garden/'+i,'',bowl.root,x,z,()=>this.inspect(i),1.54,2.24)
+      const site=place('garden/'+i,()=>this.bowlLabel(i),bowl.root,x,z,()=>this.inspect(i),1.54,2.24)
       site.root.rotation.y=yaw
       add(site,.567,.962)
       this.points.push(site)
     }
     const {x,z}=nursery
-    this.spout=place('spring','',this.well.root,x,z,()=>this.listen(),1.76,2.45)
+    this.spout=place('spring',()=>this.bouquet===7?t('gardenListen'):t('gardenRead'),
+      this.well.root,x,z,()=>this.listen(),1.76,2.45)
     this.well.root.rotation.y=1.18
     add(this.spout,.86,1.43)
     this.spout.root.parent!.add(this.path)
@@ -66,13 +68,14 @@ export class Garden {
     const s=this.g.saveData
     this.bouquet=flowerCount(s)
     this.eighth=s.found.includes('garden/eighth')
-    this.spout.label=this.bouquet===7?'聽七碗花唱歌':'讀奶蛋的澆水簿'
-    for(const [i,site] of this.points.entries()){
+    for(let i=0;i<this.points.length;i++){
       this.open[i]=inBloom(s,i)
       this.dew[i]=this.open[i]?8:drops(s,i)
-      const label=seeds[i].name
-      site.label=this.open[i]?label+'的便條':this.dew[i]===8?'澆灌'+label:label+'　'+this.dew[i]+'/8'
     }
+  }
+  private bowlLabel(i:number){
+    const {name}=seeds[i]
+    return this.open[i]?t('gardenNote',{name}):this.dew[i]===8?t('gardenWater',{name}):name+'　'+this.dew[i]+'/8'
   }
   private finish(){
     if(this.pour!==-1){
@@ -81,7 +84,7 @@ export class Garden {
       if(!this.sound)g.audio.ring(this.pour)
       this.pour=-1
       this.water.root.visible=false
-      g.ui.toast(ending?'七碗花都開了　·　去聽竹筒唱歌':'開花了　·　村莊每五分鐘多賺一枚蛙幣',3600)
+      g.ui.toast(ending?t('gardenAll'):t('gardenBloom'),3600)
     }
     if(this.chorus!==-1)this.g.book.find('garden/eighth')
     this.chorus=-1
@@ -98,17 +101,17 @@ export class Garden {
     }
     let message:Line
     if(inBloom(s,i)){
-      message=tell(name+'　·　碗底的字',note)
+      message=tell(t('bowlBottom',{name}),note)
       g.audio.ring(i)
     }else if(!ripe(s,i)){
       const count=this.dew[i]
-      const text=s.visits.includes(i)?'到'+regions[i]+'找八枚晨露。碗邊已經亮了'+count+'顆。':
-        '碗上刻著「'+regions[i]+'」。去那裡收集八枚晨露。旁邊還刻了「別加湯」。'
+      const text=s.visits.includes(i)?t('gardenFind',{region:regions[i],count}):
+        t('gardenTravel',{region:regions[i]})
       message=tell(name+'　·　'+count+' / 8',text)
     }else{
-      message=tell(name+'　·　'+regions[i],'八枚晨露齊了。奶蛋寫著「倒進碗裡」。底下補了一行「有土那碗」。')
+      message=tell(name+'　·　'+regions[i],t('gardenReady'))
       message.choices=[
-        {label:'把晨露倒進土裡',onChoose:()=>{
+        {label:t('gardenPour'),onChoose:()=>{
           if(!water(s,i))return
           this.pour=i;this.start=g.elapsed;this.sound=false
           focus.add(this.water.root)
@@ -118,8 +121,8 @@ export class Garden {
           // Commit the new rate together with the flower before the
           // following close-up. Reopening the note never pays twice.
           g.save()
-        },reply:[tell(name+'　·　碗底的字',note,.113)]},
-        {label:'等大家到齊再澆',reply:[]},
+        },reply:[tell(t('bowlBottom',{name}),note,.113)]},
+        {label:t('gardenWait'),reply:[]},
       ]
     }
     g.director.begin(focus,[message],()=>this.finish())
@@ -130,16 +133,16 @@ export class Garden {
     const pages:Line[]=[]
     if(this.bouquet===7){
       this.chorus=g.elapsed;this.note=0
-      pages.push({...prose('第八個碗','竹筒一倒，七個碗輪流響。水裡又亮了一個小碗。'),
+      pages.push({...prose(t('eighthBowl'),t('bambooSong')),
         insert:[6.24,5.62,1.61,-1.74,1.11,.24,48],detail:[3.95,.17,.23,.45]})
-      this.thanks={...prose('奶蛋的字','「這碗裝飯。土在另外七碗。」','prop'),
+      this.thanks={...prose(t('eggWriting'),t('riceBowl'),'prop'),
         insert:[2.47,1.888,-.402,.284,.455,-.319,29],detail:[.814,.55,.384,.69]}
       pages.push(this.thanks)
     }else{
-      pages.push(tell('奶蛋的澆水簿　·　'+this.bouquet+' / 7','每碗要八枚晨露。看碗上的地名去找，別混著倒。'))
+      pages.push(tell(t('gardenLog',{n:this.bouquet}),t('gardenRules')))
       const i=this.points.findIndex((_,j)=>ripe(g.saveData,j))
-      pages.push(i<0?tell('算式','七乘八等於五十六。底下有五十六個小蛋印。'):
-        tell('小字','去澆發亮的'+seeds[i].name+'。花一開，食堂就幫忙賣。蛙幣到「白河重建」領。'))
+      pages.push(i<0?tell(t('gardenMath'),t('eggPrints')):
+        tell(t('gardenFinePrint'),t('gardenSell',{name:seeds[i].name})))
     }
     g.director.begin(this.spout.root,pages,()=>this.finish())
   }

@@ -3,15 +3,17 @@ import { landmark } from '../../../art/landmarks/4.ts'
 import { Craft, finish, random, TAU, sin, cos } from '../../../art/landmarks/craft.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { lake } from './lake.ts'
-import { skyline, fir } from './stone.ts'
+import { skyline, fir, verge } from './stone.ts'
 import { pavilion, lantern, streamers } from './shrine.ts'
-import { curtain, drift, glaze, type Fold } from './ice.ts'
+import { curtain, drift, glaze, icefall, type Fold } from './ice.ts'
+import { glowMesh } from './lantern.ts'
 import { flurries } from './wind.ts'
 
 export interface Pass {
   land:Land
   body:Craft
   glow:Craft
+  light:Craft
   rng:ReturnType<typeof random>
   props:Prop[]
   solid:(x:number,z:number,base:number,h:number,w:number,depth?:number)=>void
@@ -22,7 +24,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
   function solid(x:number,z:number,base:number,h:number,w:number,depth?:number){
     walls.push({x,z,y:base+h/2,height:h,width:w,depth:depth??w,round:depth===undefined})
   }
-  const pass:Pass={land,body,glow,solid,props,rng:random(844)}
+  const pass:Pass={land,body,glow,light:new Craft(),solid,props,rng:random(844)}
   for(const [x,z,s,kind] of [[-1,-35,.74,'monument'],[-29,22,1,'ruin']] as const){
     const model=landmark(kind,177),y=land.ground(x,z)-.13
     model.root.name=kind==='monument'?'霞光雲寺':'殘燈臺'
@@ -48,6 +50,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     props.push(model)
   }
   skyline(pass)
+  verge(pass)
   // Narrow vertical lip on the far bank. The character controller follows
   // the terrain at any gradient, so the final step needs a physical face.
   solid(-22,.54,3.2,5.48,5.1,.52)
@@ -70,6 +73,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     [-25.57,.03,.92,.32],[-18.44,-.36,1.11,.26]]){
     drift(body,x,land.ground(x,z)-.08,z,w,h)
   }
+  icefall(body,land)
   pavilion(pass,-22,-21,false)
   pavilion(pass,25,9,true)
   for(const [x,z,h] of [[-26,-23,9],[-18,-24,7],[-27,-21,5],[-25,-26,8],[-29,-24,11],
@@ -82,6 +86,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
   streamers(pass,[-11,-16],[4,-21],7.6)
   const scenery=finish(body,glow)
   glaze(scenery.root)
+  scenery.root.add(glowMesh(pass.light))
   scenery.root.name='雪山棧道'
   return [...props,scenery,lake(),flurries()]
 }

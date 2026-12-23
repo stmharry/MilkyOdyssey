@@ -251,9 +251,15 @@ drivers.push(()=>{
   check(r.has('both'),'Twin disks')
   path([28,2])
   meet('sigma')
-  for(const [text,button] of [['跳躍','jump'],['閃避','dodge'],['出拳','attack']]){
-    for(let n=0;n<132&&!r.objective.label.includes('現在'+text);n++)tick(1)
-    check(r.objective.label.includes('現在'+text),'Missing cue '+text)
+  const cues={
+    'zh-TW':['現在跳躍！','現在閃避！','現在出拳！'],
+    'zh-CN':['现在跳跃！','现在闪避！','现在出拳！'],
+    en:['Jump now!','Dodge now!','Punch now!'],
+  }[document.documentElement.lang]
+  for(const [index,button] of ['jump','dodge','attack'].entries()){
+    const text=cues[index]
+    for(let n=0;n<132&&!r.objective.label.includes(text);n++)tick(1)
+    check(r.objective.label.includes(text),'Missing cue '+text)
     press(button,13)
   }
   check(game.ui.mode==='scene','Duet')

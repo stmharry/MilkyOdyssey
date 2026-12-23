@@ -35,13 +35,15 @@ export function wineStream(g:Garden):Prop{
 // The vertex shader only moves the little folded diamonds, without alpha cards.
 export function spores(g:Garden):Prop{
   const b=new MeshBuilder(),params:number[]=[],elapsed={value:0}
-  for(const [x,y,z] of g.bursts){
+  for(const origin of g.bursts){
     const offset=g.rng()
     for(let j=0;j<27;j++){
       const a=g.rng(0,Math.PI*2),start=offset+j*.006,speed=g.rng(.59,1.39)
+      // Reserve the seed sequence for a spent flower so distant blooms keep their timing.
+      if(!origin)continue
       const i=b.positions.length/3
       for(const [u,v] of [[0,-1],[.49,0],[0,1],[-.49,0]]){
-        b.vertex(x,y,z,j%4===0?0xff7275:0xffdb72)
+        b.vertex(...origin,j%4===0?0xff7275:0xffdb72)
         params.push(a,start,speed,u,v)
       }
       b.quad(i,i+1,i+2,i+3)

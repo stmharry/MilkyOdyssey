@@ -1,3 +1,4 @@
+import {t} from '../i18n/archive.ts'
 import { regions } from './roster.ts'
 import { option } from '../ui/shell.ts'
 
@@ -17,16 +18,17 @@ function ask<T>(worker:ServiceWorker,request:object,timeout:number):Promise<T>{
 
 export class Offline{
   private busy=false
-  private current=''
+  private current=0
+  private get progress(){return t('preparingRegion',{region:regions[this.current]})}
   constructor(private region:()=>number){
     navigator.serviceWorker?.addEventListener('controllerchange',()=>{void this.refresh()})
   }
   markup(){
     if(!import.meta.env.PROD)return ''
-    if(!navigator.serviceWorker)return '<p class="dim">這個瀏覽器無法儲存離線旅程。</p>'
-    return `<section id="provision" aria-label="離線旅程">
-      <output aria-live="polite">正在確認離線旅程…</output>
-      ${option('provision','備妥全部區域','map')}
+    if(!navigator.serviceWorker)return `<p class="dim">${t('offlineUnsupported')}</p>`
+    return `<section id="provision" aria-label="${t('offlineTitle')}">
+      <output aria-live="polite">${t('offlineChecking')}</output>
+      ${option('provision',t('prepareRegions'),'map')}
     </section>`
   }
   private show(text:string,ready:boolean,count?:number){
@@ -41,10 +43,10 @@ export class Offline{
   async refresh(failed=false){
     const box=document.getElementById('provision')
     if(!box)return
-    if(this.busy){this.show(this.current,false);return}
+    if(this.busy){this.show(this.progress,false);return}
     const controller=navigator.serviceWorker?.controller
     if(!controller){
-      this.show('離線旅程尚未就緒。請保持連線。',false)
+      this.show(t('offlineWaiting'),false)
       return
     }
     try{
@@ -52,25 +54,25 @@ export class Offline{
       if(this.busy||!box.isConnected||controller!==navigator.serviceWorker.controller)return
       if(!state)throw Error()
       if(!state.version?.startsWith('milky-odyssey@'+__VERSION__+'-')){
-        this.show('遊戲已更新。請重新開啟，確認離線旅程。',false)
+        this.show(t('offlineUpdated'),false)
         return
       }
       if(!state.village){
-        this.show('離線旅程缺少啟程檔案。請連線補齊。',true,0)
+        this.show(t('offlineMissing'),true,0)
         return
       }
       const enough=state.stored.length+1,all=enough===regions.length
       const here=this.region()
       const usable=here===0||state.stored.includes(here)
-      const list=[0,...state.stored].map(i=>regions[i]).join('、')
-      const status=all?'離線旅程已備妥　7 / 7　·　全境可離線遊玩':
-        enough===1?'離線旅程　1 / 7　·　奶蛙村可離線遊玩':
-        `可離線遊玩　${enough} / ${regions.length}　·　${list}`
-      this.show(status+(!usable?'。'+regions[here]+'需要網路連線。':'')+
-        (failed&&!all?'　請連線後再試。':''),!all,enough)
+      const list=[0,...state.stored].map(i=>regions[i]).join(t('regionSeparator'))
+      const status=all?t('offlineReady'):
+        enough===1?t('offlineVillage'):
+        t('offlineAvailable',{ready:enough,total:regions.length,list})
+      this.show(status+(!usable?t('offlineNeedsNetwork',{region:regions[here]}):'')+
+        (failed&&!all?t('offlineRetry'):''),!all,enough)
     }catch{
       if(!this.busy&&box.isConnected&&controller===navigator.serviceWorker.controller)
-        this.show('無法確認離線旅程。請重新開啟遊戲。',false)
+        this.show(t('offlineFailed'),false)
     }
   }
   async prepare(){
@@ -79,13 +81,13 @@ export class Offline{
     this.busy=true
     let failed=false
     try{
-      this.current='準備中　'+regions[0]
-      this.show(this.current,false)
+      this.current=0
+      this.show(this.progress,false)
       if(await ask<boolean>(worker,{type:'restore'},20000)!==true)throw Error()
       for(let i=1;i<regions.length;i++){
         if(worker!==navigator.serviceWorker?.controller)throw Error()
-        this.current='準備中　'+regions[i]
-        this.show(this.current,false)
+        this.current=i
+        this.show(this.progress,false)
         if(await ask<boolean>(worker,{type:'journey',region:i},20000)!==true)throw Error()
       }
     }catch{failed=true}

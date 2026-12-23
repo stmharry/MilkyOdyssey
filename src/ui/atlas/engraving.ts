@@ -1,3 +1,4 @@
+import { t } from '../../i18n/atlas.ts'
 import { random } from '../../engine/math.ts'
 import type { Land } from '../../world/valley.ts'
 
@@ -10,7 +11,7 @@ export function compass() {
   return `<g transform="translate(-41 -38)" stroke="#e6c484" stroke-width=".28" fill="none">
     <circle r="5.6"/><circle r="4.65" stroke-dasharray=".4 .54"/>
     ${spokes}<circle r=".95" fill="#173136"/>
-    <text y="-8.1" text-anchor="middle" font-size="4" stroke="none" fill="#ffe4a5">北</text>
+    <text y="-8.1" text-anchor="middle" font-size="4" stroke="none" fill="#ffe4a5">${t('north')}</text>
   </g>`
 }
 

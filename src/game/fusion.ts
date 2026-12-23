@@ -1,3 +1,4 @@
+import { t } from '../i18n/battle.ts'
 import * as T from 'three'
 import { clamp, distance, heading, smooth, turn } from '../engine/math.ts'
 import type { Party } from './party.ts'
@@ -26,7 +27,7 @@ export class Fusion {
   private yaw=0
   private move=moves.dawn
   constructor(private party:Party){
-    el('actions').insertAdjacentHTML('beforeend',action('fusion','合鳴技','G'))
+    el('actions').insertAdjacentHTML('beforeend',action('fusion',t('fusionSkill'),'G'))
     this.button=el('actions').querySelector('[data-action=fusion]')!
     this.button.hidden=true
     this.ring=el('actions').querySelector('[data-action=partner]')!
@@ -45,8 +46,11 @@ export class Fusion {
     const team=buddyId?[leadId,buddyId].sort().join('+'):''
     if(team!==this.team){this.team=team;this.charge=0;this.stop()}
     if(buddyId)this.move=moves[together(leadId,buddyId)]
-    this.button.ariaLabel=this.button.title=this.move.title+' · '+(this.party.g.input.labels?.fusion??'G')
+    this.relabel()
     this.render()
+  }
+  relabel(){
+    this.button.ariaLabel=this.button.title=this.move.title+' · '+(this.party.g.input.labels?.fusion??'G')
   }
   stop(){this.age=-1;this.struck=false;this.requested=0}
   buffer(){if(this.ready)this.requested=.28}
@@ -62,7 +66,7 @@ export class Fusion {
     const {g,buddy}=this.party,f=g.fight,m=g.motor
     const foe=f.target(10.5)
     if(!foe||!buddy||!foe.alive||f.flinch>0||m.roll>0)return
-    if(foe.state==='rage'){this.requested=0;f.signal('等紅光退去再合鳴');return}
+    if(foe.state==='rage'){this.requested=0;f.signal(t('fusionWait'));return}
     this.aim.copy(foe.position);this.start.copy(m.position)
     this.wing.copy(buddy.root.position)
     this.yaw=heading(this.start,this.aim)
@@ -71,7 +75,7 @@ export class Fusion {
     g.effects.burst('fusion',m.position,this.yaw,1.28,this.move.color)
     g.effects.burst('fusion',buddy.root.position,this.yaw,.78,this.move.color)
     g.audio.play('fusion')
-    f.signal('合鳴　·　'+this.move.title,1.4)
+    f.signal(t('fusion',{move:this.move.title}),1.4)
     if(this.move===moves.courier)m.push(this.yaw,Math.min(37,6*distance(this.start,this.aim)))
   }
   private land(echo=false){
@@ -179,7 +183,7 @@ export class Fusion {
       this.ring.classList.toggle('full',level===100)
     }
     if(available){
-      const label=(g.input.labels?.fusion??'G')+'　'+this.move.title
+      const label=t('fusionKey',{key:g.input.labels?.fusion??'G',move:this.move.title})
       if(label!==this.badge.textContent)this.badge.textContent=label
     }
   }

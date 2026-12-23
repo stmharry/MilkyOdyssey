@@ -1,11 +1,13 @@
 import * as T from 'three'
+import { locale } from '../i18n/core.ts'
+import { t } from '../i18n/artforest.ts'
 import { MeshBuilder,dropShadow,type Point } from './mesh.ts'
-import { grain,ink,pigment,shine,type Pen } from './keepsakes/leaf.ts'
+import { grain,label,pigment,shine,type Pen } from './keepsakes/leaf.ts'
 import { random,TAU } from '../engine/math.ts'
 import { wood } from './peck.ts'
 
 const walnut='#472319'
-const grove=['樹洞','溪畔','樹冠']
+const grove=['hollow','creek','treetop'] as const
 const half=.566
 const {sin,cos}=Math
 
@@ -40,9 +42,14 @@ function carve(p:Pen,written:number,heard:number){
     p.stroke()
     p.fillStyle=hit?'#ffe292':'#60321926'
     p.fill()
-    const label=grove[i]
-    ink(p,label,0,8,161,hit?'#fffad3':'#efc586',247)
-    ink(p,label,0,3,161,hit?'#762111':walnut,247)
+    const text=t(grove[i])
+    // The camera looks across the sloping bark. Compensate for the
+    // foreshortening of lowercase letters inside each narrow oval.
+    p.save()
+    if(locale()==='en')p.scale(1,1.65)
+    label(p,text,0,8,161,hit?'#fffad3':'#efc586',247)
+    label(p,text,0,3,161,hit?'#762111':walnut,247)
+    p.restore()
     if(hit){
       p.fillStyle='#bf391e'
       p.beginPath();p.arc(0,-130,17,0,TAU);p.fill()
@@ -115,10 +122,11 @@ export function bark(){
   }
   const slab=m.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide}))
   root.add(slab,skin,shadow)
-  let last=-1
+  let last=-1,language=locale()
   function set(marks:number,heard:number){
     const key=(marks<<3)|heard
-    if(key===last)return
+    if(key===last&&language===locale())return
+    language=locale()
     last=key
     const p=(texture.image as HTMLCanvasElement).getContext('2d')!
     p.save();p.scale(1,.75);carve(p,marks,heard);p.restore()

@@ -1,3 +1,4 @@
+import {t} from '../i18n/village.ts'
 import { stature } from './stature.ts'
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
@@ -11,6 +12,11 @@ import { createActor } from './souls.ts'
 import { names } from './roster.ts'
 
 export class Neighbour {
+  static label(g:Adventure,role:Address['role']){
+    if(!present(g.saveData,role))return ''
+    const name=names[role]
+    return lit(g.saveData,role)?t('talkTo',{name}):t('lightFor',{name})
+  }
   actor?:Actor
   lamp?:ReturnType<typeof lampStand>
   private aside=new T.Vector2()
@@ -26,9 +32,7 @@ export class Neighbour {
       lamp.root.position.set(dx,g.world.land.floor(x+dx,z)-root.position.y,0)
       root.add(lamp.root)
     }
-    const heard=lit(s,role)
-    this.lamp.light(heard)
-    this.point.label=heard?'和'+names[role]+'說話':'為'+names[role]+'點燈'
+    this.lamp.light(lit(s,role))
   }
   /** Allocate a maximum of one distant visitor per frame when entering
    * town. An invited member leaves the letter stand in their place. */

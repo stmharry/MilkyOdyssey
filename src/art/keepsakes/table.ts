@@ -1,9 +1,11 @@
+import {locale} from '../../i18n/core.ts'
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { MeshBuilder } from '../mesh.ts'
 import { smooth,TAU } from '../../engine/math.ts'
 import type {Find} from '../../game/keepsake.ts'
 import {names,roles} from '../../game/roster.ts'
-import {grain,ink,pigment,reading,shine,stamp,tablet,type Pen} from './leaf.ts'
+import {grain,label,inscription,reading,shine,stamp,tablet,type Pen} from './leaf.ts'
 
 // The original family marked out sixteen seats, then squeezed in one
 // more name at the end. Leave the second name worn until the reunion.
@@ -18,17 +20,25 @@ function namesake(p:Pen,complete:boolean){
     const text=names[seating[i]]
     const x=179+(i%4)*181,y=93+Math.floor(i/4)*104
     const angle=.048*Math.sin(i*3.52)
-    ink(p,text,x+1,y+3,63,'#ffdb8e',158,angle)
-    ink(p,text,x,y,63,'#482716',158,angle)
+    // The family names share four narrow columns. Stack both words
+    // instead of shrinking every English name into a single groove.
+    const words=text.split(' ')
+    for(const [line,word] of words.entries()){
+      const top=words.length===1?y:y-20+line*41
+      const size=words.length===1?63:42
+      label(p,word,x+1,top+3,size,'#ffdb8e',158,angle)
+      label(p,word,x,top,size,'#482716',158,angle)
+    }
   }
   p.beginPath();p.moveTo(812,72);p.lineTo(812,438);p.strokeStyle=brown;p.stroke()
   const extra=complete?names.sigma:names.frog
-  for(const [i,c] of [...extra].entries())ink(p,c,882,complete?109+48*i:149+69*i,complete?44:61,brown,66,-.066)
+  if(locale()==='en')label(p,extra,882,complete?205:185,58,brown,complete?250:194,-Math.PI/2)
+  else for(const [i,c] of [...extra].entries())label(p,c,882,complete?109+48*i:149+69*i,complete?44:61,brown,66,-.066)
   if(!complete){
     p.fillStyle='#d9995b'
     for(let j=0;j<26;j++)p.fillRect(835+(j%3)*3,112+j*5,58+31*Math.sin(j*2.5)**2,3.83)
   }
-  stamp(p,'家',879,380,57,-.055)
+  stamp(p,t('homeSeal'),879,380,57,-.055)
 }
 
 // The two narrow inscriptions are separate from the surface of the
@@ -36,8 +46,10 @@ function namesake(p:Pen,complete:boolean){
 function chopsticks(){
   const holder=new T.Group()
   const m=new MeshBuilder()
-  const map=pigment(p=>{
-    ink(p,'奶蛙',512,237,442,'#ffdf86',751)
+  const {map,refresh}=inscription(p=>{
+    const words=names.frog.split(' ')
+    for(const [i,word] of words.entries())
+      label(p,word,512,words.length===1?237:129+238*i,words.length===1?442:256,'#ffdf86',751)
   },192,96)
   const engraving=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})
   const letters=new T.PlaneGeometry(.162,.078)
@@ -62,11 +74,11 @@ function chopsticks(){
   }
   m.rock([-.134,0,.079],[.027,.019,.016],0xe6b863)
   holder.add(m.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.41})))
-  return {holder,dispose:()=>map.dispose()}
+  return {holder,refresh,dispose:()=>map.dispose()}
 }
 
 export const tableCorner:Find={
-  title:'兩枝筷子',
+  get title(){return t('chopsticks')},
   make(s){
     const plank=tablet(1.149,.574,.052,0x6c3422,[
       [.012,0],[.943,.007],[.992,.042],[.968,.145],[1,.185],[.976,.207],[.986,.835],
@@ -76,8 +88,8 @@ export const tableCorner:Find={
       grain(p)
       p.lineWidth=7;p.strokeStyle='#6b3e25';p.strokeRect(49,42,902,416)
       p.lineWidth=3;p.strokeStyle='#edc788';p.strokeRect(64,57,871,386)
-      ink(p,'白河',475,100,54,'#57321d',145,.006)
-      stamp(p,'早',827,375,63,-.106)
+      label(p,t('river'),475,100,54,'#57321d',locale()==='en'?370:145,.006)
+      stamp(p,t('morningSeal'),827,375,63,-.106)
       p.strokeStyle='#7f4a2e';p.lineWidth=3
       for(let i=0;i<3;i++){
         p.beginPath()
@@ -109,6 +121,7 @@ export const tableCorner:Find={
     plank.item.add(feathers)
     return {item:plank.item,yaw:2.526,grip:plank.grip,
       move({shot,t,still,beat}){
+        pair.refresh()
         plank.turn(shot,t,still)
         feathers.visible=shot===0&&!still&&t<1.55
         if(feathers.visible){

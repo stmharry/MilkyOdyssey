@@ -1,3 +1,5 @@
+import {live} from '../i18n/core.ts'
+import {t as tr} from '../i18n/quests.ts'
 import * as T from 'three'
 import { MeshBuilder } from '../art/mesh.ts'
 import { reward } from './economy.ts'
@@ -5,10 +7,10 @@ import type { Journal } from './save.ts'
 import type { Land } from '../world/valley.ts'
 import { distance, type XZ } from '../engine/math.ts'
 
-export const dewLocations:[number,number,string][]=[
-  [.6,19.7,'風起坡'],[.03,3.1,'白河橋'],[-5.8,-8.5,'井邊'],[9.6,-8.8,'風車'],
-  [11,-33.4,'山門'],[17.68,21.65,'日照祠'],[-10.97,17.8,'竹窗'],[-29.1,-20.1,'西崖'],
-]
+export const dewLocations:[number,number,string][]=live<[number,number,string][]>(()=>[
+  [.6,19.7,tr('hill')],[.03,3.1,tr('bridge')],[-5.8,-8.5,tr('well')],[9.6,-8.8,tr('windmill')],
+  [11,-33.4,tr('gate')],[17.68,21.65,tr('shrine')],[-10.97,17.8,tr('bamboo')],[-29.1,-20.1,tr('cliff')],
+])
 export function glow(color:number,size:number) {
   const m=new T.ShaderMaterial({
     uniforms:{tone:{value:new T.Color(color).convertLinearToSRGB()},scale:{value:size}},
@@ -36,14 +38,14 @@ export class Dew {
     for(const i of [-1,1])m.rock([0,i*.418,0],[.044,.109,.044],0xfffbd1)
     const sign=new T.Group()
     sign.add(m.mesh(new T.MeshBasicMaterial({vertexColors:true}),false),glow(0xffdc73,2.24))
-    for(const [i,[x,z,label]] of locations.entries()){
+    for(const [i,[x,z]] of locations.entries()){
       const id=`dew${land.id}/${i}`
       const pos=new T.Vector3(x,land.floor(x,z)+1.19,z)
       const icon=sign.clone()
       icon.position.copy(pos)
       icon.visible=!book.data.found.includes(id)
       this.root.add(icon)
-      this.items.push({position:pos,icon,id,label})
+      this.items.push({position:pos,icon,id,get label(){return locations[i][2]}})
     }
   }
   get count(){return this.items.filter(i=>!i.icon.visible).length}

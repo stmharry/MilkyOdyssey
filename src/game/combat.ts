@@ -1,3 +1,5 @@
+import { t } from '../i18n/battle.ts'
+import { live } from '../i18n/core.ts'
 import * as T from 'three'
 import { crate } from '../art/battle.ts'
 import type { EnemyKind } from '../art/contracts.ts'
@@ -30,10 +32,10 @@ export const meadowArena:Arena={
   crates:[[5.52,18.384],[-7.54,15.46],[-7.84,-10.38],[8.15,-5.65],[-16.45,-18.41],[9.03,-24.8],[14,20.8]],
 }
 
-const victoryLines=[
-  '村鐘不走了','值夜的總算下班了','影子先投降了','退潮了，牠還在飄',
-  '明信片可以吐出來了','花打了個哈欠','這次打卡算下班',
-]
+const victoryLines=live(()=>[
+  t('bellStops'),t('nightShift'),t('shadowYields'),t('stillFloating'),
+  t('postcard'),t('yawn'),t('clockOut'),
+])
 
 export class Combat {
   root=new T.Group()
@@ -163,7 +165,7 @@ export class Combat {
     const g=this.game
     if(this.boss)return
     if(!this.canBegin()){
-      this.signal(g.here?'先擊退封印附近的守衛':'先擊退鐘野附近的守衛',2.2)
+      this.signal(g.here?t('sealGuards'):t('meadowGuards'),2.2)
       const next=this.foes.filter(e=>e.alive&&distance(e.home,this.arena.center)<this.arena.radius+1)
         .sort((a,b)=>distance(a.position,g.motor.position)-distance(b.position,g.motor.position))[0]
       if(next)this.lock=next
@@ -181,18 +183,18 @@ export class Combat {
     g.effects.clear()
     g.audio.play('boss');g.effects.burst('bell',root.position,root.rotation.y,2.2)
     g.director.begin(root,again&&g.here?[
-      prose(boss.name+'　｜　回聲試煉',counsels[g.here]+'擊破架勢，就能打斷回聲。','boss'),
+      prose(t('trialTitle',{boss:boss.name}),t('echoTip',{tip:counsels[g.here]}),'boss'),
     ]:again?[
-      prose('鐘野　｜　回聲試煉','這一次裡面是空的。裡面的回音說，它不這麼認為。','boss'),
+      prose(t('meadowTrial'),t('emptyBell'),'boss'),
     ]:g.here?g.village.battleLines:[
-      prose('鐘野　｜　初鳴','草地一沉。埋在土裡的村鐘站了起來，輕輕抖掉背上的苔蘚。','boss'),
-      prose(boss.name,'鐘腹裡傳來細小的抓撓聲。先擊破外殼，聽清楚裡面的動靜。','boss'),
+      prose(t('firstRing'),t('bellRises'),'boss'),
+      prose(boss.name,t('bellScratching'),'boss'),
     ],()=>{
       this.health=this.maxHP
       g.party.reset()
       this.lock=boss;this.danger=5
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
-      if(g.saveData.settings.guides)this.signal(again&&g.here?'紅光落下後　·　再避開紫金光':g.here?'避開紅光　·　趁破勢使出終式':'聽見木魚聲時閃避',2.6)
+      if(g.saveData.settings.guides)this.signal(again&&g.here?t('dodgeEcho'):g.here?t('dodgeRed'):t('dodgeBeat'),2.6)
     },2.59)
   }
   stow(){
@@ -235,7 +237,7 @@ export class Combat {
     }
     this.lock=this.target(17)
     if(this.lock)this.game.audio.play('chime',0,.5,1.36)
-    else this.signal('附近沒有目標',1)
+    else this.signal(t('noTarget'),1)
   }
   target(limit=6,yaw=this.game.motor.facing,steered=false){
     const p=this.game.motor.position
@@ -292,10 +294,10 @@ export class Combat {
       if(n>0){
         this.health+=n
         g.effects.burst('heal',g.motor.position,0,.87)
-        this.float(g.motor.position,'＋'+Math.ceil(n),'nature')
+        this.float(g.motor.position,t('heal',{amount:Math.ceil(n)}),'nature')
       }
     }
-    this.signal('瞬隙　·　下一擊加倍',1.12)
+    this.signal(t('perfectDodge'),1.12)
     g.audio.play('perfect');g.input.haptics.pulse('dodge')
     g.effects.burst('perfect',g.motor.position,g.motor.facing)
     this.skillTime=Math.max(0,this.skillTime-2)
@@ -310,7 +312,7 @@ export class Combat {
       g.party.fusion.earn(21)
       this.shield=Math.max(0,this.shield-1.43);this.immune=.58
       g.effects.burst('shield',m.position,m.facing);g.audio.play('guard');g.input.haptics.pulse('guard')
-      this.float(m.position,'格擋','nature')
+      this.float(m.position,t('block'),'nature')
       return
     }
     this.returnSpot=undefined
@@ -328,13 +330,13 @@ export class Combat {
     const g=this.game
     this.defeated=true;g.audio.play('defeat')
     g.ui.screen('paused',g.input)
-    const line=g.party.spent?'剛才是奶蛋接住你。這次是地板。':
-      this.trial?'你倒下了。回聲又倒了一次。':
-      foe.kind==='scout'?'裂盞試吃了一口。你先躺一下。':
-      foe.kind==='brute'?'石舂把地面敲平了。連你一起。':
-      foe.kind==='caster'?'燭魘瞄了半天。你剛好站在那裡。':
-      `${foe.name}還站著。你先坐下了。`
-    g.ui.panel('defeat','這回沒打贏',g.place,`<article><p>${line}</p><p>物品、委託進度和蛙幣都保留。</p></article>${option('return','回到'+stopName[g.here],'home')}`,'return')
+    const line=g.party.spent?t('floorCatch'):
+      this.trial?t('echoFalls'):
+      foe.kind==='scout'?t('cupBite'):
+      foe.kind==='brute'?t('pounded'):
+      foe.kind==='caster'?t('candleAim'):
+      t('sitDown',{foe:foe.name})
+    g.ui.panel('defeat',t('lost'),g.place,`<article><p>${line}</p><p>${t('keepProgress')}</p></article>${option('return',t('returnTo',{place:stopName[g.here]}),'home')}`,'return')
   }
   vanquished(foe:Enemy) {
     this.game.camera.forget(foe.actor.root)
@@ -344,14 +346,14 @@ export class Combat {
     if(this.lock===foe)this.lock=undefined
     const first=replay?amount>0:g.book.find(foe.id,amount)
     if(first){g.party.gain(isBoss?4:1);g.party.gain(isBoss?3:1,g.saveData.lead)}
-    if(first)this.float(foe.position,`＋${amount} 蛙幣`,'nature',foe.top+.55)
+    if(first)this.float(foe.position,t('coins',{amount}),'nature',foe.top+.55)
     this.soundAt(isBoss?'win':'break',foe.position)
     g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
     if(isBoss){
       g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5;this.timeLock=0
       if(g.party.spent)g.awards.earn('fight-egg')
-      const result=replay?(replay.hurt?'試煉通過　·　回聲也認輸了':'無傷通過　·　回聲白忙了'):
-        `${foe.name}已解放　·　${victoryLines[g.here]}`
+      const result=replay?(replay.hurt?t('trialWin'):t('perfectWin')):
+        t('freed',{boss:foe.name,line:victoryLines[g.here]})
       this.signal(result,2.46)
       g.camera.shake=.093
     }
@@ -378,7 +380,7 @@ export class Combat {
       this.immune=1.07;this.slowTime=.43
       strikePoint(m.position,target,this.mark,g.saveData.lead)
       m.push(this.aim,plant(m.position,target))
-      this.signal('終式　·　落星',.81)
+      this.signal(t('fallingStar'),.81)
       g.audio.play('drawStar')
       return
     }
@@ -450,7 +452,7 @@ export class Combat {
       this.soundAt('break',c.model.position)
       const amount=reward(g.saveData,9)
       if(g.book.find(c.id,amount)){
-        g.effects.burst('coin',c.model.position,this.aim);this.float(c.model.position,'＋'+amount+' 蛙幣','nature')
+        g.effects.burst('coin',c.model.position,this.aim);this.float(c.model.position,t('coins',{amount}),'nature')
         g.save()
       }
       landed=true
@@ -640,7 +642,7 @@ export class Combat {
           this.danger=0
           g.village.won()
         }
-        else g.ui.toast('鐘停了。又汪了三聲。　去鐘野中央接奶狗回家',3e3)
+        else g.ui.toast(t('fetchDog'),3e3)
         this.trial=undefined
       }
     }

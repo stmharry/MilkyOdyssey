@@ -1,3 +1,5 @@
+import { t } from '../../i18n/forest.ts'
+import { live } from '../../i18n/core.ts'
 import { landmark } from '../../art/landmarks/1.ts'
 import { fbm, mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -5,34 +7,34 @@ import { sculpt, type Grounds, type Pair, type Region, type Site } from '../regi
 import type { Route } from '../valley.ts'
 import { decorate, ford, giants, shrine } from './forest/grove.ts'
 
-const points:Grounds={
-  back:[0,41,'回村樹門'],
-  rooster:[-3,27,'啞鳴坡'],
-  hollow:[-20,23,'樹洞聽音石'],
-  brook:[-14,9,'溪畔聽音石'],
-  crown:[13,18,'樹冠聽音石'],
-  brink:[10,8.5,'乘風崖'],
-  drift:[10,-3,'落羽灘'],
-  trickster:[15,-6,'浮葉灣'],
-  snare:[27,-16,'捕風坪'],
-  little:[11,-19,'蛙鳴窩'],
-  mimic:[14,-29,'回聲圓坪'],
-  seal:[-14,-17,'月棲之印'],
-  next:[3,-40,'穿霧樹門'],
-}
+const points=live<Grounds>(()=>({
+  back:[0,41,t('villageGate')],
+  rooster:[-3,27,t('silentHill')],
+  hollow:[-20,23,t('hollowStone')],
+  brook:[-14,9,t('brookStone')],
+  crown:[13,18,t('crownStone')],
+  brink:[10,8.5,t('windCliff')],
+  drift:[10,-3,t('featherBank')],
+  trickster:[15,-6,t('leafBay')],
+  snare:[27,-16,t('windClearing')],
+  little:[11,-19,t('frogNest')],
+  mimic:[14,-29,t('echoCircle')],
+  seal:[-14,-17,t('moonSeal')],
+  next:[3,-40,t('mistGate')],
+}))
 const arena:Arena={
   center:{x:-14,z:-25},radius:10,
   foes:[['scout',31,-19],['caster',-31,12],['brute',28,14],['scout',-30,-9],
     ['brute',-18,-23],['caster',-10,-28]],
   crates:[[-25,18],[19,23],[-16,-6],[31,-10],[6,-28]],
 }
-const dew:Site[]=[
-  [1.4,28,'晨霧露'],[-13,25,'蕨尖露'],[-22,9.5,'松針露'],[17,13,'蜜傘露'],
-  [-6,7.4,'渡石露'],[22,-9,'浮萍露'],[-23,-12,'藍苔露'],[4,-21,'新月露'],
-]
-const secrets:Site[]=[
-  [-31,28,'古根裡的琥珀'],[34,9,'溪彎的螺殼'],[-33,-22,'鴞羽藏處'],
-]
+const dew=live<Site[]>(()=>[
+  [1.4,28,t('mistDew')],[-13,25,t('fernDew')],[-22,9.5,t('pineDew')],[17,13,t('honeyDew')],
+  [-6,7.4,t('fordDew')],[22,-9,t('duckweedDew')],[-23,-12,t('mossDew')],[4,-21,t('moonDew')],
+])
+const secrets=live<Site[]>(()=>[
+  [-31,28,t('rootAmber')],[34,9,t('shell')],[-33,-22,t('feathers')],
+])
 
 // The elder stands on an island of roots between two branches of the trail.
 // The low branch winds back up from the ford to the lip of the glide.
@@ -109,8 +111,8 @@ export const region:Region={
     stone:0x547575,high:0x476685,low:0x123e42,grass:0x237354,grassTip:0xb2cf53,
     road:0xb48148,water:0x78dbdf,foam:0xe2ffff,cloud:0xffedc5,snowline:36,
   },
-  labels:[
-    [0,31,'晨霧小徑'],[-20,20,'空心木庭'],[...shrine,'懸燈神木'],
-    [-6,2,'銀絲溪'],[10,8.5,'乘風崖'],[21,-18,'回聲林'],[-14,-25,'月棲林地'],
-  ],
+  labels:live<Site[]>(()=>[
+    [0,31,t('mistPath')],[-20,20,t('heartwood')],[...shrine,t('lanternTree')],
+    [-6,2,t('silverCreek')],[10,8.5,t('windCliff')],[21,-18,t('echoWoods')],[-14,-25,t('moonGrove')],
+  ]),
 }

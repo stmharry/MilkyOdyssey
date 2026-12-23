@@ -1,6 +1,7 @@
+import {t} from '../i18n/menu.ts'
 // Only the labels change. The action bindings remain in input.ts.
 export const standardPad={
-  name:'手把',jump:'A',dodge:'B',attack:'X',skill:'Y',
+  get name(){return t('pad')},jump:'A',dodge:'B',attack:'X',skill:'Y',
   partner:'LB',interact:'RB',fusion:'LT',strike:'RT',map:'View',menu:'Menu',
 }
 export type PadLabels=typeof standardPad

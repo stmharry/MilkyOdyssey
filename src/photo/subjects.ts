@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {names} from '../game/roster.ts'
 import type {photoAwards} from '../game/awards/photo.ts'
 
 type PhotoId=typeof photoAwards[number]['id']
@@ -38,17 +37,17 @@ export function subjects(scene:T.Scene,camera:T.PerspectiveCamera,jumping?:T.Gro
     if(!(skin instanceof T.SkinnedMesh))continue
     const joint=(id:string)=>skin.skeleton.getBoneByName(id)!
     const facing=(bone:T.Bone,point:T.Vector3)=>bone.getWorldDirection(new T.Vector3()).dot(lens.clone().sub(point).normalize())
-    if(skin.name===names.egg){
+    if(skin.userData.role==='egg'){
       const body=joint('body')
       // The eye sockets scale with the shell, including on a smaller buddy.
       const span=position(joint('blink.1')).distanceTo(position(joint('blink.-1')))
       const centre=position(body).addScaledVector(new T.Vector3().setFromMatrixColumn(body.matrixWorld,1).normalize(),span*.63)
       if(facing(body,centre)<-.76&&visible(skin,centre,span*.73,.07))matches.add('photo-back')
-    }else if(skin.name===names.dog){
+    }else if(skin.userData.role==='dog'){
       const mouth=position(joint('bite'))
       const width=position(joint('ear.1')).distanceTo(position(joint('ear.-1')))
       if(facing(joint('head'),mouth)>.83&&visible(skin,mouth,width*.2,.083))matches.add('photo-teeth')
-    }else if(skin.name===names.veil){
+    }else if(skin.userData.role==='veil'){
       const shoulders=position(joint('arm.1')).lerp(position(joint('arm.-1')),.5)
       const chin=position(joint('head'))
       if(chin.clone().project(camera).y>1.04&&visible(skin,shoulders,chin.distanceTo(shoulders)*.2,.045))matches.add('photo-neck')

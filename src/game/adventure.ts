@@ -1,3 +1,4 @@
+import { applyPage,pageText } from '../i18n/page.ts'
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
 import { Photo } from '../photo/photo.ts'
@@ -18,9 +19,14 @@ import { Collision, Motor, type FootContact, type MotionEvent } from '../engine/
 import { clamp, smooth } from '../engine/math.ts'
 import { Landscape } from '../world/world.ts'
 import { Breeze } from '../world/life.ts'
-import { Shell, el, option, shell } from '../ui/shell.ts'
+import { t as tr } from '../i18n/adventure.ts'
+import { t as menu } from '../i18n/menu.ts'
+import { setLocale } from '../i18n/core.ts'
+import { languages } from '../i18n/language.ts'
+import { Shell, el, option, shell, localizeShell } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
 import { chart } from '../ui/map.ts'
+import { approveTravel,hasSlip,travelbook } from '../ui/travelbook.ts'
 import { ripe,seeds } from './seeds.ts'
 import { Dew } from './dew.ts'
 import { Director } from './director.ts'
@@ -140,7 +146,7 @@ export class Adventure {
     addEventListener('pagehide',()=>{if(this.ui.mode!=='title')this.save();this.audio.pause(true)})
     addEventListener('pageshow',()=>{checkSave();this.last=0;this.audio.pause(false)})
     canvas.addEventListener('webglcontextlost',e=>{
-      e.preventDefault();this.save();this.ui.alert('正在恢復畫面，進度已保留。')
+      e.preventDefault();this.save();this.ui.alert(tr('restore'))
     })
     canvas.addEventListener('webglcontextrestored',()=>location.reload())
     if(!document.fullscreenEnabled&&!document.documentElement.requestFullscreen)
@@ -251,16 +257,16 @@ export class Adventure {
     if(!this.book.stale)return
     const reload=document.createElement('button')
     reload.dataset.do='reconnect'
-    reload.textContent='讀取新進度'
+    reload.textContent=tr('newer')
     el('alert').appendChild(reload)
   }
   private elapsedSinceSave=0
   status(){
     const {label,invite}=this.village.objective
     const task=invite?
-      `<button data-do="invite" aria-label="邀請${names[invite]}同行"><b class="keycap">${this.input.gamepad?'→':'T'}</b>${icon('partner')}${label}${icon('arrow')}</button>`:
+      `<button data-do="invite" aria-label="${tr('invite',{name:names[invite]})}"><b class="keycap">${this.input.gamepad?'→':'T'}</b>${icon('partner')}${label}${icon('arrow')}</button>`:
       icon('star')+label
-    el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${task}</div>`
+    el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="${tr('dew')}">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${task}</div>`
   }
   pause(page='menu') {
     this.display.pace.pause()
@@ -268,32 +274,58 @@ export class Adventure {
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
-      this.ui.panel('map',this.place,'北在上面。沒拿反。',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective,this.book.has('chapter0')))
+      this.ui.panel('map',this.place,tr('north'),chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective,this.book.has('chapter0')))
       return
     }
     const state=this.saveData
-    const waiting=this.motor.diving?'這口氣先留著':!this.motor.grounded?'先別落地':
-      this.party.leadId==='egg'?'奶蛋還在看':this.party.leadId==='dog'?'奶狗還在笑':
-      this.party.leadId==='frog'?'奶蛙還在想':'大家都在等你'
-    this.ui.panel('menu','旅途手札',`${this.place}　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
-      this.book.stale?option('reconnect','讀取新進度','book'):'',
-      option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play',this.book.stale?'':waiting),option('map','區域地圖','map'),
-      option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
-      option('journal','委託與回憶','scroll'),this.stamps.menu(),this.photo.menu(),this.chimes.menu(),
-      this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
-      option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
-      option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
-      journeys(this),option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
-      option('return','回到'+stopName[this.here],'home'),option('title','回到標題畫面','back'),
+    const waiting=this.motor.diving?tr('breath'):!this.motor.grounded?tr('air'):
+      this.party.leadId==='egg'?tr('egg'):this.party.leadId==='dog'?tr('dog'):
+      this.party.leadId==='frog'?tr('frog'):tr('everyone')
+    this.ui.panel('menu',menu('journal'),tr('resources',{place:this.place,dew:this.dew.count,coins:state.coins}),[
+      this.book.stale?option('reconnect',tr('newer'),'book'):'',
+      option('close',this.book.stale?tr('noSave'):menu('resume'),'play',this.book.stale?'':waiting),option('map',tr('areaMap'),'map'),
+      option('party',tr('album'),'heart',state.party.length+' / 17'),
+      option('journal',tr('quests'),'scroll',hasSlip(state)?tr('odd'):''),this.stamps.menu(),this.photo.menu(),this.chimes.menu(),
+      this.book.has('chapter0')?option('routes',tr('routes'),'hill'):'',
+      option('gear',tr('gear'),'attack',state.inventory.length+' / 9'),
+      option('learn',tr('dojo'),'skill'),option('town',tr('rebuild'),'home',unclaimed(state)?tr('collect',{n:unclaimed(state)}):state.houses.reduce((a,b)=>a+b,0)+' / 9'),
+      journeys(this),option('controls',menu('guide'),'compass'),option('settings',menu('gameSettings'),'settings'),
+      option('return',tr('returnTo',{place:stopName[this.here]}),'home'),option('title',tr('title'),'back'),
     ].join(''))
+  }
+  private chooseLanguage(id:string){
+    const next=languages.find(code=>id==='locale:'+code)
+    if(!next||this.ui.page!=='language')return
+    const back=el('head').querySelector('button')!.dataset.do!
+    const stored=setLocale(next)
+    applyPage(pageText(next))
+    localizeShell(this.saveData.started,this.book.profile?shortName(this.book.profile):'')
+    this.ui.controller(this.input.labels,true)
+    this.village.refresh()
+    this.status()
+    if(this.book.error)this.storageWarning()
+    if(back==='settings'){
+      this.ui.settings(this.saveData.settings,this.display.snapshot(),this.travel.offline.markup())
+      void this.travel.offline.refresh()
+    }else this.ui.screen('title',this.input)
+    if(!stored)this.ui.toast(menu('cantSave'))
   }
   command(id:string) {
     if(id==='menu'||id==='close'||id==='title')this.awards.close()
-    if(this.ui.mode==='title'&&(id==='settings'||id==='changes')){
+    if(this.ui.mode==='title'&&(id==='settings'||id==='changes'||id==='language')){
       this.cover.reset();this.shuffle=0
     }
     if(this.chimes.command(id))return
+    if(id==='approveTravel'){
+      if(this.ui.page==='travelbook')approveTravel(()=>{
+        this.audio.play('ink')
+        this.input.haptics.pulse('hit')
+      })
+      return
+    }
     if(id!=='snap')this.audio.play('ui',0,.7)
+    if(id==='language')return this.ui.language()
+    if(id.startsWith('locale:'))return this.chooseLanguage(id)
     if(this.stamps.command(id)||this.backups.command(id)||this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
@@ -307,15 +339,16 @@ export class Adventure {
       case 'sound':this.saveData.settings.sound=!this.saveData.settings.sound;this.configure();this.save();break
       case 'fullscreen':
         if(document.fullscreenElement)void document.exitFullscreen()
-        else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
+        else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast(tr('fullscreen')))
         break
-      case 'journal':this.ui.panel('journal','委託與回憶','剛剛說要做什麼？',this.village.journal(),'menu');break
+      case 'travelbook':this.ui.panel('travelbook',tr('odd'),tr('tip'),travelbook(this.saveData),'journal');break
+      case 'journal':this.ui.panel('journal',tr('quests'),tr('forgot'),this.village.journal(),'menu');break
       case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.interact();break
       case 'invite':{
         const role=this.village.objective.invite
         if(role&&this.ui.mode==='playing'&&!this.travel.busy&&!this.party.has(role)){
           this.party.select('partner',role)
-          if(this.party.buddyId===role)this.ui.toast(names[role]+'同行　·　'+this.village.objective.label,2100)
+          if(this.party.buddyId===role)this.ui.toast(tr('partner',{name:names[role],quest:this.village.objective.label}),2100)
         }
         break
       }
@@ -350,7 +383,7 @@ export class Adventure {
         this.fight.clear()
         this.audio.scene(0,'title')
         this.ui.screen('title',this.input)
-        document.querySelector('.begin span')!.textContent='繼續旅程'
+        document.querySelector('.begin span')!.textContent=menu('resume')
         break
     }
   }
@@ -364,7 +397,7 @@ export class Adventure {
     const p=this.motor.position
     this.village.event(e)
     this.awards.motion(e,contact==='land')
-    if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回到小路上吧。');return}
+    if(e==='boundary'){this.ui.toast(tr('edge'));return}
     const m=this.motor
     if(contact||e==='step'||e==='land'){
       const land=this.world.land
@@ -393,9 +426,9 @@ export class Adventure {
     const input=this.input
     let hint=''
     if(this.saveData.settings.guides){
-      if(this.played<7)hint=input.labels?`左搖桿移動　右搖桿環視　${input.labels.jump} 跳躍　${input.labels.dodge} 閃避`:
-        input.touch?(input.rightStick?'右側移動　·　左側環視':'左側移動　·　右側環視'):'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
-      else if(this.played<12&&!this.dew.count)hint='沿著金光找晨露。先找一滴。'
+      if(this.played<7)hint=input.labels?tr('padGuide',input.labels):
+        input.touch?(input.rightStick?tr('rightGuide'):tr('leftGuide')):tr('keyGuide')
+      else if(this.played<12&&!this.dew.count)hint=tr('dewGuide')
       if(this.village.active||this.book.has('met')||this.fight.activeFight)hint=''
     }
     if(el('guide').textContent!==hint)el('guide').textContent=hint
@@ -424,8 +457,8 @@ export class Adventure {
       if(this.dew.count===this.dew.items.length){
         this.audio.play('win')
         const ready=this.book.has('chapter0')&&ripe(this.saveData,this.here)
-        this.ui.toast(ready?'晨露已集齊　·　回日照祠東邊澆灌'+seeds[this.here].name:this.place+'　·　晨露已集齊',3900)
-      }else this.ui.toast(`${label}的晨露　+${reward(this.saveData,8)} 蛙幣`,1850,true)
+        this.ui.toast(ready?tr('water',{seed:seeds[this.here].name}):tr('finishDew',{place:this.place}),3900)
+      }else this.ui.toast(tr('foundDew',{place:label,n:reward(this.saveData,8)}),1850,true)
       this.save()
     })
     this.awards.tick(dt)
@@ -458,8 +491,8 @@ export class Adventure {
         if(this.ui.mode==='title'&&!this.ui.page){
           const hint=el('playHint')
           const keys=h.titleDevice==='pad'&&h.labels
-          const tip=keys?`左搖桿走走　${keys.attack} 揮拳　${keys.dodge} 翻身　${keys.skill} 飛`:
-            h.titleDevice==='touch'?'拖著走走　點一下揮拳　上下滑試試':'WASD 走走　J 揮拳　Shift 翻身　Q 飛'
+          const tip=keys?tr('pad',keys):
+            h.titleDevice==='touch'?tr('touch'):tr('keys')
           if(tip!==hint.textContent)hint.textContent=tip
           if(Math.hypot(h.x,h.z)>.34)this.shuffle+=dt
           if(this.shuffle>.17&&(hit||roll||flap))this.awards.earn('play-before')

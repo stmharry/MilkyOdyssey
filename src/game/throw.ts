@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n/quests.ts'
 import {Vector3} from 'three'
 import {clamp, distance, mix, smooth, type XZ} from '../engine/math.ts'
 
@@ -10,9 +11,9 @@ export const firstCatch={x:-13.68,z:26.92}
 // The longer holds have generous windows, including an indefinite full hold.
 export const throwTime=1.04
 export const flowerbeds=[
-  {id:'petal/0',name:'白雛菊',color:0xfff9dd,x:-13.46,z:29.71},
-  {id:'petal/1',name:'粉秋英',color:0xfe8791,x:-10.12,z:29.14},
-  {id:'petal/2',name:'黃金菊',color:0xffbe38,x:-18.65,z:28.61},
+  {id:'petal/0',get name(){return tr('daisy')},color:0xfff9dd,x:-13.46,z:29.71},
+  {id:'petal/1',get name(){return tr('cosmos')},color:0xfe8791,x:-10.12,z:29.14},
+  {id:'petal/2',get name(){return tr('gold')},color:0xffbe38,x:-18.65,z:28.61},
 ] as const
 export function sight(yaw:number,held:number,to:Vector3){
   // Aim relative to the throwing mark, not the last stride. Clip the

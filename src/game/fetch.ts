@@ -1,3 +1,4 @@
+import {t} from '../i18n/family.ts'
 import * as T from 'three'
 import { bouquet,branch,cosmos,guideArc,postbox } from '../art/branch.ts'
 import { dropShadow } from '../art/mesh.ts'
@@ -62,7 +63,7 @@ export class Fetch {
   hint(){
     if(!this.aiming){this.g.ui.toast(this.village.objective.label);return}
     const open=flowerbeds.findIndex(b=>!this.book.data.found.includes(b.id))
-    this.g.ui.toast(['瞄準正前方的白雛菊，輕點攻擊鍵。','瞄準右邊的粉秋英，蓄力到一半放開。','瞄準左邊的黃金菊，蓄滿再放開。'][open]??'汪。')
+    this.g.ui.toast([t('aimWhite'),t('aimPink'),t('aimGold')][open]??t('barkFlat'))
   }
   get power(){return this.aiming?this.hold/throwTime:0}
   private get paired(){return this.g.party.leadId==='frog'&&this.g.party.buddyId==='dog'}
@@ -98,43 +99,43 @@ export class Fetch {
       bunch.rotation.y=1.036
       this.site.root.add(bunch)
     }
-    this.site.label=this.aiming?'收好樹枝':this.book.has('twigBack')?'再丟一次':'看看樹樁上的信'
+    this.site.label=this.aiming?t('stowStick'):this.book.has('twigBack')?t('throwAgain'):t('readStump')
   }
   get objective():Objective|undefined{
     const point=this.target
     switch(this.phase){
-      case 'wind':case 'out':return {label:'換你去撿　靠近紅緞帶',point}
-      case 'carry':return {label:'把樹枝帶回奶狗身邊',point}
-      case 'ready':return {label:'轉向瞄準　輕點近投　長按丟遠'}
-      case 'throw':case 'chase':return {label:'奶狗出發了　嘴也張好了'}
-      case 'back':case 'give':return {label:'在樹樁邊等奶狗',point}
+      case 'wind':case 'out':return {label:t('fetchRibbon'),point}
+      case 'carry':return {label:t('fetchReturn'),point}
+      case 'ready':return {label:t('fetchAim')}
+      case 'throw':case 'chase':return {label:t('fetchChase')}
+      case 'back':case 'give':return {label:t('fetchWait'),point}
     }
   }
   journal(){
     const b=this.book
-    const next=b.has('fetch')?'牠回頭看，我還站在原地。右腳麻了。左腳也是。':b.has('twigBack')?
-      '樹枝撿回來了。奶狗把前腳放在我手上。換我丟。應該是丟樹枝。':'奶狗的第四封信在風起坡西南的樹樁上。帶牠同行，用嗅跡找信。再嗅一次找寶物。'
-    return `<div class="record"><h3>再丟一次　·　${this.petals} / 3</h3><p>${next}</p>
-      <p class="dim">奶蛙領隊，奶狗同行。轉動視角瞄準花叢。輕點攻擊鍵丟近，長按再放開丟遠。</p>
+    const next=b.has('fetch')?t('fetchDone'):b.has('twigBack')?
+      t('fetchPaw'):t('fetchLetter')
+    return `<div class="record"><h3>${t('fetchJournal',{n:this.petals})}</h3><p>${next}</p>
+      <p class="dim">${t('fetchHow')}</p>
       <p>${flowerbeds.map(f=>(b.data.found.includes(f.id)?'✿ ':'◇ ')+f.name).join('　')}</p></div>`
   }
   offer(){
     const g=this.g
     if(this.active){this.leave();return}
     if(g.fight.activeFight||g.party.fusion.active||g.party.powers.moving){
-      g.ui.toast('先忙完再來。奶狗還在笑。');return
+      g.ui.toast(t('fetchBusy'));return
     }
     if(this.book.has('twigBack')&&this.paired){this.play();return}
     const first=!this.book.has('twigBack')
     let accept=false
-    const ask:Line={...line('dog','汪？汪？'),choices:[
-      {label:this.paired?'你丟，我撿。':'換奶蛙領隊，跟奶狗玩',reply:first?[line('frog','你站這裡丟。我去撿。我可以用手吧？')]:[],onChoose:()=>accept=true},
-      {label:'先坐著喝茶。',reply:[prose('風起坡','兩杯茶都涼了。奶狗笑了半天，轉過去，又笑了半天。','far')]},
+    const ask:Line={...line('dog',t('dogInvite')),choices:[
+      {label:this.paired?t('fetchAccept'):t('fetchSwitch'),reply:first?[line('frog',t('fetchHands'))]:[],onChoose:()=>accept=true},
+      {label:t('fetchTea'),reply:[prose(t('breezyHill'),t('teaCold'),'far')]},
     ]}
     this.show(false,first?[
-      prose('風起坡　｜　第四封信','樹樁上兩杯茶。奶狗叼來一根綁紅緞帶的樹枝，濕的那頭給你。','far'),
-      prose('收件人　奶蛙','樹枝上兩個齒印。第一個是「別」，第二個是「走」。','prop'),
-      line('frog','上次怕撿回來我就不見了喔？那你顧我。'),ask,
+      prose(t('fetchTitle'),t('fetchWet'),'far'),
+      prose(t('fetchTo'),t('fetchTeeth'),'prop'),
+      line('frog',t('fetchStay')),ask,
     ]:[ask],()=>{if(accept)this.play()})
   }
   private show(ending:boolean,lines:Line[],done:()=>void,gift=false){
@@ -205,7 +206,7 @@ export class Fetch {
   private leave(){
     this.dismiss()
     this.g.party.place()
-    this.g.ui.toast('樹枝放回樹樁了。濕的那頭朝外。')
+    this.g.ui.toast(t('fetchLeave'))
     this.updateGoal()
   }
   private change(to:Phase){
@@ -325,8 +326,8 @@ export class Fetch {
       const coins=(first?36:0)+(bed&&this.book.find(bed.id,9)?9:0)
       if(first){this.book.mark('fetch');this.book.data.coins+=36;g.party.gain(4,'dog')}
       if(final)g.party.gain(2,'dog')
-      const text=bed?bed.name+'　'+this.petals+' / 3':'信送到了。手也濕了。'
-      g.ui.toast(text+(coins?'　＋'+coins+' 蛙幣':''),2200)
+      const text=bed?bed.name+'　'+this.petals+' / 3':t('fetchDelivered')
+      g.ui.toast(coins?t('fetchCoins',{message:text,n:coins}):text,2200)
       g.audio.play(final?'win':coins?'quest':'chuckle')
       g.save()
     }
@@ -335,20 +336,20 @@ export class Fetch {
     }
     let again=false
     const lines:Line[]=final?[
-      prose('三種花','奶狗叼回那根樹枝。這次上面長了三種花。','far'),
-      prose('署名　奶狗','白雛菊、粉秋英、黃金菊。各有兩個牙印，咬得很整齊。','prop'),
-      line('frog','花插你那杯喔。我這杯有你的口水。'),
-      line('dog','汪哈哈哈哈！'),
-      line('frog','兩杯都有喔？好啦，插我的。'),
+      prose(t('threeFlowers'),t('fetchBouquet'),'far'),
+      prose(t('fetchSigned'),t('fetchBites'),'prop'),
+      line('frog',t('fetchDrool')),
+      line('dog',t('dogLaugh')),
+      line('frog',t('fetchBoth')),
     ]:[
-      prose('風起坡','奶狗跑到一半，回頭看你還在不在。','far'),
-      line('frog','我真的沒走。腳麻了。'),line('dog','汪哈哈哈哈哈！'),
-      prose('第四封信','「別走」旁邊多了三個齒印。「再一次」。','prop'),
-      line('frog','明天也在這裡喔。我帶椅子。'),
+      prose(t('breezyHill'),t('fetchLook'),'far'),
+      line('frog',t('fetchFeet')),line('dog',t('dogLongLaugh')),
+      prose(t('fourthLetter'),t('fetchMore'),'prop'),
+      line('frog',t('fetchChair')),
     ]
-    lines.push({...line('dog','汪！汪？'),choices:[
-      {label:'現在再丟一次',reply:[],onChoose:()=>again=true},
-      {label:'明天再來',reply:[]},
+    lines.push({...line('dog',t('dogAgain')),choices:[
+      {label:t('fetchNow'),reply:[],onChoose:()=>again=true},
+      {label:t('fetchTomorrow'),reply:[]},
     ]})
     this.show(true,lines,()=>{collect();if(again)this.play()},final)
   }

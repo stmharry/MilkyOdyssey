@@ -1,3 +1,4 @@
+import {t} from '../../i18n/relics.ts'
 import * as T from 'three'
 import { MeshBuilder,tint,type Point } from '../mesh.ts'
 import { mix,random,smooth,TAU } from '../../engine/math.ts'
@@ -165,7 +166,7 @@ function flurry(){
 }
 
 export const snowJar:Find={
-  title:'玻璃罐裡的雪',
+  get title(){return t('snowJar')},
   make(){
     const item=jar(),{turntable,tongue,bronze}=scenery(),{snow,fall}=flurry()
     item.add(turntable,snow)

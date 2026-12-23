@@ -4,6 +4,7 @@ import type { Prop } from '../../../art/contracts.ts'
 import { tint } from '../../../art/mesh.ts'
 import { ScenicMaterial } from '../../../engine/lens.ts'
 import { noiseAtlas } from '../../sky.ts'
+import { lotus } from './waterfront.ts'
 import { arcadeFeet, harbourLights } from './stone.ts'
 import type { Land, Wall } from '../../valley.ts'
 
@@ -79,13 +80,18 @@ function grasses(land:Land,time:{value:number}){
       }
     }
   }
+  lotus(blades,flex)
   const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.tideTime=time
     shader.vertexShader='attribute float flex; uniform float tideTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float swell=position.x+.72*position.z+tideTime*1.27;
-      transformed.xz+=flex*vec2(.19*sin(swell),.09*cos(swell+position.y*2.));`)
+      if(flex<0.){
+        transformed.xz+=.062*vec2(sin(flex+tideTime*.82),cos(flex+tideTime*.61));
+        transformed.y+=.018*sin(1.8*transformed.x+3.*transformed.z-1.1*tideTime)
+                      +.009*cos(3.*transformed.x+2.2*transformed.z+tideTime);
+      }else transformed.xz+=flex*vec2(.19*sin(swell),.09*cos(swell+position.y*2.));`)
   }
   const mesh=blades.mesh(mat,false)
   mesh.geometry.setAttribute('flex',new T.Float32BufferAttribute(flex,1))

@@ -1,3 +1,6 @@
+import { live } from '../../i18n/core.ts'
+import { t } from '../../i18n/city.ts'
+import { bubblePost } from './bubble.ts'
 import { snowJar } from '../../art/keepsakes/jar.ts'
 import * as T from 'three'
 import { beacon, pearl, underGlass } from '../../art/undertow.ts'
@@ -8,7 +11,7 @@ import type { Chapter, Expedition, Story } from '../expedition.ts'
 import { smooth } from '../../engine/math.ts'
 
 const depths=['deep1','deep2','deep3']
-const titles=['臺階上的鐘聲','珊瑚裡的鐘聲','鐘樓底下的鐘聲']
+const titles=live(()=>[t('stepsBell'),t('coralBell'),t('towerBell')])
 
 function city(r:Expedition):Story{
   const g=r.g,f=g.fight,m=g.motor,w=g.world
@@ -20,66 +23,67 @@ function city(r:Expedition):Story{
   let carrying=false
   const knots=['line','net'].map((id,i)=>{
     const art=beacon(i?0xaffdee:0xffba59,true)
-    return r.spot(id,i?'繫緊纜繩':'解開繩結',()=>{
+    return r.spot(id,()=>i?t('secureRope'):t('untieKnot'),()=>{
       if(!i){
         carrying=true
         g.audio.play('page',0,.91,.75)
-        r.notice('把繩頭拉到東邊曬網臺。離樁超過十八公尺就會彈回去。')
+        r.notice(t('ropeRange'))
         r.update()
-      }else if(!carrying)r.notice('先去西邊的繫纜石拿繩頭。')
+      }else if(!carrying)r.notice(t('ropeFirst'))
       else{
         carrying=false
-        r.award('net',17,'網撐開了，尾巴鬆了')
+        r.award('net',17,t('netOpen'))
         g.effects.burst('splash',m.position,0,1.57)
       }
     },art,()=>r.has('rope')&&!r.has('net')&&(!carrying||i>0),1.72)
   })
   r.friend('fish',()=>{
-    if(r.joined('fish'))return r.say('fish',[line('fish','到深水叫我潛水。按住跳躍上浮。水深看你，別看我。')])
+    if(r.joined('fish'))return r.say('fish',[line('fish',t('fishTip'))])
     if(r.has('net'))return r.say('fish',[
-      line('fish','尾巴出來了。幫我數一下，尾巴尖還有幾個？'),
-      line('frog','兩個。城裡還有幾個人？','hero'),
-      line('fish','三聲。你問人喔？沿臺階下去，水底還有三聲鐘。'),
-      line('fish','到藍光旁叫我潛水，游到海底珍珠旁。按住跳躍就能上來。'),
+      line('fish',t('countTips')),
+      line('frog',t('countPeople'),'hero'),
+      line('fish',t('countChimes')),
+      line('fish',t('diveLesson')),
     ],()=>r.recruit('fish'))
     r.say('fish',[
-      line('fish','再低一點。對，網子裡面。麻煩救我一下。'),
-      line('frog','我把網子割掉喔。','hero'),
-      line('fish','不要啦，我織這張網要接住落水的人。目前接到一條魚。'),
-      line('fish','把西邊繫纜石的繩頭拉到東邊曬網臺。網子一撐開我就出得去。'),
+      line('fish',t('lowerPlease')),
+      line('frog',t('cutNet'),'hero'),
+      line('fish',t('caughtFish')),
+      line('fish',t('stretchNet')),
     ],()=>{r.mark('rope');r.update()})
   })
   const count=()=>depths.filter(k=>r.has(k)).length
   const shells=depths.map((id,i)=>{
     const art=pearl(i)
-    const treasure=r.spot(id,'聽鐘',()=>{},art,()=>false,.94)
+    const treasure=r.spot(id,()=>t('listenBell'),()=>{},art,()=>false,.94)
     const p=treasure.root.position
     p.y=w.land.ground(p.x,p.z)+.06
     g.camera.forget(art.root)
     const light=new T.Group(),orb=glow(0x7cf9ff,3)
     light.add(orb);orb.position.y=1.03
-    const at=r.spot(id+':dive','和奶魚潛水',()=>dive(),{root:light},()=>r.joined('fish')&&!r.has(id)&&!m.diving,.67,3.72)
+    const at=r.spot(id+':dive',()=>t('diveWithFish'),()=>dive(),{root:light},()=>r.joined('fish')&&!r.has(id)&&!m.diving,.67,3.72)
     g.camera.forget(at.root)
     return {art,id,orb,at}
   })
   function dive(){
-    if(!r.travelling('fish')){r.notice('先在旅伴圖鑑選奶魚帶隊或同行。');return false}
+    if(!r.travelling('fish')){r.notice(t('chooseFishFirst'));return false}
     if(m.diving){m.surface();r.update();return true}
-    if(!m.plunge()){r.notice('水太淺了。往深處走，找水面上的藍光。');return false}
+    if(!m.plunge()){r.notice(t('shallowWater'));return false}
     f.lock=undefined;g.camera.reset(g.camera.yaw);g.party.powers.stopMotion()
     g.audio.play('splash',0,1.17,.66)
-    r.notice('游向珍珠　·　閃避加速　·　按住跳躍上浮')
+    if(!post.coda())r.notice(t('swimControls'))
     r.update()
     return true
   }
 
+  const post=bubblePost(r,dive)
   let crest=-1,cue=false,woven=false
   const tide=()=>['wall1','wall2','wall3'].filter(k=>r.has(k)).length
   const bell=beacon(0xffa377)
-  const quay=r.spot('breach','拉起層雲壁',()=>{
+  const quay=r.spot('breach',()=>t('raiseCloudWall'),()=>{
     if(crest<0){
       crest=0;woven=cue=false
-      g.camera.reset(0);f.signal('等浪頭進金圈，再拉一次布牆。',1.82)
+      g.camera.reset(0);f.signal(t('wallLesson'),1.82)
       r.refresh();g.status()
     }else if(cue&&!woven){
       woven=true
@@ -87,51 +91,51 @@ function city(r:Expedition):Story{
       g.audio.play('guard')
       g.effects.burst('shield',quay.root.position,0,.94,0xffb675)
       const next=tide()+1
-      r.award('wall'+next,9,'擋住了　'+next+' / 3')
+      r.award('wall'+next,9,t('blockedWave',{n:next}))
       if(next===3)crest=-1
-    }else if(!woven)r.notice('太早了，等浪頭進金圈。')
+    }else if(!woven)r.notice(t('tooEarly'))
   },bell,()=>r.has('seam')&&tide()<3,1.51,3.4)
   r.friend('veil',()=>{
-    if(r.joined('veil'))return r.say('veil',[line('veil','皮尺另一頭在你腳邊嗎？我看下去只看得到我的下巴。')])
-    if(count()!==3)return r.say('veil',[line('veil','水底那三聲鐘都得聽完。你去找珍珠。我先量脖子。')])
+    if(r.joined('veil'))return r.say('veil',[line('veil',t('tapeMeasure'))])
+    if(count()!==3)return r.say('veil',[line('veil',t('measureNeck'))])
     if(tide()===3)return r.say('veil',[
-      line('veil','雨衣給你。這面朝外。頭從中間那個洞出去。'),
-      line('frog','那你自己的雨衣呢？','hero'),
-      line('veil','領子還沒織完。換季了。','far'),
-      line('frog','碼頭還有人在等船嗎？','hero'),
-      line('veil','東邊有個人在等燈。燈芯沖走了，火還在。'),
+      line('veil',t('raincoat')),
+      line('frog',t('yourCoat'),'hero'),
+      line('veil',t('collar'),'far'),
+      line('frog',t('waitingBoat'),'hero'),
+      line('veil',t('waitingLamp')),
     ],()=>r.recruit('veil'))
     r.say('veil',[
-      line('veil','三聲都響了。浪要打過來了，把袖子捲起來。'),
-      line('veil','去北邊斷堤拉起布牆。每次浪頭進金圈就再拉一下，擋三次。'),
-      line('frog','捲多高？','hero'),
-      line('veil','我剛剛在跟自己講話。'),
+      line('veil',t('rollSleeves')),
+      line('veil',t('blockThree')),
+      line('frog',t('howHigh'),'hero'),
+      line('veil',t('talkingToSelf')),
     ],()=>{r.mark('seam');r.update()})
   })
   const torch=glow(0xffd479,2.44)
   r.root.add(torch)
   const hearth=beacon(0xffdf94)
   let warmth=0
-  const lamp=r.spot('lamp','點亮孤燈',()=>{
-    if(warmth<=0)return r.notice('先去琉璃埠找奶瓶拿火。')
+  const lamp=r.spot('lamp',()=>t('lightLamp'),()=>{
+    if(warmth<=0)return r.notice(t('fetchFlameFirst'))
     warmth=0
     g.effects.burst('fire',lamp.root.position,0,1.52)
     r.say('lamp',[
-      prose('孤燈嶼','燈芯一碰到火，整座碼頭都亮了。','prop'),
-      line('bottle','港口最後一聲咳嗽，我裝在這瓶。你一來它就發熱了。','prop'),
-      prose('瓶底有人說話','「哥，你到底要不要回來？門要鎖了喔。」','prop'),
-      line('frog','我認得這個聲音。我有帶鑰匙啊。','hero'),
-      line('bottle','走吧。船長說去雪山只載走路來的。你剛剛有走吧？','prop'),
+      prose(t('loneLanternIsle'),t('dockLights'),'prop'),
+      line('bottle',t('bottledCough'),'prop'),
+      prose(t('bottleVoice'),t('lockingUp'),'prop'),
+      line('frog',t('haveAKey'),'hero'),
+      line('bottle',t('onFoot'),'prop'),
     ],()=>{r.mark('lit');r.recruit('bottle')})
   },hearth,()=>r.has('ember')&&!r.has('lit'),1.78,2.91)
   r.friend('bottle',()=>{
-    if(r.joined('bottle'))return r.say('bottle',[line('bottle','手再借我一下。剛才量到兩個脈搏，有一個是我的。')])
-    if(!r.joined('veil'))return r.say('bottle',[line('bottle','先去西邊幫奶皮子補堤口的三個洞。我再幫燈量一次體溫。')])
+    if(r.joined('bottle'))return r.say('bottle',[line('bottle',t('twoPulses'))])
+    if(!r.joined('veil'))return r.say('bottle',[line('bottle',t('patchSeawall'))])
     r.say('bottle',[
-      line('bottle','手攤開。我再把一次脈。好，拿著。'),
-      line('frog','醫生，這個會燙耶。','hero'),
-      line('bottle','碼頭的燈火。四十五秒內送到西邊孤燈嶼。別潛水，火會熄。'),
-      line('bottle','熄了就回來拿。我有一整瓶。你另一隻手也會燙嗎？'),
+      line('bottle',t('checkPulse')),
+      line('frog',t('hotDoc'),'hero'),
+      line('bottle',t('flameLesson')),
+      line('bottle',t('wholeBottle')),
     ],()=>{r.mark('ember');warmth=45;r.update()})
   })
   let electric=0,diving=false
@@ -139,25 +143,27 @@ function city(r:Expedition):Story{
   r.root.add(halo)
 
   return {
+    coda:post.coda,record:post.record,
     objective(){
-      if(!r.has('rope'))return ['找卡在漁網裡的奶魚','fish']
-      if(!r.has('net'))return carrying?['把繩頭拉到東邊曬網臺','net']:['到西邊繫纜石拿繩頭','line']
-      if(!r.joined('fish'))return ['回去看看奶魚的尾巴','fish']
+      if(!r.has('rope'))return [t('findFish'),'fish']
+      if(!r.has('net'))return carrying?[t('dragRope'),'net']:[t('getRope'),'line']
+      if(!r.joined('fish'))return [t('checkTail'),'fish']
       const which=depths.find(k=>!r.has(k))
       if(which){
-        if(!r.travelling('fish'))return ['邀奶魚同行，到藍光旁潛水',which+':dive','fish']
-        return m.diving?['游到海底的珍珠旁　'+count()+'/3',which]:['在藍光旁潛水找珍珠　'+count()+'/3',which+':dive']
+        if(!r.travelling('fish'))return [t('inviteFish'),which+':dive','fish']
+        return m.diving?[t('swimToPearl',{n:count()}),which]:[t('diveForPearls',{n:count()}),which+':dive']
       }
-      if(m.diving)return ['按住跳躍浮上水面']
-      if(!r.has('seam'))return ['到西岸找奶皮子','veil']
-      if(tide()<3)return [crest<0?'去斷潮堤拉起布牆':'浪頭進金圈就拉布牆　'+tide()+'/3','breach']
-      if(!r.joined('veil'))return ['回潮衣巷找奶皮子','veil']
-      if(!r.joined('bottle'))return warmth>0?['把火送到孤燈嶼　'+Math.ceil(warmth)+' 秒','lamp']:['去琉璃埠找奶瓶拿火','bottle']
+      if(m.diving)return [t('holdJump')]
+      if(!r.has('seam'))return [t('meetTailor'),'veil']
+      if(tide()<3)return [crest<0?t('raiseWall'):t('catchWave',{n:tide()}),'breach']
+      if(!r.joined('veil'))return [t('returnTailor'),'veil']
+      if(!r.joined('bottle'))return warmth>0?[t('takeFlame',{n:Math.ceil(warmth)}),'lamp']:[t('findDoctor'),'bottle']
     },
     step(dt){
+      post.step(dt)
       if(diving!==m.diving){diving=m.diving;r.refresh();g.status()}
       if(carrying&&r.range('line')>18){
-        carrying=false;r.notice('繩子彈回去了。回繫纜石再拿一次。');r.refresh();g.status()
+        carrying=false;r.notice(t('ropeReset'));r.refresh();g.status()
       }
       if(m.diving){
         for(const [i,{id,art}] of shells.entries()){
@@ -174,13 +180,13 @@ function city(r:Expedition):Story{
           crest+=dt
           if(!cue&&crest>=1.72){
             cue=true;g.audio.play('bell')
-            f.signal('現在拉布牆',1.13)
+            f.signal(t('pullNow'),1.13)
           }
           if(crest>2.98){
             if(!woven){
               g.effects.burst('splash',m.position,0,1.17)
               g.audio.play('splash')
-              f.signal('等下一波浪進金圈',1.38)
+              f.signal(t('waitWave'),1.38)
             }
             crest=0;cue=woven=false
           }
@@ -190,14 +196,14 @@ function city(r:Expedition):Story{
         const sec=Math.ceil(warmth)
         warmth=Math.max(0,warmth-dt)
         if(m.diving)warmth=0
-        if(!warmth)r.notice('火熄了。回琉璃埠找奶瓶再拿一次。')
+        if(!warmth)r.notice(t('flameOut'))
         if(sec!==Math.ceil(warmth)){r.refresh();g.status()}
       }
       const boss=f.boss
       if(boss?.alive&&boss.phase===2&&boss.state!=='rage'){
         electric+=dt
         if(electric>=4.9&&electric-dt<4.9){
-          f.signal('靜電潮　·　快跳',1.27)
+          f.signal(t('electricTide'),1.27)
           g.audio.play('charge')
         }
         if(electric>=6.07){
@@ -209,7 +215,7 @@ function city(r:Expedition):Story{
     },
     useSkill(role){
       if(m.diving&&role!=='fish'){
-        r.notice('先按住跳躍浮上水面，再用招式。')
+        r.notice(t('surfaceFirst'))
         f.skillTime=Math.min(f.skillTime,.35);g.party.cooldown=Math.min(g.party.cooldown,.35)
         return true
       }
@@ -221,6 +227,7 @@ function city(r:Expedition):Story{
       return false
     },
     refresh(){
+      post.refresh()
       for(const {art,id,at} of shells){
         art.root.visible=!r.has(id)
         at.root.visible=r.joined('fish')&&!m.diving&&!r.has(id)
@@ -230,6 +237,7 @@ function city(r:Expedition):Story{
       hearth.lantern.visible=r.has('lit')
     },
     animate(t){
+      post.animate(t)
       const boss=f.boss
       halo.visible=electric>4.76
       if(boss&&halo.visible){
@@ -261,27 +269,27 @@ function city(r:Expedition):Story{
   }
 }
 
-export const chapter:Chapter={
-  id:3,keepsake:snowJar,title:'麻煩再低一點',start:'fish',
+export const chapter:Chapter=live<Chapter>(()=>({
+  id:3,keepsake:snowJar,title:t('chapterTitle'),start:'fish',
   intro:[
-    {...prose('第四章　｜　沉沒奶城','船停在三樓窗邊。售票員指著水裡說，月臺在樓下。','far'),view:[.6,7.27,31,0,3.06,-5,53]},
-    line('fish','往下看。你腳邊那個結我想了三天。先別踩。'),
+    {...prose(t('chapterHeading'),t('thirdFloor'),'far'),view:[.6,7.27,31,0,3.06,-5,53]},
+    line('fish',t('knotWarning')),
   ],
   boss:[
-    prose('沉宮之印','水裡全是燈的倒影。奶蛙走上岸，其中一盞也上來了。','boss'),
-    prose('沉宮水母','留在光環內躲潮波。水母全身變藍就跳起來。','boss'),
+    prose(t('palaceSeal'),t('reflections'),'boss'),
+    prose(t('palaceJellyfish'),t('jellyfishTip'),'boss'),
   ],
   outro:[
-    prose('港務局　｜　認領處','一個舊玻璃罐漂上岸。裡面在下雪。沒寫誰的。','prop'),
-    line('frog','這個聲音我記得。小時候我賴床，就有人這樣敲我的床板。','hero'),
-    prose('玻璃罐裡','叩叩。停了一下。叩叩。','prop'),
-    line('frog','我都回他「去敲別張」。家裡就一張床。','hero'),
-    prose('水底的鐘樓','鐘樓慢慢轉過來。背面有座雪山，山頂朝下。','far'),
+    prose(t('lostAndFound'),t('jarAshore'),'prop'),
+    line('frog',t('bedKnock'),'hero'),
+    prose(t('insideJar'),t('knockTwice'),'prop'),
+    line('frog',t('otherBed'),'hero'),
+    prose(t('drownedTower'),t('upsideDownPeak'),'far'),
   ],
   memories:[
-    '地圖拿反了。藍色是陸地，空白是海。奶魚把家門畫在摺線上，摺起來帶走了。',
-    '「為了讓他早點回來，明天的鐘我調快了七年。對面有隻手一直撥回去。那隻手幾點下班？」',
-    '珊瑚上綁著認領單。半個日出，溫的。認領人的掌印跟奶蛙的手剛好吻合。另半個要分開填。',
+    t('chartMemory'),
+    t('clockMemory'),
+    t('crownMemory'),
   ],
   play:city,
-}
+}))

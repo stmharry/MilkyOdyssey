@@ -1,10 +1,11 @@
+import { t as text } from '../i18n/battle.ts'
 import { stature } from './stature.ts'
 import * as T from 'three'
 import { stoppedDial } from '../art/still.ts'
 import { spirit, tonic } from '../art/elixir.ts'
 import type { Actor } from '../art/contracts.ts'
 import type { Role } from './roster.ts'
-import { createActor } from './souls.ts'
+import { createActor, souls } from './souls.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { screenWall } from '../art/veil.ts'
 import { knot } from '../art/ritual.ts'
@@ -169,7 +170,7 @@ export class Powers {
         const behind=Math.cos(heading(e.position,p)-e.yaw)<-.23
         this.party.strike(p,e,(behind?57:33)*r.force,behind?75:39)
         if(behind){
-          g.fight.signal('踏影　·　背襲',1.13)
+          g.fight.signal(text('ambush',{skill:souls.cat.skill}),1.13)
           if(!e.boss)e.interrupt(1.26)
         }
       }
@@ -354,7 +355,7 @@ export class Powers {
         if(distance(g.motor.position,at)<=this.radius&&f.health<f.maxHP){
           const hp=f.health
           f.health=Math.min(f.maxHP,hp+Math.ceil(f.maxHP*.068))
-          f.float(g.motor.position,'＋'+Math.ceil(f.health-hp),'nature')
+          f.float(g.motor.position,text('heal',{amount:Math.ceil(f.health-hp)}),'nature')
         }
       }
     }

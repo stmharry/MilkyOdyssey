@@ -1,3 +1,4 @@
+import {t} from '../i18n/family.ts'
 import {type Journal, type Save, migrate, NewerSave, readable} from './save.ts'
 import {archiveKey,copyId,copyPrefix,profileKey,selected,selectionKey} from './library.ts'
 
@@ -6,7 +7,7 @@ const version=1
 export const fileLimit=64*1024*1024
 const record=(v:unknown):v is Record<string,unknown>=>v!=null&&typeof v==='object'&&!Array.isArray(v)
 export class BadParcel extends Error {}
-const invalid=()=>new BadParcel('這不是完整的《奶蛙傳說》備份。原存檔已保留。')
+const invalid=()=>new BadParcel(t('badBackup'))
 export type Series={current:number; journeys:Save[]}
 export const stampsFor=({journeys}:Series)=>Array.from({length:7},(_,i)=>i).filter(i=>
   journeys.some(s=>s.found.includes('photo/'+i)))
@@ -14,7 +15,7 @@ export const stampsFor=({journeys}:Series)=>Array.from({length:7},(_,i)=>i).filt
 /** Capture a snapshot before waiting for the separate photo database. A
  * previous or next playthrough may have its own progress and inventory. */
 export function collect(book:Journal):Series{
-  if(book.stale||book.checkForChanges())throw new BadParcel('這個分頁的進度已過期。請讀取新進度。')
+  if(book.stale||book.checkForChanges())throw new BadParcel(t('staleTab'))
   const current=book.data.run
   const journeys=[migrate(book.data)]
   for(let run=current-1;run>=1;run--){
@@ -32,7 +33,7 @@ export function collect(book:Journal):Series{
 
 export function pack(series:Series,prints:unknown[],created=Date.now()){
   const file=new Blob([JSON.stringify({format,version,created,...series,prints})],{type:'application/json'})
-  if(file.size>fileLimit)throw new BadParcel('檔案太大。請改用只備份進度。')
+  if(file.size>fileLimit)throw new BadParcel(t('largeBackup'))
   return file
 }
 
@@ -68,7 +69,7 @@ export function unpack(text:string){
 }
 
 export type Copy={id:string;raw:string|null;save?:Save}
-export const shortName=(id:string)=>id?'副本 '+id.slice(0,5).toUpperCase():'原始旅程'
+export const shortName=(id:string)=>id?t('copyName',{id:id.slice(0,5).toUpperCase()}):t('originalJourney')
 function keys(storage:Storage){
   const all:string[]=[]
   for(let i=0;i<storage.length;i++){

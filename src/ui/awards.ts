@@ -1,3 +1,5 @@
+import { live } from '../i18n/core.ts'
+import { t } from '../i18n/honours.ts'
 import type { Adventure } from '../game/adventure.ts'
 import { awards } from '../game/awards/catalog.ts'
 import { icon, type Icon } from './icons.ts'
@@ -5,9 +7,9 @@ import { option } from './shell.ts'
 import './awards.css'
 
 type Award=typeof awards[number]
-const groups={family:'家人',field:'探險',fight:'戰鬥',home:'白河',play:'玩樂'}
+const groups=live(()=>({family:t('family'),field:t('field'),fight:t('fight'),home:t('home'),play:t('play')}))
 const marks:Record<Award['group'],Icon>={family:'heart',field:'hill',fight:'attack',home:'home',play:'chime'}
-const filters={all:'全部',recent:'最近',todo:'未達成',...groups}
+const filters=live(()=>({all:t('all'),recent:t('recent'),todo:t('unfinishedTab'),...groups,home:t('homeTab')}))
 const byKey=new Map<string,Award>(awards.map(a=>['award/'+a.id,a]))
 
 // A sunrise with the same fixed stare as the village seal.
@@ -33,11 +35,12 @@ const seal=`<svg class="awardSeal" viewBox="0 0 48 48" aria-hidden="true">
 
 function entry(a:Award,earned:boolean){
   const secret=!earned&&a.secret
-  const stamp=earned?seal:`<span class="awardBlank" aria-hidden="true">${secret?'祕':icon(marks[a.group])}</span>`
+  const stamp=earned?seal:`<span class="awardBlank" aria-hidden="true">${secret?t('secretMark'):icon(marks[a.group])}</span>`
+  const status=t('status',{group:groups[a.group],state:earned?t('earned'):t('locked')})
   return `<li class="${earned?'earned':''}">
     ${stamp}
     <div>
-      <div class="awardTitle"><h3>${secret?'祕密成就':a.title}</h3><small>${groups[a.group]}　·　${earned?'已達成':'未達成'}</small></div>
+      <div class="awardTitle"><h3>${secret?t('secret'):a.title}</h3><small>${status}</small></div>
       <div class="awardText">${earned?a.text:a.clue}</div>
     </div>
   </li>`
@@ -54,7 +57,7 @@ export class AwardAlbum {
     return found
   }
   menu(){
-    return option('awards','成就','star',this.earned().size+' / '+awards.length)
+    return option('awards',t('album'),'star',this.earned().size+' / '+awards.length)
   }
   command(id:string){
     if(id!=='awards'&&!id.startsWith('awards:'))return false
@@ -67,10 +70,10 @@ export class AwardAlbum {
     const tabs=Object.entries(filters).map(([key,label])=>
       `<button data-do="awards:${key}" aria-pressed="${key===filter}">${label}</button>`
     ).join('')
-    const count=`${sunrise}<span>已達成 <b>${earned.size}</b> / ${awards.length}</span>`
-    const empty=filter==='recent'?'還沒蓋過章。':'全部都蓋好章了！'
-    this.g.ui.panel('awards','成就',count,`
-      <div class="awardFilters" role="group" aria-label="成就分類">
+    const count=`${sunrise}<span>${t('earned')} <b>${earned.size}</b> / ${awards.length}</span>`
+    const empty=filter==='recent'?t('empty'):t('complete')
+    this.g.ui.panel('awards',t('album'),count,`
+      <div class="awardFilters" role="group" aria-label="${t('categories')}">
         <div class="awardProgress" aria-hidden="true"><i style="width:${earned.size/awards.length*100}%"></i></div>
         ${tabs}
       </div>

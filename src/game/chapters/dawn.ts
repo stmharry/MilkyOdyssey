@@ -1,17 +1,20 @@
+import { t } from '../../i18n/forest.ts'
+import { live } from '../../i18n/core.ts'
 import { dawnFlight, minutes } from '../../art/dawn-flight.ts'
 import { clamp, distance, heading, smooth, TAU } from '../../engine/math.ts'
 import { trail } from '../../world/valley.ts'
 import { line, type Line } from '../director.ts'
 import type { Expedition, Goal } from '../expedition.ts'
-import { seconds } from '../trial.ts'
 
 // Two birds calling across the stream, like the forest theme. Bell is D4.
 const melody=[7,9,14,10,7,5,2,7]
-const lesson='往前跳，按住跳躍不放，轉彎穿過八個鐘面。'
+const seconds=(ms:number)=>(ms/1000).toFixed(2)
 
 // Reuse each line for its acting cue. Neither pause blocks advance or retry.
-const thinking=line('rooster','我在床上想了八分鐘，要不要起床。')
-const sleeping=line('rooster','他說，再讓我睡八分鐘。')
+const sleepy=live(()=>({
+  thinking:line('rooster',t('thinking')),
+  sleeping:line('rooster',t('sleeping')),
+}))
 
 // A landing can be right against a tree, or in the middle of the creek.
 // Keep the little bird and the foreground of the close-up clear. Prefer
@@ -78,18 +81,18 @@ export function dawn(r:Expedition){
     let retry=false
     const lines:Line[]=[]
     if(won&&!r.has('dawn-reply')){
-      lines.push(line('rooster','六點零八分。八分鐘都送到了。'))
+      lines.push(line('rooster',t('arrived')))
       if(r.has('forhome')){
-        lines.push(line('frog','我家的人說什麼？','hero'),line('rooster','叫你順便買早餐。'))
+        lines.push(line('frog',t('familySaid'),'hero'),line('rooster',t('breakfast')))
       }else{
-        lines.push(line('frog','山上那個我說什麼？','hero'),sleeping)
+        lines.push(line('frog',t('otherSaid'),'hero'),sleepy.sleeping)
       }
     }
-    const result=won?'這趟 '+seconds(Math.round(elapsed*1000))+'。要再飛一次嗎？':
-      next?'還差'+(8-next)+'分鐘。要回乘風崖再試一次嗎？':'起跳後，跳躍要一直按著。要再試一次嗎？'
+    const result=won?t('flightTime',{time:seconds(Math.round(elapsed*1000))}):
+      next?t('shortMinutes',{count:8-next}):t('missedTakeoff')
     lines.push({...line('rooster',result),choices:[
-      {label:'回崖頂再飛',reply:[],onChoose:()=>{retry=true}},
-      {label:'留在這裡',reply:[]},
+      {label:t('retryCliff'),reply:[],onChoose:()=>{retry=true}},
+      {label:t('stay'),reply:[]},
     ]})
     talk(lines,()=>{
       if(won)r.mark('dawn-reply')
@@ -103,41 +106,42 @@ export function dawn(r:Expedition){
     r.state.times.dawn=Math.min(ms,r.state.times.dawn??Infinity)
     if(!r.has('dawn')){
       g.party.gain(1,'rooster')
-      r.award('dawn',48,'早上八分鐘送達')
+      r.award('dawn',48,t('delivered'))
     }else r.update()
   }
   return {
     offer(){
-      if(!r.travelling('rooster'))return r.notice('先邀奶雞同行。')
+      if(!r.travelling('rooster'))return r.notice(t('bringRooster'))
       let fly=false
       const best=r.state.times.dawn
       const lines=r.has('dawn')?[]:[
-        line('rooster','我今天六點零八分才起床。'),
-        line('frog','睡過頭了？','hero'),
-        line('rooster','沒有。我六點就醒了。'),
-        thinking,
-        line('rooster','那八分鐘掉進溪裡了。一個鐘面一分鐘。'),
-        line('rooster',r.has('forhome')?'你要我叫醒你家的人。八分鐘也得送到你家。':'你要我叫醒山上那個你。八分鐘也得送給他。'),
+        line('rooster',t('wokeLate')),
+        line('frog',t('overslept'),'hero'),
+        line('rooster',t('wokeAtSix')),
+        sleepy.thinking,
+        line('rooster',t('lostMinutes')),
+        line('rooster',r.has('forhome')?t('sendHome'):t('sendUphill')),
       ]
-      talk([...lines,{...line('rooster',best?'上次最快 '+seconds(best)+'。'+lesson:lesson),choices:[
-        {label:best?'再飛一次':'送回去。',reply:[],onChoose:()=>{fly=true}},
-        {label:'我再想一下。',reply:[line('rooster','坐著想。')]},
+      const lesson=t('flightLesson')
+      talk([...lines,{...line('rooster',best?t('bestLesson',{time:seconds(best),lesson}):lesson),choices:[
+        {label:best?t('flyAgain'):t('sendBack'),reply:[],onChoose:()=>{fly=true}},
+        {label:t('thinkItOver'),reply:[line('rooster',t('sitDown'))]},
       ]}],()=>{if(fly)prepare()})
     },
     available:()=>r.complete&&phase==='idle',
     coda():Goal|undefined{
-      if(phase==='ready')return ['往前跳，按住跳躍滑翔']
-      if(phase==='flying')return ['按住跳躍穿過鐘面　'+next+'/8']
-      if(phase==='missed')return ['放開跳躍，落地後可再試']
-      if(phase==='delivered')return ['八分鐘送達，放開跳躍降落']
+      if(phase==='ready')return [t('startFlight')]
+      if(phase==='flying')return [t('passClocks',{count:next})]
+      if(phase==='missed')return [t('landRetry')]
+      if(phase==='delivered')return [t('landSuccess')]
       if(!near)return
-      return r.travelling('rooster')?['到乘風崖找奶雞','brink']:['邀奶雞同行','brink','rooster']
+      return r.travelling('rooster')?[t('meetRooster'),'brink']:[t('inviteRooster'),'brink','rooster']
     },
     record(){
       if(!r.complete)return ''
       const best=r.state.times.dawn
-      const note=best?'最快 '+seconds(best)+'。回到乘風崖可以再飛。':'邀奶雞回乘風崖。牠把早上的八分鐘弄丟了。'
-      return '<div class="record"><h3>銀絲溪　·　早上少了八分鐘</h3><p>'+note+'</p></div>'
+      const note=best?t('flightRecord',{time:seconds(best)}):t('flightInvitation')
+      return '<div class="record"><h3>'+t('flightTitle')+'</h3><p>'+note+'</p></div>'
     },
     jump(){
       if(phase!=='ready'||distance(start,p)>4.6)return
@@ -183,7 +187,7 @@ export function dawn(r:Expedition){
     },
     animate(t:number){
       const {current,shotTime}=g.director
-      if((current===thinking||current===sleeping)&&!r.state.settings.reduced){
+      if((current===sleepy.thinking||current===sleepy.sleeping)&&!r.state.settings.reduced){
         // He nearly goes back to sleep while explaining the delay.
         const nod=smooth(.47,.94,shotTime)-smooth(1.17,1.32,shotTime)
         const head=bird.getObjectByName('head')!

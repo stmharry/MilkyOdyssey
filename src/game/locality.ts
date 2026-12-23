@@ -1,3 +1,4 @@
+import {t as tr} from '../i18n/quests.ts'
 import * as T from 'three'
 import { postBird } from '../art/postbird.ts'
 import { viewPost } from '../art/viewpost.ts'
@@ -14,6 +15,7 @@ import { icon } from '../ui/icons.ts'
 import type { Adventure } from './adventure.ts'
 import type { Line } from './director.ts'
 
+export type Label=string|(()=>string)
 export type PointOfInterest={
   id:string
   label:string
@@ -51,7 +53,7 @@ export abstract class Locality {
   }
   placeCamera(){
     const g=this.game,i=this.ground.id,site=viewSites[i],stand=viewPost(i)
-    const point=this.point('tripod','風景郵局',stand.root,site.x,site.z,()=>g.photo.open(true),1.34,2.52)
+    const point=this.point('tripod',()=>tr('postOffice'),stand.root,site.x,site.z,()=>g.photo.open(true),1.34,2.52)
     const courier=postBird()
     stand.root.add(courier.root)
     const [x,,z]=site.target
@@ -75,14 +77,18 @@ export abstract class Locality {
   event(_action:MotionEvent|Blow){}
   get exploration(){return ''}
   interact(){this.active?.use()}
-  protected point(id:string,label:string,root:T.Object3D,x:number,z:number,use:()=>void,height=1.48,radius=2.73) {
-    const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
+  protected point(id:string,label:Label,root:T.Object3D,x:number,z:number,use:()=>void,height=1.48,radius=2.73) {
+    const point:PointOfInterest={
+      id,root,use,height,radius,enabled:()=>true,
+      get label():string{return typeof label==='function'?label():label},
+      set label(next:Label){label=next},
+    }
     root.position.set(x,this.ground.floor(x,z),z)
     this.root.add(root);this.points.push(point)
     if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59,id.startsWith('home/'))
     return point
   }
-  protected guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
+  protected guest(id:string,label:Label,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
     const point=this.point(id,label,actor.root,x,z,use,height,3.16)
     point.actor=actor
     const shadow=dropShadow()
@@ -105,7 +111,7 @@ export abstract class Locality {
     this.book.mark(id);this.book.data.coins+=coins
     const g=this.game
     g.effects.burst('quest',g.motor.position.clone().add(new T.Vector3(0,1.25,0)))
-    g.audio.play('quest');g.ui.toast(`${text}　＋${coins} 蛙幣`)
+    g.audio.play('quest');g.ui.toast(tr('prize',{item:text,count:coins}))
     this.refresh();g.status();g.save()
   }
   near(pos:XZ) {

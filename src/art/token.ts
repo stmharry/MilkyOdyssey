@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {locale,type Language} from '../i18n/core.ts'
+import {t} from '../i18n/artvillage.ts'
 import { MeshBuilder, tint, type Point } from './mesh.ts'
 import { medallion, seal } from './medal.ts'
 import { TAU } from '../engine/math.ts'
@@ -112,16 +114,29 @@ export function brassTag(){
     paper.width=576;paper.height=224
     const p=paper.getContext('2d')
     if(p){
-      p.font='600 72px Song, serif';p.textAlign='center'
-      for(const [i,text] of ['奶狗送回日照祠','奶蛙請把我放開'].entries()){
-        p.fillStyle='#ffda82';p.fillText(text,290,88+i*95,520)
-        p.fillStyle='#492a21';p.fillText(text,288,84+i*95,520)
-      }
       const map=new T.CanvasTexture(paper)
       map.colorSpace=T.SRGBColorSpace
       const material=new T.MeshBasicMaterial({map,alphaTest:.25})
       material.addEventListener('dispose',()=>map.dispose())
       const words=new T.Mesh(new T.PlaneGeometry(.306,.12),material)
+      let language:Language|undefined,loading=false
+      const write=()=>{
+        const next=locale()
+        if(language===next&&(!loading||document.fonts.status==='loading'))return
+        language=next
+        p.clearRect(0,0,paper.width,paper.height)
+        p.font=next==='en'?'bold 72px Georgia,serif':'600 72px Song, serif'
+        p.textAlign='center'
+        for(const [i,text] of [t('dogTag'),t('frogTag')].entries()){
+          p.fillStyle='#ffda82';p.fillText(text,290,88+i*95,520)
+          p.fillStyle='#492a21';p.fillText(text,288,84+i*95,520)
+        }
+        // A language switch may also start loading the supplemental font.
+        loading=document.fonts?.status==='loading'
+        map.needsUpdate=true
+      }
+      write()
+      words.onBeforeRender=write
       words.position.set(0,-.069,.0285)
       group.add(words)
     }

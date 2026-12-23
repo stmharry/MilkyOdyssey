@@ -1,3 +1,4 @@
+import {GraphicsUnavailable} from '../i18n/loading.ts'
 import * as T from 'three'
 import { Pacing, resolution } from './pacing.ts'
 import { Lens } from './lens.ts'
@@ -14,7 +15,7 @@ export class Display {
   private lens?:Lens
   constructor(readonly canvas:HTMLCanvasElement){
     const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
-    if(!context)throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
+    if(!context)throw new GraphicsUnavailable()
     this.renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:true})
     this.renderer.shadowMap.enabled=true
     this.renderer.shadowMap.type=T.PCFShadowMap

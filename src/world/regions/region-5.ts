@@ -1,3 +1,5 @@
+import { t } from '../../i18n/blight.ts'
+import { live } from '../../i18n/core.ts'
 import { landmark } from '../../art/landmarks/5.ts'
 import { fbm, mix, noise, smooth } from '../../engine/math.ts'
 import type { Arena } from '../../game/combat.ts'
@@ -5,20 +7,20 @@ import { sculpt, type Grounds, type Pair, type Region, type Site } from '../regi
 import type { Route } from '../valley.ts'
 import { decorate } from './orchard/scenery.ts'
 
-const points:Grounds={
-  back:[0,40,'落日園門'],next:[-26,-31,'燼風隘口'],seal:[-7,-14,'魔蘭封印'],
-  soy:[-13,20,'豆奶的藥棚'],vat:[-8,19,'釀露缸'],
-  sprig:[-24,23,'向陽藥圃'],root:[-34,12,'盤根老桑'],dewfall:[-26,1,'垂露石灘'],
-  tea:[17,20,'奶茶的歇腳處'],real:[25,19,'映月潭'],fake:[36,12,'惑影潭'],
-  lure:[29,-9,'誘餌空地'],heart:[-24,-12,'棘心花'],
-}
-const dew:Site[]=[
-  [-4,29,'餘暉露'],[-19,17,'藥香露'],[-32,8,'藤影露'],[-13,-4,'餘燼露'],
-  [6,12,'溪畔露'],[32,20,'雙月露'],[22,-11,'赤岩露'],[-16,-32,'晨星露'],
-]
-const secrets:Site[]=[
-  [-40,-9,'老藤下的蜜罐'],[14,35,'落果坡的舊籃'],[6,-37,'灰燼裡的花種'],
-]
+const points=live<Grounds>(()=>({
+  back:[0,40,t('sunsetGate')],next:[-26,-31,t('pass')],seal:[-7,-14,t('seal')],
+  soy:[-13,20,t('herbStall')],vat:[-8,19,t('vat')],
+  sprig:[-24,23,t('herbBed')],root:[-34,12,t('mulberry')],dewfall:[-26,1,t('stoneBeach')],
+  tea:[17,20,t('restStop')],real:[25,19,t('moonPool')],fake:[36,12,t('illusionPool')],
+  lure:[29,-9,t('lure')],heart:[-24,-12,t('thornheart')],
+}))
+const dew=live<Site[]>(()=>[
+  [-4,29,t('sunsetDew')],[-19,17,t('herbDew')],[-32,8,t('vineDew')],[-13,-4,t('emberDew')],
+  [6,12,t('streamDew')],[32,20,t('twinMoonDew')],[22,-11,t('rockDew')],[-16,-32,t('starDew')],
+])
+const secrets=live<Site[]>(()=>[
+  [-40,-9,t('honeyPot')],[14,35,t('oldBasket')],[6,-37,t('flowerSeed')],
+])
 const arena:Arena={
   center:{x:-7,z:-22},radius:10,
   foes:[['brute',-11,-21],['caster',-3,-24],['scout',-29,15],['brute',34,-10],
@@ -78,8 +80,8 @@ const land=sculpt({
 
 export const region:Region={
   land,arena,points,dew,secrets,landmark,decorate,
-  labels:[[-13,20,'晚霞藥棚'],[-34,8,'垂藤深谷'],[3,6,'桑血溪'],[31,16,'雙鏡潭'],
-    [-24,-12,'棘花園'],[-7,-22,'噬夢火山口'],[-26,-31,'燼風隘口']],
+  labels:live<Site[]>(()=>[[-13,20,t('sunsetStall')],[-34,8,t('deepGorge')],[3,6,t('creek')],[31,16,t('twinPools')],
+    [-24,-12,t('garden')],[-7,-22,t('crater')],[-26,-31,t('pass')]]),
   climate:{
     top:0x392457,sky:0xc35676,haze:0xffbd79,sun:0xffc070,
     zenith:0xb0bfff,bounce:0xe48ba4,intensity:3.82,ambient:1.83,fog:0xa3607c,

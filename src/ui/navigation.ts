@@ -5,7 +5,10 @@ const controls='button:enabled, input:enabled, select:enabled'
 
 // The album's turn buttons and portraits can share a command. The labels
 // on the turn buttons stay put even as their destination changes.
-const identity=(item:HTMLElement)=>item.getAttribute('aria-label')??item.dataset.do??item.dataset.pref
+// Settings and the globe can change language while their panel is open.
+// On return their translated accessible names may be different.
+const identity=(item:HTMLElement)=>item.dataset.do==='language'||item.dataset.do==='settings'?item.dataset.do:
+  item.getAttribute('aria-label')??item.dataset.do??item.dataset.pref
 
 export class Navigation {
   private cover=document.getElementById('cover')!
