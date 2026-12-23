@@ -41,26 +41,33 @@ function eye(r:Rig,s:number,center:Point,radius:number,iris:number,pitch:number,
 
 // Naiwa Hub credits the name 奶豆 to 奶史_’s 《选择你的奶伴》.
 // The skating stride, rolling start and racing kit are game inventions.
-function skate(r:Rig,s:number,petrol:number,aqua:number) {
-  const x=s*.274, z=.052, start=r.positions.length
-  const leg=r.joint('leg.'+s,[x,.32,z],r.body.parent!)
-  const knee=r.joint('knee.'+s,[x,.22,z],leg)
-  r.oval([x,.225,z],[.101,.142,.094],gold,undefined,10)
+function skate(r:Rig,s:number,petrol:number) {
+  const x=s*.239, z=.046, start=r.positions.length
+  const leg=r.joint('leg.'+s,[x,.35,z],r.body.parent!)
+  const knee=r.joint('knee.'+s,[x,.215,z],leg)
+  r.oval([x,.233,z],[.079,.165,.083],0xd9791f,undefined,12)
   const boot=r.joint('boot.'+s,[x,.115,z],knee)
-  r.oval([x,.126,z],[.125,.086,.196],petrol)
-  r.oval([x,.141,z+.124],[.114,.052,.086],aqua)
+  // The little burnt ends stand flat on their own without the outriggers.
+  r.lathe([[0,0,0,z,x],[.007,.086,.115,z+.02,x],[.062,.106,.151,z+.031,x],
+    [.124,.091,.117,z+.013,x],[.177,.068,.067,z,x],[.19,0,0,z,x]],0x853619,16)
+  r.coat(start,'shell')
+  const wheels=r.positions.length
   for(const d of sides){
-    const axle:Point=[x,.054,z+d*.106]
-    r.pillar(axle,.054,.054,.168,ink,12,[0,0,PI/2])
-    r.pillar(axle,.023,.023,.184,gold,8,[0,0,PI/2])
+    const axle:Point=[x+s*.093,.047,z+d*.081]
+    r.pillar(axle,.047,.047,.054,petrol,12,[0,0,PI/2])
+    r.pillar(axle,.019,.019,.061,gold,8,[0,0,PI/2])
   }
-  r.coat(start,'leather')
+  r.coat(wheels,'leather')
+  r.prop(wheels)
   r.motion(({step,run,air,charge,climb})=>{
-    // Glide on both wheels through the push. Recover on a short outside arc.
-    const lift=max(0,s*sin(step))*run, tuck=sin(r.body.parent!.rotation.x*.5)
-    leg.position.set(x+s*(.085*lift+.042*charge-.088*tuck),
-      .32+.057*lift+.134*air+.172*tuck,z-s*.094*run*cos(step)+.081*s*air)
-    boot.rotation.set(.146*lift+.26*air,s*(.074+.24*lift),-.13*s*lift)
+    // Short, frantic recovery. Sweep the toe out and flick it up before
+    // setting both wheels down together for the whole return stroke.
+    const beat=step*1.73, tuck=sin(r.body.parent!.rotation.x*.5)
+    const stride=run*(1-tuck), lift=max(0,s*sin(beat))*stride
+    leg.position.set(x+s*(.126*lift+.042*charge-.081*tuck+.114*air),
+      .35+.063*lift+(.098+.014*s)*air+.173*tuck,z-s*.094*stride*cos(beat)+.23*s*air)
+    knee.rotation.x=s*.35*lift*cos(beat)
+    boot.rotation.set(-knee.rotation.x-.32*lift-.54*s*air,s*(.12+.38*lift),-.096*s*lift)
     if(climb!==undefined){
       leg.position.y+=.092*(1+s*cos(climb))
       leg.position.z+=.122*s*sin(climb)
@@ -71,40 +78,48 @@ function skate(r:Rig,s:number,petrol:number,aqua:number) {
 
 export function beanArt():Actor {
   const r=new Rig('bean',.42)
-  const petrol=0x133950, aqua=0x2ac8b8, orange=0xff7431, lemon=0xffeb73
+  const petrol=0x133950, aqua=0x2ac8b8, orange=0xff7431, lemon=0xffda56
   const model=r.body.parent!
-  let listen=0
+  let glanceUp=0, focus=0
   r.motion(({t,step,run,air,action,charge,climb})=>{
     const phase=model.rotation.x
     // Ease off the line, whip over the crown, then coast onto the skates.
     // The rig samples ground support after this callback.
     model.rotation.x=phase-.61*sin(phase)
     const tuck=sin(phase*.5)
-    listen=smooth(.63,.94,sin(1.73*t))*(1-run)*(1-air)*(1-charge)*(1-action)
-    r.body.position.x=-.057*run*sin(step)
-    r.body.position.y=max(.329,r.body.position.y+.071*charge-.126*run*sin(step)**2+.036*tuck)
-    if(climb===undefined)r.body.rotation.x-=.139*listen+.065*run+.129*charge+.11*sin(phase)
-    r.body.rotation.z+=.072*listen+.122*run*sin(step)+.21*tuck
+    const idle=(1-run)*(1-air)*(1-charge)*(1-action)*(1-tuck)
+    // Eyes move first. Tip the whole bean towards the noise, hold, drop.
+    const beat=t%3.68
+    glanceUp=idle*smooth(.77,.85,beat)*(1-smooth(1.62,1.71,beat))
+    const listen=idle*smooth(.94,1.21,beat)*(1-smooth(1.72,1.93,beat))
+    focus=max(run*.51,charge,action*.85,tuck)
+    // Cancel the shared running bob and counterturn. Above the ankles
+    // there's almost no sign of how fast this thing is going.
+    r.body.position.x=-.026*run*sin(step)
+    r.body.position.y=max(.332,r.body.position.y+.06*charge-.104*run*sin(step)**2+.036*tuck)
+    if(climb===undefined)r.body.rotation.x-=.19*listen+.054*run+.104*charge+.11*sin(phase)
+    r.body.rotation.y+=.158*run*cos(step)+.18*listen
+    r.body.rotation.z+=.094*listen-.036*run*sin(step)+.245*tuck
   })
-  for(const s of sides)skate(r,s,petrol,aqua)
+  for(const s of sides)skate(r,s,petrol)
 
-  // Two unequal lobes pinch into a small saddle above the nose. Evaluate
-  // the very same surface on the tread, including at the dent in the crown.
+  // One low, sloping seed with an off-centre notch between the lobes.
+  // Map the detachable tread through the same surface as the skin.
   function bean(x:number,h:number,z:number,lift=0):Point {
-    const seam=exp(-14*x*x)
-    return [x*(.788-.05*h+lift),.797+h*(.687+lift-.058*seam*h*h)+.047*x,z*(.682+lift-.021*h)]
+    const dent=.149*exp(-20*(x+.074)**2)*max(h,0)**4
+    return [x*(.852+.027*h+lift),.855+h*(.645+lift)+.076*x-dent,z*(.675+lift-.013*h)]
   }
   const skin=r.positions.length
-  r.rings(26,40,(v,_,a)=>{
+  r.rings(28,40,(v,_,a)=>{
     const b=PI*(v-.5)
     return bean(cos(b)*sin(a),sin(b),cos(b)*cos(a))
-  },wash(0xe87c23,lemon,.15,1.206))
+  },wash(0xed9020,lemon,.21,1.16))
   r.coat(skin,'shell')
   const tread=r.positions.length, cols=12, rows=32
   for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++) {
     const u=1-2*i/cols, edge=abs(u)
-    const a=-1.03+3.07*j/rows-.16*edge
-    const b=u*(.254+.034*cos(a*2))
+    const a=-1.03+2.48*j/rows-.16*edge
+    const b=u*(.194+.025*cos(a*2))
     const lift=edge===1||!j||j===rows?-.019:.023
     const arrow=j===9||j===10||j===15||j===16||j===26||j===27
     const paint=edge>.8?orange:arrow?ivory:edge>.55?aqua:petrol
@@ -116,33 +131,49 @@ export function beanArt():Actor {
   r.prop(tread)
 
   for(const s of sides){
-    const {lid,brow,rest,gaze}=eye(r,s,[s*.29,.946,.619+s*.005],.108,0x57d9ad,-.24,.353)
-    r.oval([s*.396,.811,.588],[.078,.025,.016],orange,[0,s*.49,s*.16])
-    r.motion(({run,action,charge,talk})=>{
-      const focus=.21*run+.34*charge+.13*action
-      lid.scale.y*=1.04-focus+.11*listen+.08*talk
-      gaze.position.set(.016*listen+.018*sin(r.body.rotation.y)-s*.005,.013*listen-.009*charge,0)
-      const lift=.164+.021*listen*(1+s)-.075*focus
-      brow.position.set(rest.x-s*.009,rest.y+lift,rest.z-.075+.005*s-.61*(lift-.164))
-      brow.rotation.set(-.53,s*.4,s*(-.11+focus-.17*listen),'YXZ')
+    // Flat ink eyes. A short straight lid sits against each dot until
+    // something catches the bean's attention.
+    const x=s*.46, h=.127-s*.054
+    const center=bean(x,h,Math.sqrt(1-x*x-h*h),.005)
+    const start=r.positions.length
+    const lid=r.joint('blink.'+s,center)
+    lid.rotation.set(-.14+s*.062,s*.39,0,'YXZ')
+    const gaze=r.joint('gaze.'+s,center,lid)
+    r.rings(8,16,(v,_,a)=>{
+      const b=PI*(v-.5)
+      return [center[0]+.069*cos(b)*sin(a),center[1]+.064*Math.min(.58,sin(b)),
+        center[2]+.023*cos(b)*cos(a)]
+    },ink)
+    const brow=r.joint('brow.'+s,center,lid)
+    r.oval(center,[.094,.016,.021],ink,undefined,12)
+    r.coat(start,'ink')
+    r.motion(({t,glance})=>{
+      const blink=1-.88*(1-smooth(.022,.097,abs(t%3.68-2.15)))
+      lid.scale.y=blink*(1-.27*focus+.16*glanceUp)
+      gaze.position.set(.022*glanceUp+.023*glance,.016*glanceUp,0)
+      brow.position.set(.007*glanceUp,.034+.07*glanceUp-.009*focus,.006)
+      brow.rotation.z=s*(.33*focus-.093*glanceUp)
     })
-    const hand=r.arm(s,[s*.659,.703,.016],[s*.708,.531,.18],.106,gold,petrol)
-    r.oval([s*.672,.555,.267],[.068,.068,.057],aqua)
+
+    const armStart=r.positions.length
+    const hand=r.arm(s,[s*.702,.747,.022],[s*.742,.537,.144],.094,0xef9825,0xe78b21)
+    r.coat(armStart,'shell')
     const arm=hand.parent!.parent!, restX=hand.position.x
-    const hub=r.positions.length, cx=s*.756
-    const wheel=r.joint('hub.'+s,[cx,.543,.156],hand)
-    r.oval([cx,.543,.156],[.083,.167,.167],petrol,undefined,16)
-    r.ring([cx+s*.053,.543,.156],.129,.021,orange,[0,PI/2,0],16)
-    r.oval([cx+s*.082,.543,.156],[.023,.052,.052],lemon)
+    const hub=r.positions.length, cx=s*.808
+    const wheel=r.joint('hub.'+s,[cx,.543,.144],hand)
+    r.oval([cx,.543,.144],[.056,.119,.119],petrol,undefined,16)
+    r.ring([cx+s*.035,.543,.144],.087,.015,orange,[0,PI/2,0],16)
+    r.oval([cx+s*.054,.543,.144],[.018,.033,.033],lemon)
     for(let i=0;i<3;i++) {
       const a=TAU*i/3
-      r.beam([cx+s*.079,.543,.156],[cx+s*.063,.543+.113*sin(a),.156+.113*cos(a)],.019,aqua)
+      r.beam([cx+s*.051,.543,.144],[cx+s*.042,.543+.076*sin(a),.144+.076*cos(a)],.013,aqua)
     }
     r.coat(hub,'enamel')
     r.prop(hub)
-    r.motion(({step,run,action,charge})=>{
+    r.motion(({step,run,action,charge,punch})=>{
       const tuck=sin(model.rotation.x*.5)
-      arm.rotation.x-=s*.46*run*cos(step)
+      arm.rotation.x+=(.97*(1-action)-s*.61*cos(step))*run
+      arm.rotation.z+=s*(.74*max(0,s*punch)-.21*tuck)
       wheel.rotation.x=step+TAU*action-.71*charge+model.rotation.x
       wheel.scale.setScalar(1+.13*charge)
       hand.rotation.z=s*(.09+.28*run-.24*charge)
@@ -150,22 +181,28 @@ export function beanArt():Actor {
     })
   }
   r.at(r.body)
-  const cheek=r.bind!(0,0)[0]
-  const smile=r.joint('mouth',[0,.771,.683])
+  // Anchor the two ends on the curved skin. Pull the middle up into
+  // a tight frown under load, opening only the lower edge for speech.
+  const mouth=r.positions.length, cheek=r.bind!(0,0)[0]
+  const smile=r.joint('mouth',[0,.826,.68])
   const jaw=r.bind!(0,0)[0]
-  let lower=0
-  r.bind=()=>[cheek,jaw,lower]
-  r.rings(12,8,(v,_,a)=>{
-    const k=2*v-1,w=.014-.007*k*k
-    lower=(.5+.5*sin(a))*(1-k*k)
-    return [.12*k,.771+.022*k*k-w*sin(a),.683-.01*k*k+w*cos(a)]
-  },petrol)
+  const lip=r.joint('lip',[0,.826,.68],smile)
+  const lower=r.bind!(0,0)[0]
+  let edge=0, bend=0
+  r.bind=()=>[cheek,edge>.01?lower:jaw,bend]
+  r.rings(16,8,(v,_,a)=>{
+    const k=2*v-1,w=.017-.011*k*k
+    edge=sin(a)
+    bend=1-k*k
+    return [.169*k,.826+.019*k*k-w*edge,.68-.013*k*k+w*cos(a)]
+  },ink)
+  r.coat(mouth,'ink')
   const rest=smile.position.y
-  r.motion(({talk,charge,action})=>{
-    smile.position.y=rest-.079*talk-.026*action
-    smile.scale.x=1-.34*charge
+  r.motion(({talk})=>{
+    smile.position.y=rest+.049*focus
+    lip.position.y=-.074*talk
   })
-  return r.finish(.43)
+  return r.finish(.55)
 }
 
 /** A single rising ribbon of toffee. The groove winds through the neck
