@@ -13,17 +13,20 @@ unlinkSync('dist/sw-template.js')
 const all=readdirSync('dist',{recursive:true,withFileTypes:true})
   .filter(f=>f.isFile()).map(f=>(f.parentPath+'/'+f.name).replaceAll('\\','/').replace(/^dist\//,'')).sort()
 const hash=createHash('sha256').update(template)
+const materials=new Set(JSON.parse(readFileSync('scripts/materials.json')).map(it=>it.sha256))
 const assets=[], streamed=[]
 let total=0, gzip=0
 for(const path of all){
   const file=readFileSync('dist/'+path)
-  if(path.endsWith('.map')||/\.jpe?g$/i.test(path)||path.includes('..'))throw new Error('Unexpected artifact '+path)
+  const vetted=!/\.jpe?g$/i.test(path)||materials.delete(createHash('sha256').update(file).digest('hex'))
+  if(path.endsWith('.map')||!vetted||path.includes('..'))throw new Error('Unexpected artifact '+path)
   hash.update(path).update(file)
   if(/^assets\/region-/.test(path)){streamed.push(path);continue}
   assets.push(path)
   total+=file.length
   gzip+=Math.min(file.length,gzipSync(file).length)
 }
+if(materials.size)throw new Error('Scene texture missing from build')
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
 if(!readFileSync('dist/index.html','utf8').includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
 const id=version+'-'+hash.digest('hex').slice(0,12)

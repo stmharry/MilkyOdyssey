@@ -1,0 +1,44 @@
+[
+  {
+    "name": "grass_path_3_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/grass_path_3",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "sha256": "71b0a514bbb65a0ec2731e82b6bad0bb3a1e089cb671cf697bfe53f75f5da943"
+  },
+  {
+    "name": "leafy_grass_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "sha256": "cfa40bc9d9417d1852db8753a8d5917f110c40101179f63543c382e39bc05e4a"
+  },
+  {
+    "name": "rock_face_03_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/rock_face_03",
+    "authors": [
+      "Dario Barresi",
+      "Rico Cilliers"
+    ],
+    "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d"
+  },
+  {
+    "name": "sakura_bark_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/sakura_bark",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "sha256": "07005839dad2b6f729fbcd1b7cf7260819e92b7b4e95bb241452b559dddb6e09"
+  },
+  {
+    "name": "wood_table_001_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/wood_table_001",
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "sha256": "460dd08d240f4a1f02982415048c3c5c200f385db212da18dc7e2df68bf4d0be"
+  }
+]

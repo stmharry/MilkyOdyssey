@@ -128,3 +128,43 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 .cartography svg{width:59%;height:auto;max-height:60dvh}
 .cartography>div{flex:1}
 @media(orientation:portrait){.cartography{flex-direction:column}.cartography svg{width:92%;max-height:44dvh}}
+/* A small gold sunrise ties the loading card, cover and map together. */
+.cloudSeal{height:.42em;margin:0 auto .051em;color:#ffdf96}
+.cloudSeal svg{height:.55em;width:1.82em;filter:drop-shadow(0 2px 3px #121d20ad);fill:none;stroke:currentColor}
+.cloudSeal i{width:.587em}
+.brand h1{filter:drop-shadow(0 .032em .027em #0b232de0) drop-shadow(.01em .017em 0 #66521e62)}
+.roman{font-size:.154em;letter-spacing:.336em;text-shadow:0 2px 4px #071d24,0 0 13px #071d249c}
+.begin{background:linear-gradient(115deg,#efc87f,#fff0c7 41%,#ffebb6 67%,#e9b761);margin-top:clamp(18px,6.74vh,76px)}
+.begin:before{inset:4px 10px;border-color:#80643187}
+.begin:after{content:"";width:.24em;height:.24em;position:absolute;left:.69em;transform:rotate(45deg);background:#977439}
+#cover{background:radial-gradient(ellipse 47% 66% at 17% 44%,#081d28a4,transparent),linear-gradient(89deg,#001e2d64,transparent 58%),linear-gradient(0deg,#0b242a8c,transparent 22%)}
+.round{background:linear-gradient(145deg,#1e353b8a,#1326329c);border-color:#fff3c891;box-shadow:0 2px 5px #07192135,inset 0 0 0 3px #11283531}
+#hud .round{opacity:.94}
+.toolbar{gap:clamp(8px,1.36vmin,17px)}
+.version{color:#fff8dc;letter-spacing:.098em;text-shadow:0 1px 3px #051c24}
+#status{isolation:isolate;display:flex;align-items:flex-start;flex-direction:column;width:max-content;max-width:50vw;filter:drop-shadow(0 2px 4px #09192063)}
+#status:before{content:"";position:absolute;z-index:-1;inset:-.36em -1.1em -.32em calc(-1 * var(--left));background:linear-gradient(88deg,#081f28c2,#0d2a30a1 50%,transparent);mask-image:linear-gradient(transparent,#000 15% 79%,transparent)}
+#hud:not(.battle) .place{background:none;padding:.21em .57em .21em .05em;min-height:1.82em}
+#hud:not(.battle) .place>svg{width:1.41em;height:1.41em}
+.place small{display:flex;align-items:center;gap:.275em;color:#ffdfa2;font:500 .804em/1.5 Georgia,Text,serif}
+#hud:not(.battle) #objective{background:none;border:none;margin-top:.16em;padding:.38em 1.22em .11em .27em;position:relative;font-size:clamp(12px,2.12vmin,16px)}
+#hud:not(.battle) #objective:before{position:absolute;content:"";height:1px;left:.24em;right:0;top:0;background:linear-gradient(90deg,#eecf89ac,transparent)}
+#stick{opacity:.56;border-color:#fff6d3a1;box-shadow:0 4px 11px #0e242843,inset 0 0 0 5px #091d2736;background:radial-gradient(#fcf1bf0c,#061b324d)}
+#stick.moving{opacity:.95}
+.action{border:1.4px solid #ffedc39c;background:linear-gradient(145deg,#1026316b,#151c2394);box-shadow:inset 0 0 0 3px #fcf3d518,0 2px 6px #0c1f2b54}
+.action[data-action=attack]{border:2px solid #ffe4abcf;background:linear-gradient(120deg,#493519a9,#866e3185)}
+.action:before{pointer-events:none}
+.action svg{filter:drop-shadow(0 1px 2px #0a1a29);stroke-width:1.57}
+.touch #guide{top:auto;bottom:max(.65em,env(safe-area-inset-bottom));width:max-content;max-width:47vw;white-space:nowrap;font-size:clamp(12px,2.17vmin,17px);background:linear-gradient(to right,transparent,#092436af 16% 84%,transparent);padding:.45em min(3vw,2.7em);letter-spacing:.058em}
+#waypoint:not(.edge) .mark{background:linear-gradient(90deg,transparent,#2a271ec9 24% 76%,transparent);padding:.09em .95em;line-height:1.62}
+#waypoint.edge{flex-direction:row;align-items:center;gap:.38em;transform:translate(-50%,-50%);padding:.35em .55em;background:#092434a3;border:.75px solid #ffe4a951;border-radius:3em}
+#waypoint.edge .mark{padding:0;background:none}
+#waypoint.edge svg{width:1.22em;height:1.22em}
+@media(orientation:portrait){
+  #cover{background:linear-gradient(180deg,#072534b0,transparent 46%),linear-gradient(0deg,#102b34b1,transparent 27%)}
+  .touch #guide{max-width:94vw;bottom:calc(var(--bottom) + 12.75em)}
+  #status .place small{font-size:.68em}
+}
+@media(max-width:675px) and (orientation:landscape){
+  .touch #guide{width:37vw;white-space:normal;font-size:11px;padding:.46em 1em;line-height:1.6}
+}

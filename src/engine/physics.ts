@@ -30,6 +30,20 @@ export class Collision {
     if(w.yaw)desc.setRotation(new T.Quaternion().setFromAxisAngle(up,w.yaw))
     return this.world.createCollider(desc)
   }
+  /** Scenery can move between releases. Only displace a saved position if
+   * the player's capsule now overlaps a fixed obstacle. */
+  resume(at:XZ):XZ {
+    const open=(x:number,z:number)=>Math.hypot(x,z)<=this.land.limit &&
+      !this.world.intersectionWithShape({x,y:this.land.floor(x,z)+waist,z},identity,
+        this.shape.shape,R.QueryFilterFlags.ONLY_FIXED)
+    if(open(at.x,at.z))return at
+    for(let ring=1;ring<=20;ring++)for(let i=0;i<8*ring;i++){
+      const angle=i*Math.PI/(4*ring)
+      const x=at.x+.3*ring*Math.sin(angle),z=at.z+.3*ring*Math.cos(angle)
+      if(open(x,z))return {x,z}
+    }
+    return this.land.spawn
+  }
   warp(pos:T.Vector3){
     this.body.setTranslation({x:pos.x,y:pos.y+waist,z:pos.z},true)
     this.world.step()

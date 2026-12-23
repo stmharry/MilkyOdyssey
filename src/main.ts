@@ -1,11 +1,12 @@
 import { Adventure } from './game/adventure.ts'
 import { initPhysics } from './engine/physics.ts'
+import { loadSurfaces } from './world/pigment.ts'
 import { el } from './ui/shell.ts'
 
 async function boot() {
   el('progress').style.width='40%'
   if(!document.createElement('canvas').getContext('webgl2'))throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
-  await initPhysics()
+  await Promise.all([initPhysics(),loadSurfaces()])
   el('progress').style.width='70%'
   await new Promise(requestAnimationFrame)
   const game=new Adventure(el<HTMLCanvasElement>('game'))

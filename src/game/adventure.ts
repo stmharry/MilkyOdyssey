@@ -104,8 +104,9 @@ export class Adventure {
   }
   start(){
     const {at,started}=this.saveData
-    if(started)this.motor.reset(at)
+    if(started)this.motor.reset(this.physics.resume(at))
     this.camera.reset(at.yaw)
+    if(!started&&!this.saveData.settings.reduced)this.camera.enter()
     this.saveData.started=true
     this.played=0;this.guided=false
     this.ui.screen('playing',this.input)
@@ -127,7 +128,7 @@ export class Adventure {
   private elapsedSinceSave=0
   status(){
     const task=this.village.objective.label
-    el('status').innerHTML=`<div class="place">${icon('diamond')} 奶蛙村 <small>晨露 ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
+    el('status').innerHTML=`<div class="place">${icon('hill')} 奶蛙村 <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
   }
   pause(page='menu') {
     this.ui.screen('paused',this.input)
@@ -196,8 +197,9 @@ export class Adventure {
     let hint=''
     if(this.saveData.settings.guides){
       if(this.played<7)hint=input.gamepad?'左搖桿移動　右搖桿環視　A 跳躍　B 閃避':
-        input.touch?'左側滑動移動　右側拖曳環視':'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
-      else if(this.played<13)hint='跟著金光收集晨露，打開地圖尋找位置。'
+        input.touch?'左側移動　·　右側環視':'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
+      else if(this.played<12&&!this.dew.count)hint='沿著金光，尋找晨露。'
+      if(this.village.active||this.book.has('met')||this.fight.activeFight)hint=''
     }
     if(el('guide').textContent!==hint)el('guide').textContent=hint
   }
@@ -297,6 +299,7 @@ export class Adventure {
     this.fight.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
+    this.world.mirror.render(d.renderer,d.camera,d.quality,t)
     d.draw()
   }
 }

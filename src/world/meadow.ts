@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { naturalSurface, type GroundContacts } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
 import { clamp, mix, noise, random, smooth, TAU } from '../engine/math.ts'
 import type { Climate } from './sky.ts'
@@ -9,11 +10,11 @@ function blades() {
   const rng=random(19)
   for(let b=0;b<5;b++){
     const a=b*2.4, r=rng(.01,.245),x=Math.cos(a)*r,z=Math.sin(a)*r
-    const h=rng(.78,1.25),w=rng(.023,.044)
-    const lean=rng(.11,.28)
+    const h=rng(.78,1.25),w=rng(.014,.029)
+    const lean=rng(.085,.219)
     for(let i=0;i<5;i++){
       const k=Math.floor(i/2)*.5,dx=Math.cos(a),dz=Math.sin(a)
-      const d=(i%2?1:-1)*w*(1-k*.64)
+      const d=(i%2?1:-1)*w*(1-k*.94)
       blade.vertex(x-dz*d+dx*lean*k*k,k*h,z+dx*d+dz*lean*k*k,new T.Color().setScalar(.44+.8*k))
     }
     const n=blade.positions.length/3
@@ -47,7 +48,8 @@ function vergeMaterial(time:{value:number},hero:{value:T.Vector3}) {
       transformed.xz+=position.y*position.y*(push+vec2(.47,.16)*(bend+.25)*root.w);
       transformed+=root.xyz;
       vColor.rgb*=tint.rgb;
-      vColor.r+=.092*position.y*position.y;
+      vColor.rgb*=vec3(.83,.97,.73);
+      vColor.rgb+=vec3(.077,.031,.01)*position.y*position.y;
     `)
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
@@ -160,8 +162,11 @@ export class Meadow {
   }
 }
 
-export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wall[]){
-  const r=random(land.seed+43),builder=new MeshBuilder()
+export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wall[],contacts:GroundContacts){
+  const root=new T.Group()
+  const r=random(land.seed+43),builder=new MeshBuilder(),gravel=new MeshBuilder()
+  const chipShade=new T.Color()
+  const mat=naturalSurface('slate')
   const pebble = new T.Color(c.stone), chip = new T.Color(c.road)
   for(let j=0;j<3800;j++) {
     const x=r(-47,47),z=r(-47,47),y=land.ground(x,z)
@@ -172,9 +177,30 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
     if(land.lots.some(l=>Math.hypot(x-l.x,z-l.z)<l.radius*.92))continue
     const size=water?r(.14,.78):route>2.1?r(.09,.43):r(.039,.21)
     if(land.id===0&&Math.abs(x)<2.5&&z>=-4&&z<10)continue
-    builder.rock([x,y,z],[size,size*r(.22,.78),size*r(.63,1.42)],pebble.clone()
-      .lerp(chip,water?.115:r(.39,.84)).multiplyScalar(r(.49,1.16)),[r(-.3,.3),r(0,TAU),.08])
+    if(size>.076)contacts.stamp(x,z,size*1.1,size,0,Math.max(.18,size*.92),.53,true)
+    // A mottled rounded cap above the ground. The bottom is buried.
+    // Static contact shading takes the place of thousands of tiny casters.
+    const height=size*r(.22,.78),width=size*r(.63,1.42)
+    const color=chipShade.copy(pebble).lerp(chip,water?.115:r(.39,.84)).multiplyScalar(r(.49,1.16))
+    const slope=r(-.3,.3),angle=r(0,TAU),num=size>.13?7:5
+    const k=gravel.positions.length/3
+    const tint0=tint(color,.47)
+    gravel.vertex(x+slope*size,y+height*.94,z,color)
+    for(let i=0;i<num;i++){
+      const a=i*TAU/num+angle
+      const d=.86+.15*Math.sin(i*17+j*11)
+      const dx=size*Math.sin(a)*d,dz=width*Math.cos(a)*d
+      const dy=(dx*slope+dz*.117)
+      gravel.vertex(x+dx,y-.11*size+dy,z+dz,tint0)
+      gravel.vertex(x+dx*.716,y+height*(.64+.144*Math.cos(i*7+j))+.7*dy,z+dz*.716,color)
+      const u=k+1+i*2,v=k+1+((i+1)%num)*2
+      gravel.quad(u,v,v+1,u+1)
+      gravel.indices.push(u+1,v+1,k)
+    }
   }
+  const small=gravel.mesh(mat,false)
+  small.name='Bank gravel';small.receiveShadow=true
+  root.add(small)
   for(let j=0;j<138;j++){
     const x=r(-48,48),z=r(-48,48),y=land.ground(x,z)
     if(land.clear(x,z,2.22)||y<land.water+.56||Math.hypot(x,z)>land.limit+1)continue
@@ -184,5 +210,8 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
       [r(-.47,.47),r(0,TAU),r(-.28,.28)],1)
     walls.push({x,z,y:y+h*.31,round:true,width:size*1.73,height:h*1.19,depth:size*1.73})
   }
-  return builder.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+  const large=builder.mesh(mat)
+  large.name='Valley boulders'
+  root.add(large)
+  return root
 }

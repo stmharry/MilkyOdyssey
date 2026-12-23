@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { clamp, fbm, mix, noise, random, smooth, TAU } from '../engine/math.ts'
-import { MeshBuilder } from '../art/mesh.ts'
+import { mix, random, smooth } from '../engine/math.ts'
+import { sunward,ranges,mists } from './skyline.ts'
 
 export interface Climate {
   top: number
@@ -24,9 +24,9 @@ export interface Climate {
   snowline: number
 }
 export const spring:Climate={
-  top:0x297dc2,sky:0x72c4e9,haze:0xfff4db,sun:0xffe3ac,
-  zenith:0xdaeeff,bounce:0xffcd99,intensity:2.66,ambient:1.57,fog:0x96c5dc,
-  stone:0x848781,high:0x6f93ae,low:0x447f77,grass:0x77ac48,grassTip:0xc2da59,road:0xd5ae74,
+  top:0x236293,sky:0x76c4d4,haze:0xffe1ae,sun:0xffdfa8,
+  zenith:0xa2d1ef,bounce:0xefad89,intensity:3.51,ambient:1.46,fog:0x9cc7d0,
+  stone:0x797f82,high:0x718ba7,low:0x215653,grass:0x56904c,grassTip:0xcbd960,road:0xc39564,
   water:0x99d8d2,foam:0xfffee7,cloud:0xfff9ea,snowline:19,
 }
 export const rgb = (hex:number) => new T.Color(hex).convertLinearToSRGB()
@@ -63,7 +63,7 @@ function dome(c:Climate){
     uniforms:{
       sky:{value:rgb(c.sky)},top:{value:rgb(c.top)},haze:{value:rgb(c.haze)},
       cloud:{value:rgb(c.cloud)},table:{value:noiseAtlas()},clockTime:{value:0},
-      sunDir:{value:new T.Vector3(-.62,.56,-.72).normalize()},
+      sunDir:{value:sunward},
     },
     vertexShader:`varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -72,92 +72,47 @@ function dome(c:Climate){
       uniform sampler2D table;
       uniform vec3 sky,top,haze,cloud,sunDir;
       uniform float clockTime;
-      float cloudNoise(vec2 p) {
-        float a=texture2D(table,p).r;
-        float b=texture2D(table,p*2.22+vec2(a*.044,-clockTime*.00085)).r;
-        return .72*a+.28*b;
+      float cloudNoise(vec2 p){
+        vec4 first=texture2D(table,p);
+        vec2 puff=vec2(first.g,first.r)*.075;
+        float mass=texture2D(table,p*1.72+puff).r;
+        return .61*first.r+.32*mass+.07*first.b;
       }
       void main(){
         vec3 d=normalize(ray);
         float h=max(.001,d.y);
-        vec3 grad=mix(haze,sky,smoothstep(.005,.32,h));
-        grad=mix(grad,top,smoothstep(.2,.84,h));
         float sun=max(0.,dot(d,sunDir));
-        float glare=pow(sun,6.);
-        grad+=vec3(.33,.24,.13)*glare;
-        vec2 uv=d.xz/(h+.069)*.135+vec2(.00081*clockTime,.373);
+        vec3 grad=mix(haze,sky,1.-exp(-5.9*h));
+        grad=mix(grad,top,smoothstep(.15,.93,h));
+        float halo=pow(sun,7.);
+        grad=mix(grad,vec3(1.,.772,.511),halo*.63);
+        vec2 uv=d.xz/(h+.135)*.109+vec2(.00042*clockTime,.322);
         float n=cloudNoise(uv);
-        float shade=cloudNoise(uv+vec2(.006,.012));
-        float mass=smoothstep(.496,.586,n)*smoothstep(.018,.167,h);
-        vec3 base=mix(sky*.83+cloud*.17,cloud,smoothstep(.41,.61,n+.55*(n-shade)));
-        base=mix(base,cloud,smoothstep(.485,.59,n)*.62+glare*.18);
+        float shade=cloudNoise(uv+vec2(.007,-.009));
+        float mass=smoothstep(.513,.62,n)*smoothstep(.01,.125,h);
+        float silver=smoothstep(.018,.087,n-shade);
+        float billow=smoothstep(.37,.68,n+.52*(n-shade));
+        vec3 base=mix(vec3(.526,.69,.806),cloud,billow*.91+silver*.19);
+        base=mix(base,vec3(1.,.904,.704),.62*halo);
         vec3 col=mix(grad,base,mass);
-        col+=vec3(.55,.42,.18)*pow(sun,65.)+vec3(1.,.94,.65)*smoothstep(.99915,.99954,sun);
+        float wisps=texture2D(table,uv*vec2(1.25,3.5)).r;
+        col=mix(col,cloud,smoothstep(.536,.742,wisps)*.33);
+        col+=vec3(.41,.237,.118)*pow(sun,92.)+vec3(.24,.12,.023)*pow(sun,22.);
+        col+=vec3(1.,.98,.83)*smoothstep(.99933,.99968,sun);
         gl_FragColor=vec4(col,1.);
       }`,
   })
-  const sky = new T.Mesh(new T.SphereGeometry(219,44,24),shader)
-  sky.renderOrder = -99; sky.frustumCulled = false
+  const sky = new T.Mesh(new T.SphereGeometry(374,36,16),shader)
+  sky.renderOrder = 3; sky.frustumCulled = false
   return sky
 }
 
-function peaks(c:Climate,seed:number) {
-  const rock=new MeshBuilder()
-  const v=new T.Vector3(), r=new T.Vector3(), f=new T.Vector3()
-  const light = new T.Vector3(-.76,.503,.48).normalize()
-  const color=new T.Color()
-  const near=new T.Color(c.low), far=new T.Color(c.high)
-  const fog=new T.Color(c.fog), snow=new T.Color(c.cloud)
-  const sides=342, rows=25
-  const off=seed*.0134
-  // Rings overlap. Craggy ridges face into the playable bowl.
-  for (let band=0;band<3;band++) {
-    const base=54+band*32, start=rock.positions.length/3
-    for(let j=0;j<=rows;j++)for(let i=0;i<sides;i++){
-      const theta=i/sides*TAU, k=j/rows
-      const sn=Math.sin(theta),cs=Math.cos(theta)
-      const radius=base+k*33+5*noise(sn*3+band,cs*4+off)
-      const x=sn*radius,z=-cs*radius
-      const peakAngle=Math.abs(Math.atan2(Math.sin(theta+.18),Math.cos(theta+.18)))
-      const big=Math.pow(1-smooth(0,.55,peakAngle),1.7)
-      const crag=1-Math.abs(fbm(x*.067+off+50,z*.059,5))
-      const ridge=.63+.37*fbm(x*.041+off,z*.04+24,4)
-      const relief = Math.sin(Math.PI*k)**.85
-      const height=(10+band*15.5+big*(band===2?25:0))*(ridge*.62+crag*.43)+6*fbm(x*.104,z*.09,3)
-      const y=relief*height-3
-      rock.vertex(x,y,z,0xffffff)
-      if(j) {
-        const a=start+(j-1)*sides+i, b=start+(j-1)*sides+(i+1)%sides
-        rock.quad(a,b,b+sides,a+sides)
-      }
-    }
-    const pos=rock.positions
-    for(let j=0;j<=rows;j++)for(let i=0;i<sides;i++){
-      const p=(start+j*sides+i)*3
-      v.fromArray(pos,p)
-      r.fromArray(pos,(start+j*sides+(i+1)%sides)*3).sub(v)
-      f.fromArray(pos,(start+(j<rows?j+1:j-1)*sides+i)*3).sub(v)
-      const n=r.cross(f).normalize()
-      const sun=clamp(n.dot(light)*1.23)
-      const ridge=(n.y+.21*noise(v.x*.44,v.z*.56))
-      const level=v.y+ridge*9+fbm(v.x*.19,v.z*.21)*6
-      const ice=smooth(c.snowline+6,c.snowline+10,level)*smooth(.08,.56,ridge)
-      color.copy(near).lerp(far,clamp((v.y+band*8)/32))
-      color.multiplyScalar(.49+sun*.45+.23*n.y+.14*noise(v.x*.3,v.z*.34))
-      color.lerp(snow.clone().lerp(far,(1-sun)*.42),ice)
-      color.lerp(fog,clamp(.19+band*.15+.27*(1-smooth(-1,17,v.y))-.19*ice))
-      color.toArray(rock.colors,p)
-    }
-  }
-  const geo=rock.geometry()
-  const m=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.FrontSide}))
-  return m
-}
 export class Atmosphere {
   root=new T.Group()
   light:T.DirectionalLight
   hemisphere:T.HemisphereLight
   sky:ReturnType<typeof dome>
+  private clocks:T.IUniform<number>[]=[]
   constructor(scene:T.Scene,readonly c:Climate,seed:number,small=false) {
     this.light=new T.DirectionalLight(c.sun,c.intensity)
     this.hemisphere=new T.HemisphereLight(c.zenith,c.bounce,c.ambient)
@@ -167,12 +122,14 @@ export class Atmosphere {
     Object.assign(shadow.camera,{left:-range,right:range,bottom:-range,top:range,near:.5,far:127})
     shadow.camera.updateProjectionMatrix()
     shadow.mapSize.setScalar(small?1024:2048)
-    shadow.radius=2.2;shadow.bias=-.00046;shadow.normalBias=.034;shadow.intensity=.79
+    shadow.radius=1.55;shadow.bias=-.00019;shadow.normalBias=.032;shadow.intensity=.92
     this.sky=dome(c)
-    const fill=new T.DirectionalLight(0xfff7e5,1.14)
-    fill.position.set(-9,7,11)
-    this.root.add(fill,this.light,this.light.target,this.hemisphere,this.sky,peaks(c,seed))
-    scene.fog=new T.FogExp2(c.fog,.013)
+    const relief=ranges(seed,noiseAtlas()),clouds=mists(seed,noiseAtlas())
+    this.clocks=[relief.clock,clouds.clock]
+    const fill=new T.DirectionalLight(0xfff6de,.91)
+    fill.position.set(-10,6,11)
+    this.root.add(fill,this.light,this.light.target,this.hemisphere,this.sky,relief.model,clouds.model)
+    scene.fog=new T.FogExp2(c.fog,.0146)
     scene.background=new T.Color(c.fog)
     scene.add(this.root)
   }
@@ -180,6 +137,7 @@ export class Atmosphere {
     this.sky.position.copy(camera.position)
     this.sky.material.uniforms.clockTime.value=t
     this.light.target.position.set(Math.round(focus.x*5)/5,1,Math.round(focus.z*5)/5)
-    this.light.position.set(-37,42,-24).add(this.light.target.position)
+    this.light.position.copy(sunward).multiplyScalar(62).add(this.light.target.position)
+    for(const timer of this.clocks)timer.value=t
   }
 }

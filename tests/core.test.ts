@@ -42,6 +42,18 @@ test('rigged heroes have normalized weights, finite poses, and distinct hands',(
     }
   }
 })
+test('resume preserves open positions and finds the nearest gap around moved props',async()=>{
+  await initPhysics()
+  const p=new Collision(village,village.lots.flatMap(lotWalls))
+  const old={x:-6.13,z:-17.48}
+  const clear=p.resume(old)
+  assert.ok(Math.hypot(clear.x-old.x,clear.z-old.z)<3.4)
+  assert.notDeepEqual(old,clear)
+  assert.equal(p.resume(clear),clear)
+  assert.equal(p.resume(village.spawn),village.spawn)
+  assert.equal(p.resume({x:200,z:13}),village.spawn)
+  p.dispose()
+})
 test('fixed steps, jump, dodge, bridge, physical cover, and camera sweep',async()=>{
   await initPhysics()
   const p=new Collision(village,village.lots.flatMap(lotWalls))
@@ -67,7 +79,23 @@ test('fixed steps, jump, dodge, bridge, physical cover, and camera sweep',async(
   const c=new Chase(new T.PerspectiveCamera())
   c.yaw=Math.PI
   c.follow(1/60,motor,p)
-  assert.ok(c.distance<3&&c.distance>1)
+  // The straight sightline hits the cottage. A lifted camera should clear
+  // the roof while keeping a meaningful amount of the scene in view.
+  const towardWall=new T.Vector3(0,Math.sin(c.pitch),-Math.cos(c.pitch))
+  assert.ok(p.clearLength(c.focus,towardWall,c.zoom)<3)
+  assert.ok(c.direction.y>.45&&c.distance>4)
+  assert.ok(c.distance<=p.clearLength(c.focus,c.direction,c.zoom)+1e-4)
+  motor.reset({x:-29.5,z:-19.2})
+  c.reset(-2.06);c.follow(1/60,motor,p)
+  assert.ok(c.distance>3.14&&c.direction.y>.65)
+  for(let j=0;j<112;j++){
+    c.orbit(.048,0)
+    c.follow(1/60,motor,p)
+    assert.ok(c.distance>=1.51)
+    assert.ok(c.distance<=p.clearLength(c.focus,c.direction,c.zoom)+.001)
+    assert.ok(Math.abs(motor.position.clone().project(c.view).y)<1)
+  }
+  assert.ok(c.view.matrixWorld.elements.every(Number.isFinite))
   c.orbit(4,105);assert.ok(c.pitch<1.23)
   const dew=new Dew(new Journal(store()),village)
   assert.equal(dew.items.length,8)

@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { pigment, relief, type GroundContacts } from './pigment.ts'
 import { MeshBuilder } from '../art/mesh.ts'
 import { clamp, fbm, mix, noise, smooth } from '../engine/math.ts'
-import { noiseAtlas, rgb, type Climate } from './sky.ts'
+import { noiseAtlas, type Climate } from './sky.ts'
 import { trail, type Land } from './valley.ts'
 
 const paint = new T.Color(), path = new T.Color(), ember = new T.Color()
@@ -24,7 +25,7 @@ export function groundColor(land:Land, climate:Climate,x:number,y:number,z:numbe
   if(land.id===0&&ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
   return paint
 }
-export function earth(land:Land,c:Climate) {
+export function earth(land:Land,c:Climate,contacts:GroundContacts) {
   const builder=new MeshBuilder()
   const count=172, range=62
   for(let j=0;j<=count;j++)for(let i=0;i<=count;i++) {
@@ -35,84 +36,62 @@ export function earth(land:Land,c:Climate) {
       builder.quad(k-count-2,k-count-1,k,k-1)
     }
   }
+  const geo=builder.geometry()
+  const layers=new Float32Array(2*geo.attributes.position.count)
+  const pos=geo.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),p=2*i
+    layers[p]=clamp(trail(land.roads,x,z),-1.78,2.66)
+    layers[p+1]=clamp(land.bank(x,z),-3,5)
+  }
+  geo.setAttribute('layer',new T.BufferAttribute(layers,2))
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.table={value:noiseAtlas()}
-    shader.vertexShader='varying vec3 soil;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    Object.assign(shader.uniforms,{
+      table:{value:noiseAtlas()},soilMap:{value:pigment.loam},leafMap:{value:pigment.grass},
+      occlusion:{value:contacts.map},
+    })
+    shader.vertexShader='varying vec3 soil;attribute vec2 layer; varying vec2 surfaceLayer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      soil = position;`)
-    shader.fragmentShader='uniform sampler2D table;varying vec3 soil;\n'+shader.fragmentShader
+      soil = position;surfaceLayer=layer;`)
+    shader.fragmentShader=relief+`
+      uniform sampler2D table,soilMap,leafMap,occlusion;
+      varying vec3 soil;varying vec2 surfaceLayer;
+    `+shader.fragmentShader
       .replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec4 sample1=texture2D(table,soil.xz*.062);
-      vec4 sample2=texture2D(table,soil.xz*.348+soil.yy*.16);
-      float grit=(sample2.r-.5)*.28+(sample1.r-.5)*.35+(sample1.b-.5)*.12+(sample2.a-.5)*.106;
-      diffuseColor.rgb *= 1.+grit;
-      diffuseColor.g *= 1.+.045*(sample1.b-.5);
-      diffuseColor.rgb+= smoothstep(.7,.82,sample2.b)*.03;
+      vec2 groundUV=soil.xz;
+      vec4 low=texture2D(table,groundUV*.024);
+      vec4 grit=texture2D(table,groundUV*.104+soil.yy*.041);
+      float warp=(low.r-.5)*.62+(grit.g-.5)*.18;
+      vec2 tile=groundUV*.252+vec2(warp,-warp)*.084;
+      vec3 loam=texture2D(soilMap,tile).rgb;
+      vec3 grass=texture2D(leafMap,mat2(.803,-.596,.596,.803)*tile*.813).rgb;
+      float grassDetail=tone(grass)-.518;
+      float sandDetail=tone(loam)-.406;
+      float edge=surfaceLayer.x+warp+grit.b*.196-.063;
+      float road=(1.-smoothstep(-.63,.55,edge));
+      float pebbles=max(road,1.-smoothstep(.16,1.46,surfaceLayer.y));
+      float textureValue=mix(grassDetail*3.07,sandDetail*3.22,pebbles);
+      float highlight=smoothstep(.547,.65,loam.r);
+      float gap=texture2D(occlusion,groundUV/112.+.5).r;
+      vec3 moss=mix(vec3(.95,.974,.915),vec3(1.04,1.,.84),low.b);
+      vec3 terrain=diffuseColor.rgb*moss;
+      terrain=mix(terrain,vec3(.48,.326,.184),.26*road);
+      terrain=mix(terrain,vec3(.456,.403,.317),highlight*pebbles*.548);
+      terrain*=clamp(1.+textureValue+warp*.56,.41,1.705);
+      terrain*=mix(vec3(.568,.625,.72),vec3(1.),smoothstep(-.66,.68,surfaceLayer.y));
+      terrain*=vec3(pow(gap,1.115),gap,pow(gap,.68));
+      diffuseColor.rgb=terrain;
+      float facets=mix(grassDetail*.027,sandDetail*.058,pebbles);
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        normal=emboss(normal,-vViewPosition,facets);
       `)
   }
-  const mesh=builder.mesh(mat,false)
+  const mesh=new T.Mesh(geo,mat)
+  mesh.name='White River terraces'
   mesh.receiveShadow=true
-  return mesh
-}
-
-export function water(land:Land,c:Climate) {
-  const material=new T.ShaderMaterial({
-    uniforms:{
-      table:{value:noiseAtlas()},time:{value:0},hero:{value:new T.Vector3()},wake:{value:0},
-      milk:{value:rgb(c.foam)},deep:{value:rgb(c.water)},sky:{value:rgb(c.sky)},
-    },
-    vertexShader:`
-    attribute float depth;
-    varying vec3 wp;
-    varying float edge;
-    uniform float time;
-    void main(){
-      wp=(modelMatrix*vec4(position,1.)).xyz;
-      edge=depth;
-      wp.y+=.018*sin(1.8*wp.x+3.*wp.z-1.1*time)+.009*cos(3.*wp.x+2.2*wp.z+time);
-      gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
-    }`,
-    fragmentShader:`
-    varying vec3 wp;
-    varying float edge;
-    uniform sampler2D table;
-    uniform vec3 milk,deep,sky,hero;
-    uniform float time,wake;
-    void main(){
-      vec3 view=normalize(cameraPosition-wp);
-      float glancing=pow(1.-abs(view.y),2.);
-      vec2 flow=wp.xz+vec2(-time*.96,0.);
-      vec4 s1=texture2D(table,flow*vec2(.020,.085));
-      vec4 s2=texture2D(table,wp.xz*vec2(.055,.232)-vec2(.041,.019)*time+.032*s1.r);
-      float wave=s1.r*.64+s2.r*.36;
-      float shoal=1.-smoothstep(.02,.78,edge);
-      vec3 color=mix(deep,milk,clamp(.24+wave*.63+shoal*.14,0.,1.));
-      color=mix(color,sky,glancing*.36);
-      float froth=smoothstep(.59,.72,s1.b*.48+s2.b*.22+wave*.3);
-      color=mix(color,milk,.33*froth+.55*(1.-smoothstep(.04,.19,edge+wave*.12)));
-      float r=distance(hero.xz,wp.xz);
-      float ripple=sin(16.*r-time*10.+s1.r*2.);
-      float rings=smoothstep(.55,1.,ripple)*smoothstep(.4,.7,r)*(1.-smoothstep(.7,3.6,r))*wake;
-      float rays=smoothstep(.735,.8,s2.b*.77+s1.b*.23);
-      float glints=smoothstep(.51,.61,wave)*rays;
-      color+=vec3(.33,.32,.26)*(glints+rings);
-      gl_FragColor=vec4(color,1.);
-    }`,
-  })
-  const g=new T.PlaneGeometry(124,124,144,144)
-  g.rotateX(-Math.PI/2)
-  const p=g.getAttribute('position'), depth=[]
-  for(let k=0;k<p.count;k++)depth.push(land.water-land.ground(p.getX(k),p.getZ(k)))
-  g.setAttribute('depth',new T.Float32BufferAttribute(depth,1))
-  const index=g.index!,ids:number[]=[]
-  for(let i=0;i<index.count;i+=3){
-    const a=index.getX(i),b=index.getX(i+1),d=index.getX(i+2)
-    if(Math.max(depth[a],depth[b],depth[d])>-.42)ids.push(a,b,d)
-  }
-  g.setIndex(ids)
-  const mesh=new T.Mesh(g,material)
-  mesh.position.y=land.water
   return mesh
 }

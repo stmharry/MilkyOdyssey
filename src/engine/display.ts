@@ -3,7 +3,7 @@ import { clamp } from './math.ts'
 
 export class Display {
   scene=new T.Scene()
-  camera=new T.PerspectiveCamera(53,1,.079,260)
+  camera=new T.PerspectiveCamera(53,1,.089,440)
   renderer:T.WebGLRenderer
   small=matchMedia('(pointer: coarse)').matches || innerHeight<550
   quality=this.small?1:2

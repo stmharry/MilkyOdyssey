@@ -281,13 +281,15 @@ export class Village {
     this.marker.copy(p.root.position);this.marker.y+=p.height+1.17+Math.sin(t*2.8)*.069
     camera.updateMatrixWorld()
     this.marker.project(camera)
-    const off=Math.abs(this.marker.x)>.89||Math.abs(this.marker.y)>.79||this.marker.z>1
+    const off=Math.abs(this.marker.x)>.855||Math.abs(this.marker.y)>.78||this.marker.z>1||
+      (Math.abs(this.marker.x)<.196/camera.aspect&&this.marker.y<.048)
     let x=50+this.marker.x*50,y=50-this.marker.y*50,theta=0
     if(off){
       const a=heading(this.game.motor.position,p.root.position)-this.game.camera.yaw
       theta=Math.atan2(Math.sin(a),-Math.cos(a))
-      x=50+Math.sin(theta)*39
-      y=49-Math.cos(theta)*26
+      const right=Math.sin(theta)>.001
+      x=right?90.5:9.5
+      y=45-Math.cos(theta)*10
     }
     marker.style.left=x+'%';marker.style.top=y+'%'
     if(this.frameAt<t||marker.classList.contains('edge')!==off){

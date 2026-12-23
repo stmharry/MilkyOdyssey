@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { timber as timberMaterial } from '../world/pigment.ts'
 import { mix, random, TAU } from '../engine/math.ts'
 import type { Prop, Roof, Structure } from './contracts.ts'
 import { MeshBuilder, tint, type Paint, type Point } from './mesh.ts'
@@ -595,7 +596,7 @@ class Village extends MeshBuilder {
 export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop {
   const root = new T.Group(), batch = new Village(roof, seed)
   root.name = kind
-  const material = new T.MeshStandardMaterial({vertexColors:true, roughness:.84, side:T.DoubleSide})
+  const material = timberMaterial()
   switch (kind) {
     case 'cottage': case 'shop': batch.house(kind==='shop'); break
     default: batch[kind]()

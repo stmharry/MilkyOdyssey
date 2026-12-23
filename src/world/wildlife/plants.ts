@@ -7,8 +7,8 @@ import { trail, type Land } from '../valley.ts'
 type Random = ReturnType<typeof random>
 const { sin, cos } = Math
 const colors = [
-  [0xffcba0,0xff6554,0x733636], [0xd1eeff,0x6762de,0xffba36],
-  [0xfffef8,0xffe4dd,0xffae21], [0xffef93,0xffae1b,0x8c481f],
+  [0xffaf99,0xd83938,0x872c21], [0xd9cafe,0x6142ce,0xffba36],
+  [0xfffcec,0xffdbc9,0xffae21], [0xffdc67,0xf68e18,0x8c481f],
 ]
 
 // A batch keeps whole patches at each quality cutoff. Positive flex is height
@@ -39,38 +39,70 @@ class Bed extends MeshBuilder {
     const n=this.positions.length/3
     for(const s of [-1,1]){
       this.vertex(x+s*width,y,z+s*width*.27,0x396338)
-      this.vertex(u+s*width*.66,v,w+s*width*.18,0xafc559)
+      this.vertex(u+s*width*.66,v,w+s*width*.18,0x8daf48)
     }
     this.quad(n,n+1,n+3,n+2)
   }
+
   bloom(x:number,y:number,z:number,size:number,a:number,type:number,lotus=false) {
     const [tip,mid,heart]=lotus?[0xfff4ef,0xff75a0,0xffc035]:colors[type]
-    const count=lotus?12:type===2?8:5
-    const tilt=lotus?0:.48+.26*sin(a)
+    const rich=lotus||(z>21&&z<31&&Math.abs(x)<5)
+    const count=lotus?14:rich?[7,6,11,8][type]:type===2?8:5
+    const tilt=lotus?0:.38+.24*sin(a*1.34),roll=lotus?0:.26*cos(a)
+    const honey=type===2||type===1?0xe8881e:0x923016
     for(let j=0;j<count;j++){
-      const b=a+j*TAU/(lotus?6:count)+(lotus&&j>=6?.52:0)
-      const inner=lotus&&j>=6
+      const inner=lotus&&j>=7
+      const b=a+j*TAU/(lotus?7:count)+(inner?.43:0)
       const dx=sin(b),dz=cos(b),n=this.positions.length/3
-      const petal=(length:number,width:number,h:number,c:Paint)=>{
-        const d=size*length*(inner?.63:1)
-        const side=width*size*(type===2?.22:.36)*(inner?.8:1)
-        const oz=dz*d-dx*side
-        this.vertex(x+dx*d+dz*side,y+size*h-tilt*oz,z+oz,c)
+      const span=lotus?.31:type===2?.201:type===1?.389:.314
+      const length=size*(inner?.61:1)*(.965+.09*cos(7*j+a))
+      const petal=(l:number,w:number,h:number,c:Paint)=>{
+        const side=w*length*span,ox=dx*length*l+dz*side,oz=dz*length*l-dx*side
+        this.vertex(x+ox,y+size*h-tilt*oz+roll*ox,z+oz,c)
       }
-      const rise=inner?.97:lotus?.49:.26+.12*cos(j*4)
-      petal(.09,0,0,mid)
-      petal(.64,-1,rise*.58,tip)
-      petal(.64,1,rise*.58,tip)
-      petal(.61,0,rise*.34,mid)
-      petal(1,0,rise,tip)
-      this.indices.push(n,n+1,n+3,n,n+3,n+2,n+3,n+1,n+4,n+3,n+4,n+2)
+      const rise=inner?.93:lotus?.51:(type===1?.406:.242)+.112*cos(j*4+a)
+      const center=tint(mid,.45),outer=tint(tip,.93+.071*sin(b+1.24))
+      if(rich){
+        // Rolled lip, darker throat and an asymmetric crease in each petal.
+        const vein=tint(mid,.87).lerp(outer,.44)
+        petal(.058,0,-.035,center)
+        petal(.493,-.835,.42*rise,mid)
+        petal(.491,.114,.17*rise,vein)
+        petal(.502,.762,.46*rise,mid)
+        petal(.831,-.97,.88*rise,outer)
+        petal(.912,.117,.684*rise,vein.lerp(outer,.42))
+        petal(.799,.986,.916*rise,outer)
+        petal(.97,-.584,rise,outer)
+        petal(1.038,.09,rise*.95,tip)
+        petal(.936,.633,rise*1.03,outer)
+        for(const k of [1,2]){
+          this.indices.push(n,n+k,n+k+1)
+          for(const v of [k,k+3])this.quad(n+v,n+v+3,n+v+4,n+v+1)
+        }
+      }else{
+        petal(.091,0,0,center)
+        petal(.73,-1,.73*rise,mid);petal(.73,1,.73*rise,mid)
+        petal(.948,-.54,rise,tip);petal(.948,.54,rise,tip)
+        this.indices.push(n,n+1,n+2)
+        this.quad(n+1,n+2,n+4,n+3)
+      }
     }
     const n=this.positions.length/3
-    this.vertex(x,y+size*.32,z,0xffec80)
-    for(let j=0;j<6;j++){
-      const b=j*TAU/6, d=size*.32
-      this.vertex(x+sin(b)*d,y+size*.09-tilt*cos(b)*d,z+cos(b)*d,heart)
-      this.indices.push(n,n+1+j,n+1+(j+1)%6)
+    const points=rich?12:6
+    this.vertex(x,y+size*.247,z,type===1?0xffdc7a:0xffac27)
+    for(let j=0;j<points;j++){
+      const b=j*TAU/points,d=size*(j%2?.226:.236)
+      const h=roll*sin(b)*d-tilt*cos(b)*d
+      this.vertex(x+sin(b)*d,y+size*.076+h,z+cos(b)*d,j%2?honey:heart)
+      this.indices.push(n,n+1+j,n+1+(j+1)%points)
+    }
+    if(!rich)return
+    for(let j=0;j<8;j++){
+      const b=j*TAU/8,d=size*.157,dx=sin(b),dz=cos(b)
+      const u=x+dx*d,v=y+size*.117-tilt*dz*d+roll*dx*d,w=z+dz*d,k=this.positions.length/3
+      this.vertex(u-.004,v,w-.005,heart);this.vertex(u+.004,v,w+.005,honey)
+      this.vertex(u+.002*dx,v+size*(j%2?.1:.147),w+.002*dz,0xffed91)
+      this.indices.push(k,k+1,k+2)
     }
   }
 }
@@ -79,26 +111,26 @@ function tussock(b:Bed,r:Random,c:Climate,x:number,y:number,z:number,h:number,we
   const foot=tint(c.grass,.33),tip=wet?0xb9d570:c.grassTip
   for(let j=0;j<15;j++){
     const a=j*2.4,d=r(.02,.24)
-    b.leaf(x+sin(a)*d,y-.09,z+cos(a)*d,a,h*r(.32,.94),r(.12,.49),r(.023,.054),foot,tip)
+    b.leaf(x+sin(a)*d,y-.09,z+cos(a)*d,a,h*r(.32,.94),r(.12,.49),r(.013,.031),foot,tip)
   }
   for(let j=0;j<3;j++){
     const a=j*2.4+r(-.45,.45),s=h*r(.7,1.19),dx=sin(a),dz=cos(a)
     const u=x+dx*.23,v=y+s*.8,w=z+dz*.23
-    b.stem(x+dx*.12,y-.1,z+dz*.12,u,v,w,wet?.019:.012)
+    b.stem(x+dx*.12,y-.1,z+dz*.12,u,v,w,wet?.013:.007)
     if(wet){
       b.lathe([[v,.022,.022,w,u],[v+.05,.051,.051,w,u],
         [v+.26,.044,.044,w+dz*.028,u+dx*.028],[v+.32,.004,.004,w+dz*.036,u+dx*.036]],
         (_,__,___,t)=>t>.93?0xf6cd88:t>.4?0xa75432:0x63312a,4,1)
     } else {
       // Opposite spikelets along a nodding, sunlit seed head.
-      b.stem(u,v,w,u+dx*.15*s,v+.26*s,w+dz*.15*s,.009)
+      b.stem(u,v,w,u+dx*.15*s,v+.26*s,w+dz*.15*s,.005)
       for(let k=0;k<10;k++){
         const n=b.positions.length/3,d=k*.024*s,side=k%2?1:-1
         const px=u+dx*d*.57,pz=w+dz*d*.57
         b.vertex(px,v+d,pz,0xb99648)
-        b.vertex(px+dx*.027+dz*.052*side,v+d+.059,pz+dz*.027-dx*.052*side,0xffe198)
-        b.vertex(px+dx*.082+dz*.053*side,v+d+.148,pz+dz*.082-dx*.053*side,0xfff8cf)
-        b.vertex(px+dx*.056,v+d+.097,pz+dz*.056,0xffe9af)
+        b.vertex(px+dx*.027+dz*.025*side,v+d+.059,pz+dz*.027-dx*.025*side,0xffe198)
+        b.vertex(px+dx*.066+dz*.036*side,v+d+.121,pz+dz*.066-dx*.036*side,0xffedbe)
+        b.vertex(px+dx*.056,v+d+.078,pz+dz*.056,0xffe9af)
         b.quad(n,n+1,n+2,n+3)
       }
     }
@@ -112,9 +144,12 @@ function flowers(b:Bed,r:Random,land:Land,c:Climate,x:number,z:number,type:numbe
     const y=land.ground(u,w)
     if(y<land.water+.05||trail(land.roads,u,w)<.08)continue
     const v=y+h*r(.48,.88),tx=u+sin(a)*.11,tz=w+cos(a)*.11
-    b.stem(u,y-.065,w,tx,v,tz,.014)
+    const curve=(u+tx)*.5-.039*sin(a+1.7),sway=(w+tz)*.5-.041*cos(a+1.7)
+    const mid=y+(v-y)*.536
+    b.stem(u,y-.065,w,curve,mid,sway,.0083)
+    b.stem(curve,mid,sway,tx,v,tz,.0068)
     for(const side of [-1,1])b.leaf(u,y+.07,w,a+side*1.34,.18,.19,.051,0x467838,c.grassTip)
-    b.bloom(tx,v,tz,r(.093,.158),a,j===1?2:type)
+    b.bloom(tx,v,tz,r(.079,.137),a,j===1?2:type)
     b.mark(y)
   }
 }
@@ -230,9 +265,16 @@ export function plantBeds(land:Land,c:Climate,clock:{value:number}) {
   for(const b of beds)glow.push(...b.glow.slice(0,split(b)))
   const mediumGlow=glow.length/3
   for(const b of beds)glow.push(...b.glow.slice(split(b)))
-  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     shader.uniforms.clockTime=clock
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      normal=normalize(.44*normal*faceDirection+.12*normal+.76*viewMatrix[1].xyz);
+    `).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance+=diffuseColor.rgb*vec3(.185,.15,.142);
+    `)
     shader.vertexShader='uniform float clockTime; attribute float flex;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       if(flex<0.){
@@ -245,7 +287,7 @@ export function plantBeds(land:Land,c:Climate,clock:{value:number}) {
   }
   const batches=beds.filter(b=>b.indices.length).map(b=>{
     const mesh=b.mesh(material,false)
-    mesh.geometry.deleteAttribute('normal')
+    mesh.receiveShadow=true
     mesh.geometry.setAttribute('flex',new T.Float32BufferAttribute(b.flex,1))
     mesh.geometry.boundingSphere!.radius+=.35
     const counts=[.54,.8,1].map(f=>b.ends[Math.ceil(b.ends.length*f)-1])

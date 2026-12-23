@@ -20,7 +20,11 @@ export function shell(started:boolean) {
     <div class="shade"></div>
     <section id="cover">
       <div class="brand">
-        <div class="cloudSeal"><i></i>${icon('star')}<i></i></div>
+        <div class="cloudSeal" aria-hidden="true"><i></i>
+          <svg viewBox="0 0 160 48" stroke-width="1.55" stroke-linecap="round">
+            <path d="M5 35h35Q58 33 80 9Q101 33 120 35h35M34 39h29l17-12 17 12h28M64 15a17 17 0 0 1 32 0M76 42h8M45 28h9m-7-5h13m46 5h9m-15-5h13"/>
+            <path d="M80 15l-7 12 7-5 7 5zM9 31l4 4-4 4-4-4zM151 31l-4 4 4 4 4-4z" fill="currentColor"/>
+          </svg><i></i></div>
         <h1 aria-label="奶蛙傳說"><b>奶</b><b>蛙</b><b>傳</b><b>說</b>${stamp}</h1>
         <div class="roman">THE MILKY ODYSSEY</div>
         <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span>${icon('arrow')}</button>
