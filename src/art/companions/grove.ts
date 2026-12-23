@@ -350,122 +350,144 @@ function coilSections() {
 /** Milk skin lifted at one point, turned back at the face and folded
  * across the nape. The guardian and barrier gestures are original. */
 function hood(r:Rig) {
-  const start=r.positions.length
-  const cream=0xfff8da, biscuit=0xe69b52
-  const sections=[
-    [.26,.212,.21],[.36,.302,.333],[.393,.326,.368],[.413,.347,.379],
-    [.439,.377,.357],[.487,.424,.298],[.551,.474,.15],[.563,.489,.018],
-    [.55,.479,-.119],[.488,.43,-.245],[.407,.362,-.337],[.32,.289,-.394],
-    [.224,.211,-.429],[.12,.113,-.452],[0,0,-.461],
-  ]
-  let fold=0
-  r.rings(sections.length-1,48,(v,_,a)=>{
-    const [w,h,z]=sections[Math.round(v*(sections.length-1))]
-    const drape=smooth(.23,.54,v)
-    const taper=w/.563, high=max(0,cos(a))*taper, low=max(0,-cos(a))*taper
-    const x=w*sin(a)-.153*high*high*drape+.068*low*drape
-    const y=1.625+h*cos(a)+.083*high**5*drape-.066*low*sin(a+.51)
-    // Offset the raised edge from its valley. Project onto the sheet so
-    // these long creases run across the back instead of meeting at a hub.
-    const u=x+.39*(y-1.641)+.052*sin(6*y)
-    fold=.073*exp(-106*(u-.085)**2)-.041*exp(-184*(u+.049)**2)
-      +.032*exp(-158*(u+.287)**2)
-    const pleat=.022*sin(5*a+.87)+.017*cos(3*a-.11)
-    return [x+.72*pleat*sin(a)*(1-drape),
-      y+pleat*cos(a)*(1-drape)+.52*fold*high*drape,
-      z+.76*pleat*(1-drape)-fold*drape]
-  },(_,__,___,v)=>v<.1?biscuit:v<.16?ivory:v<.23?cream:
-    fold<-.016?0xffdc9b:fold>.038?0xfffee9:cream)
-  r.coat(start,'cloth')
-}
-
-/** The free edge overlaps the first panel by a sixth of a turn.
- * Double back along the inner surface for a warm lining and rolled lip. */
-function mantle(r:Rig) {
   r.at(r.body)
   const base=r.bind!(0,0)[0]
   const shoulder=r.joint('mantle',[0,1.205,0],r.body)
   const middle=r.bind!(0,0)[0]
   const edge=r.joint('selvedge',[0,1.119,0],shoulder)
   const hem=r.bind!(0,0)[0]
-  const start=r.positions.length
-  const lining=wash(0xffb465,0xfff5cf,.62,.52)
-  let inside=false, seam=0, trailing=0
-  r.bind=(_,v)=>v>.53?[middle,base,smooth(.53,1,v)]:[middle,hem,trailing*smooth(.53,.04,v)]
-  r.rings(12,88,(v,u)=>{
-    inside=u>.5
-    const f=1-abs(2*u-1), drop=1-v
-    seam=Math.min(f,1-f)
-    const a=-.89+(TAU+1.137)*f+.68*v
-    const wrinkle=.044*sin(4*a+.6*v)+.028*cos(6*a-1.4*v)
-    const point=(.5+.5*cos(a-3.51))**4
-    trailing=.39+.61*point
-    const end=.898+.148*cos(a)-.202*point-.163*f**6+.056*sin(3*a+.43)
-    const thickness=.035*smooth(0,.115,v)*smooth(0,.05,seam)
-    const radius=.332+(.176+wrinkle)*drop**1.6+.099*f
-      +(inside?-thickness:thickness)+.026*exp(-310*(1-f)**2)
-    return [radius*sin(a),mix(end,1.264,v),radius*cos(a)-.066*drop]
-  },(x,y,_,v)=>v<.06||seam<.009?0xff8759:inside?0xe89b57:seam<.047?ivory:lining(x,y))
+  const corner=r.joint('curl',[-.25,1.88,0],r.head)
+  const tip=r.bind!(0,0)[0]
+  r.at(r.head)
+  const face=r.bind!(0,0)[0]
+
+  // One sheet from the underside of the hem through the neck to the
+  // pinched corner. The small return above the eyes exposes its underside.
+  const section=[
+    // height, half width, depth, offset, slope
+    [1.205,.444,.397,0,0],[1.29,.486,.413,0,0],[1.411,.536,.435,0,0],
+    [1.535,.545,.444,0,0],[1.665,.514,.441,0,0],[1.751,.491,.43,0,.05],
+    [1.793,.47,.407,0,.09],[1.806,.456,.397,0,.106],[1.842,.442,.382,0,.126],
+    [1.892,.416,.354,-.019,.145],[1.946,.38,.301,-.063,.155],
+    [1.997,.34,.25,-.129,.146],[2.044,.304,.198,-.197,.128],
+    [2.086,.251,.151,-.26,.096],[2.133,.194,.11,-.331,.058],
+    [2.178,.122,.067,-.418,.019],[2.192,.062,.031,-.499,-.013],
+    [2.16,0,0,-.566,0],
+  ]
+  const drops=[.08,.56,.94,1,.98,.89,.71,.52,.32,.14]
+  const start=r.positions.length, neck=drops.length
+  const milk=wash(0xffc06a,0xfff6cf,.48,1.21)
+  // A raised ridge and a smaller compression fold on its lee side.
+  const ridge=(u:number)=>.104*exp(-15*u*u)-.086*exp(-37*(u-.29)**2)
+    +.062*exp(-50*(u-.54)**2)-.043*exp(-43*(u+.32)**2)
+  let row=0,pull=0,crease=0,lip=0
+  r.bind=y=>{
+    if(row<neck)return [middle,row===0||row>=neck-3?base:hem,pull]
+    if(y<1.411)return [base,face,smooth(1.205,1.411,y)]
+    return [face,tip,pull]
+  }
+  r.rings(neck+section.length-1,64,(v,_,a)=>{
+    row=Math.round(v*(neck+section.length-1))
+    const s=sin(a),c=cos(a)
+    if(row<neck){
+      const drop=drops[row]
+      const point=(.5+.5*cos(a-3.48))**5
+      const flap=(.5+.5*cos(a+1.03))**9
+      const end=.846+.136*c-.179*point-.13*flap+.067*sin(3*a+.43)
+        -.16*exp(-29*(s-.47)**2)*max(0,c)
+      const width=.444+(.181+.084*flap)*drop**1.5-(row<4?.046:0)-(row===0?.08:0)
+      crease=ridge(s-.075-.42*drop+.056*sin(8*drop))*max(0,-c)
+        +(.053*sin(5*a+1.8*drop)+.031*cos(8*a-.9*drop))*drop
+      pull=row===0?1:row>=neck-3?smooth(.56,0,drop):(.24+.76*max(point,flap))*smooth(.21,.94,drop)
+      return [(width+crease)*s,mix(1.205,end,drop),(width-.047+crease)*c-.069*drop]
+    }
+    const k=row-neck, [y,w,d,x,tilt]=section[k]
+    // The loose top layer turns over on one side only. Continue the
+    // back pleats unbroken down to the hem.
+    lip=smooth(-.43,.62,c+.34*s)
+    const brow=smooth(5,8,k)*smooth(14,8,k)*lip
+    const u=s-.075+.64*(y-1.205)
+    const side=sin(5*a+4*y)+.72*cos(8*a-1.1*y)+.24*sin(13*a+6*y)
+    crease=ridge(u)*max(0,-c)+.052*side*smooth(.61,1,abs(s))*smooth(0,3,k)
+    const ripple=crease*w/.444+brow*(.146+.033*cos(9*a))
+    pull=smooth(1.83,2.17,y)*smooth(.18,-.45,x+w*s)
+    return [x+(w+ripple)*s,y-tilt*s+brow*(.045*sin(5*a)-.034),
+      c*(d+ripple+.12*s*s*smooth(0,3,k)*smooth(14,8,k)*max(0,c))]
+  },(x,y)=>row<3?0xcc753b:row===3||(row===neck+6&&lip>.5)?0xe58832:
+    row===4||(row===neck+8&&lip>.5)||crease>.055?0xfffce1:
+    crease<-.026?0xf6ba69:milk(x,y))
   r.coat(start,'cloth')
-  return {shoulder,edge}
+  return {shoulder,edge,corner}
 }
 
 export function veilArt():Actor {
   const r=new Rig('veil',.525,1.254)
-  const deep=0x164160, jade=0x13af9c, foam=0x9cfff0, coral=0xff8057
+  const deep=0x164160, jade=0x13af9c, foam=0x9cfff0
   r.feet(.207,.551,jade,deep,.132)
-  r.oval([0,1.082,0],[.292,.283,.26],ivory,undefined,16)
-
   const skirt=r.joint('sweep',[0,1.198,0],r.body)
   const satin=wash(deep,jade,.29,.72), skirtStart=r.positions.length
-  r.rings(14,40,(v,_,a)=>{
+  r.rings(12,40,(v,_,a)=>{
     const flute=cos(6*a+1.88*v+.61*sin(a))
-    const radius=.279+(.257+.056*flute)*(1-v)**2
+    const radius=.279+(.207+.046*flute)*(1-v)**2
     return [radius*sin(a),.351+.875*v+(.042*flute+.093*cos(a-.69))*(1-v),radius*cos(a)-.045*(1-v)]
-  },(x,y,_,v)=>v<.06?jade:v<.13?foam:satin(x,y))
+  },(x,y,_,v)=>v<.06?jade:satin(x,y))
   r.coat(skirtStart,'cloth')
-  const {shoulder,edge}=mantle(r)
-  let last=0,turn=0,trail=0
+  const {shoulder,edge,corner}=hood(r)
+  let last=0,turn=0,trail=0,flinch=0,peek=0
   r.motion(({t,step,run,air,action,charge,talk})=>{
     const dt=t-last
     last=t
+    // The hem makes its own draft. First a sideways glance, then an
+    // abrupt double take. Hold the stare while the corner falls back.
+    const beat=t%4.8, idle=(1-run)*(1-air)*(1-charge)*(1-action)
+    const gust=smooth(.48,.77,beat)*smooth(1.25,.86,beat)*idle
+    peek=smooth(.72,.8,beat)*smooth(1.83,1.46,beat)*idle
+    flinch=max(action,smooth(.92,1,beat)*smooth(1.62,1.28,beat)*idle)
     const flow=.068*sin(1.9*t)+.14*run*sin(step)+.37*action+.091*talk
     const twist=r.body.rotation.y+.37*r.head.rotation.y
-    // Keep two successive responses to yaw, so the loose fold catches
-    // up after the shoulder. Integrate in seconds at either detail level.
     turn=mix(turn,twist,decay(11,dt))
     trail=mix(trail,turn,decay(6,dt))
     skirt.rotation.set(.091*run+.164*air,flow+.54*(trail-twist),.042*run*cos(step))
     shoulder.rotation.set(.107*run,.082*sin(2*t-.74)+.66*(turn-twist)-.19*action,.071*run*sin(step))
-    edge.rotation.set(.172*air+.08*run,.82*(trail-turn)+.061*sin(2*t-1.37),-.175*action)
+    edge.rotation.set(.28*air+.17*run+.32*gust,.82*(trail-turn)+.061*sin(2*t-1.37),
+      -.29*action-.41*gust+.14*run*sin(step-.68))
     const flare=1+.15*action+.089*air-.069*charge
     shoulder.scale.set(flare,1-.14*action,flare)
-    r.head.rotation.z+=.056*talk-.092*charge
+    corner.rotation.set(-.35*run-.44*air+.13*sin(2*t),.22*run*sin(step),-.46*gust+.36*flinch+.17*run*cos(step))
+    r.head.rotation.z+=.056*talk-.092*charge-.15*flinch
+    r.head.rotation.x+=.105*peek-.21*flinch
+    r.head.rotation.y-=.21*peek
   })
-  r.at(r.body)
-  r.oval([0,1.219,.01],[.464,.116,.429],deep,undefined,20)
-  r.oval([0,1.256,.01],[.459,.088,.439],jade,undefined,20)
-  r.rock([.124,1.185,.442],[.089,.138,.047],gold,[0,.28,-.24])
-  r.rock([.129,1.194,.476],[.056,.095,.037],foam,[0,.28,-.24])
 
-  r.at(r.head)
-  hood(r)
-  r.oval([0,1.594,.212],[.393,.342,.212],wash(0xffa151,0xffde83,1.32,.46),undefined,28)
   for(const s of sides){
-    const {lid,brow,rest,gaze}=eye(r,s,[s*.158,1.631,.409],.094,0x329e96,-.091,.266)
-    r.oval([s*.244,1.505,.371],[.063,.028,.017],coral,[.13,s*.42,0])
-    r.motion(({t,talk,charge,action})=>{
-      const guard=.8*charge+.41*action
-      const check=smooth(.62,.96,cos(1.41*t))*(1-guard)
-      lid.scale.y*=1.21-.29*guard+.071*talk-.1*s*check
-      lid.rotation.z=s*(-.11+.25*guard)
-      gaze.position.set(-.016*check+.024*sin(r.head.rotation.y),.01*talk-.012*charge,0)
-      const up=.146+.016*talk+.023*check*(1-s)-.021*guard
-      brow.position.set(rest.x-s*.016,rest.y+up,rest.z-.031-.44*(up-.146))
-      brow.rotation.set(-.38,s*.31,s*(-.175+.49*guard-.083*check),'YXZ')
+    const x=.196*s,y=1.56,z=.423
+    const eyeStart=r.positions.length
+    const lid=r.joint('blink.'+s,[x,y,z])
+    lid.rotation.y=s*.16
+    r.oval([x,y,z],[.128,.081,.031],ink,undefined,16)
+    r.oval([x,y,z+.009],[.113,.067,.032],0xfffef2,undefined,16)
+    const gaze=r.joint('gaze.'+s,[x,y,z+.04],lid)
+    r.oval([x,y,z+.04],[.036,.04,.012],ink)
+    const brow=r.joint('brow.'+s,[x,y+.079,z+.029])
+    const level=lid.position.y
+    r.oval([x,y+.079,z+.029],[.139,.014,.015],ink,[0,s*.16,0])
+    r.coat(eyeStart,'ink')
+    r.motion(({t,talk,charge,glance})=>{
+      const blink=smooth(.016,.116,abs(t%3.98-2.65))
+      const open=.8+.08*s-.36*charge+.13*talk+(.79-.08*s)*flinch
+      lid.scale.y=.06+open*max(blink,flinch)
+      gaze.position.x=-.046*peek+.021*glance-.011*s
+      gaze.position.y=-.013*peek
+      gaze.scale.set(1-.26*flinch,1-.48*flinch,1)
+      brow.position.y=level+(.066+.027*flinch)*lid.scale.y
+      brow.rotation.z=s*(.31*charge-.12*flinch)
     })
   }
-  r.mouth(1.476,.414,.068,deep)
+  const mouth=r.joint('mouth',[0,1.415,.437])
+  r.oval([0,1.415,.437],[.112,.014,.019],ink)
+  r.motion(({talk,charge})=>{
+    mouth.scale.set(1-.68*flinch-.27*talk+.15*charge,1+3.45*flinch+2.7*talk,1)
+  })
 
   for(const s of sides){
     const hand=r.arm(s,[s*.381,1.183,.038],[s*.616,.814,.237],.113,ivory,deep)
@@ -488,8 +510,8 @@ export function veilArt():Actor {
     r.motion(({t,step,run,air,glide,charge,action,talk,punch})=>{
       const reach=action*(s*punch<0?.53:1)
       const wave=sin(2.1*t+s*.47)
-      arm.rotation.set(-.21-.19*s+.34*s*run*cos(step)-.74*reach+.21*charge-.21*talk,
-        -s*(.19*charge+.071*wave),s*(.15+.14*s+.081*wave+.32*air+.52*glide+.31*reach))
+      arm.rotation.set(-.21-.19*s+.34*s*run*cos(step)-.74*reach+.21*charge-.21*talk-.33*flinch,
+        -s*(.19*charge+.071*wave),s*(.15+.14*s+.081*wave+.32*air+.52*glide+.31*reach+.42*flinch))
       elbow.rotation.x=-.17-.16*s-.25*talk-.23*charge-.13*run
       hand.rotation.set(-.74*(arm.rotation.x+elbow.rotation.x),s*(.21*charge-.146*reach),
         s*(.15*sin(2.1*t-.48)-.26*charge+.33*reach))
