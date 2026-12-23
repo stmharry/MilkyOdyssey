@@ -6,6 +6,8 @@ import { tint } from '../../../art/mesh.ts'
 import { naturalSurface } from '../../pigment.ts'
 import type { Pair } from '../../region.ts'
 import type { Land, Wall } from '../../valley.ts'
+import { creepers, gild } from './elder.ts'
+import { canopy } from './canopy.ts'
 import { oldWood } from './bark.ts'
 import { understory } from './understory.ts'
 import { lights } from './lights.ts'
@@ -29,7 +31,7 @@ export const giants:[number,number,number,number][]=[
 const peat=0x31212d, bark=0x553039, cedar=0x9e5739, moss=0x709936, pine=0x103d39
 export function decorate(land:Land,walls:Wall[]):Prop[]{
   const wood=new Craft(),leaf=new Craft(),cap=new Craft(),glow=new Craft(),stone=new Craft()
-  const rng=random(land.seed+521)
+  const rng=random(land.seed+521),branches=canopy(land.seed,wood)
   function solid(x:number,z:number,r:number,bottom:number,top:number){
     walls.push({x,z,round:true,width:r*2,depth:r*2,y:(bottom+top)/2,height:top-bottom})
   }
@@ -54,10 +56,16 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
   elder.root.traverse(node=>{
     if(!(node instanceof T.Mesh)||!node.material.isMeshBasicMaterial)return
     const {position:p,color:c}=node.geometry.attributes
-    for(let i=0;i<p.count;i++)if(Math.abs(p.getX(i))<1.17&&Math.abs(p.getZ(i))<1.17&&Math.abs(p.getY(i)-8.48)<1.84)
-      c.setXYZ(i,1,.52+.22*cos(p.getX(i)*2),.13)
+    for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getX(i))>=1.17||Math.abs(p.getZ(i))>=1.17||Math.abs(p.getY(i)-8.48)>=1.84)continue
+      const h=(p.getY(i)-8.48)/1.72
+      const hot=(1-h*h)*(.68+.32*cos(p.getX(i)*2))
+      c.setXYZ(i,1,.28+.61*hot+.13*h,.041+.27*hot*hot)
+    }
   })
   const lamp:Point=[0,y+8.48,15],moonlight:Point=[0,0,0]
+  gild(cap,glow,lamp)
+  creepers(branches,leaf,glow,lamp)
   glow.hoop(lamp,1.97,.052,0xffce64,48)
   for(let i=0;i<16;i++){
     const a=i*TAU/16,r=i%4===0?2.55:2.23
@@ -99,7 +107,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     for(let k=0;k<5;k++){
       const [x,y,z]=around(k*2.4+angle,w*(k?.63:.04),p[1]+(k?sin(k)*w*.26:w*.42),p[0],p[2])
       const color=k===0?moss:k%2?pine:0x287755
-      leaf.rock([x,y,z],[w*.89,w*.48,w*.83],(_,h)=>tint(color,1+.99*(h-y)/w),[.13,angle+k,.17])
+      branches.tuft([x,y,z],w*.91,color)
     }
   }
   for(const [i,[x,z,r,h]] of giants.entries()){
@@ -121,7 +129,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
         const u=x+tx*r*2.9,v=z+tz*r*2.9
         wood.sweep([[x,y+h*.41,z,r*.66],[x+tx*r*1.46,y+h*.58,z+tz*r*1.46,r*.39],
           [u,y+h*.66,v,r*.14]],bark,moss,7,2)
-        leaf.rock([u,y+h*.66,v],[r*1.83,r*.81,r*1.9],(_,t)=>tint(0x276143,.83+(t-y-h*.66)/r))
+        branches.tuft([u,y+h*.66,v],r*1.84,j?0x195743:0x22674b,true)
       }
     }
     const facing=Math.atan2(-x,15-z)
@@ -140,7 +148,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     const x=d*sin(a),z=d*cos(a),y=land.ground(x,z),r=rng(1.3,3.1),h=y+rng(15,30)
     const u=x+rng(-3,3),v=z+rng(-3,3)
     wood.sweep([[x,y-6,z,r*1.3],[x,y+6,z,r],[u,h,v,.72*r]],peat,0x34564c,8,2,.14)
-    leaf.rock([u,h,v],[6.4,4,6.8],i%3?pine:0x26664c)
+    branches.tuft([u,h,v],6.8,i%3?pine:0x26664c)
   }
 
   const pods:Prop[]=[]
@@ -169,7 +177,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
       const t=(j+.5)/18
       const p=branch.getPoint(t)
       const w=rng(.69,1.28)
-      leaf.rock([p.x,p.y+.54,p.z],[w,.54*w,w],(_,e)=>tint(j%2?0x3b773a:moss,.78+(e-p.y)*.44))
+      branches.spray([p.x,p.y+.54,p.z],w,j%2?0x3b773a:moss)
       if(moon&&Math.abs(t-.5)<.22)continue
       const drop=rng(1.74,4.9)*(i===0&&Math.abs(t-.5)<.21?.46:1)
       const d=Math.max(.4,Math.min(drop,p.y-land.ground(p.x,p.z)-3.12))
@@ -244,7 +252,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     leaf.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})),
     cap.mesh(new T.MeshLambertMaterial({vertexColors:true})),
     glow.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),false))
-  return [elder,hollow,{root,update:ferns.update},lights(land,lamp,moonlight),...pods]
+  return [elder,hollow,{root,update:ferns.update},lights(land,lamp,moonlight),branches.finish(),...pods]
 }
 
 // The shell splits around a luminous seed. Swing the complete pod about
