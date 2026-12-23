@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant" translate="no">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#152e32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="description" content="白河逆流的清晨，奶蛙的家人消失了。穿越山河、尋回家人，解開山巔那道身影的祕密。免費繁體中文 3D 動作冒險。">
+    <title>奶蛙傳說 · The Milky Odyssey</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <style>*{box-sizing:border-box}html,body{overscroll-behavior:none;touch-action:none;color:#fff8dd;background:#122b32;width:100%;height:100%;margin:0;overflow:hidden}#app{position:fixed;inset:0;overflow:hidden}#game{touch-action:none;width:100%;height:100%;display:block;position:absolute;inset:0}#load{z-index:99;text-align:center;background:radial-gradient(at 50% 84%,#28524d,#112932 72%);place-items:center;font-family:serif;transition:opacity .6s;display:grid;position:absolute;inset:0}#load svg{color:#ffe6a4;width:78px}#load p{letter-spacing:.22em;margin:18px;font-size:14px}#load i{background:#dae8c145;width:170px;height:1px;margin:auto;display:block}#load b{background:#f6d786;width:8%;height:100%;transition:width .27s;display:block}</style>
+    <script type="module" crossorigin src="/MilkyOdyssey/assets/index-CmFCvhth.js"></script>
+    <link rel="modulepreload" crossorigin href="/MilkyOdyssey/assets/three-D5VLf0r5.js">
+    <link rel="modulepreload" crossorigin href="/MilkyOdyssey/assets/physics-Bk9zrqjz.js">
+    <link rel="stylesheet" crossorigin href="/MilkyOdyssey/assets/index-DWoHN8mf.css">
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game" aria-label="奶蛙傳說 3D 冒險"></canvas>
+      <div id="ui"></div>
+      <div id="load" role="status"><div>
+        <svg viewBox="0 0 100 74" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M7 58Q35 49 50 13Q64 47 93 58M21 62Q40 56 50 41Q60 56 79 62M32 65Q50 59 68 65M35 32A19 19 0 1 1 65 32"/>
+          <path fill="currentColor" d="M50 22C47 31 42 33 42 38Q50 33 58 38C58 33 53 31 50 22Z"/>
+        </svg>
+        <p id="loadText">正在渡過白河</p><i><b id="progress"></b></i>
+      </div></div>
+    </main>
+    <noscript>開啟 JavaScript 即可遊玩。</noscript>
+  </body>
+</html>
