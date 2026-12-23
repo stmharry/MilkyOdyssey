@@ -6,6 +6,8 @@ import { tint } from '../../../art/mesh.ts'
 import { naturalSurface } from '../../pigment.ts'
 import type { Pair } from '../../region.ts'
 import type { Land, Wall } from '../../valley.ts'
+import { oldWood } from './bark.ts'
+import { understory } from './understory.ts'
 import { lights } from './lights.ts'
 
 export const shrine:Pair=[0,15]
@@ -67,21 +69,30 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
       [h-.034,r*.89,0x75877b],[h,r*.72,0x9aafa0],[h,.001,0xa9bda9]],10)
   }
 
-  // The ridges on a cap follow the tree, with a narrow glowing lip and
-  // a scalloped underside. Broad caps sit low along the buttress spiral.
-  function shelf(x:number,y:number,z:number,a:number,r:number,cool:boolean){
-    const bands=[.04,.78,1,.95,.69,.37,.01]
-    const shades=cool?[0x328a86,0x34948b,0x79ffce,0x5edda3,0x1e8578,0x296363,0x153437]
-      :[0x98524a,0xe5924c,0xffed8a,0xffb738,0xd55a24,0xb34427,0x7c3029]
-    const edges=[-.19,-.14,-.013,.087,.21,.28,.29]
+  // The fans flare away from the tree. A dark growth ring below the
+  // ochre band follows the same rippled edge as the luminous gills.
+  function shelf(x:number,y:number,z:number,a:number,r:number,cool:boolean,near:boolean){
+    const sides=near?20:9
+    const bands=[.04,.83,1,.96,.81,.67,.37,.01]
+    const edges=[-.19,-.093,-.013,.064,.145,.18,.261,.29]
+    const shades=cool?[0x26686c,0x337f7a,0x7bffd5,0x6cd9a8,0x28776d,0x359683,0x266060,0x143433]
+      :[0x793743,0xbd6339,0xffed94,0xffb943,0xa33f27,0xda6829,0xa73c23,0x652031]
+    const phase=x*.71+y*1.3
     function point(i:number,u:number):Point{
-      const w=bands[i]*r*(1+.07*cos(u*5))
-      const side=sin(u)*w,reach=cos(u)*w*.81
-      return [x+side*cos(a)+reach*sin(a),y+r*edges[i]+reach*.08+side*.07,z-side*sin(a)+reach*cos(a)]
+      const ripple=.064*cos(5*u+phase)+.049*sin(3*u-phase)
+      const w=bands[i]*r*(1+ripple+.09*sin(u+phase))
+      const side=sin(u)*w,reach=cos(u)*w*(.93-.11*cos(u))
+      const lift=r*edges[i]+reach*.084+side*.124*sin(phase)+ripple*w*.46
+      return [x+side*cos(a)+reach*sin(a),y+lift,z-side*sin(a)+reach*cos(a)]
     }
-    cap.rings(1,9,(v,_,u)=>point(v,u),(_,__,___,v)=>shades[v])
-    cap.rings(4,9,(v,_,u)=>point(2+v*4,u),(_,__,___,v)=>shades[2+v*4])
-    glow.rings(1,9,(v,_,u)=>point(1+v,u),(_,__,___,v)=>shades[1+v])
+    function strip(batch:Craft,rows:number[]){
+      const row=(v:number)=>rows[Math.round(v*(rows.length-1))]
+      batch.rings(rows.length-1,sides,(v,_,u)=>point(row(v),u),
+        (_,y,__,v,u)=>tint(shades[row(v)],.9+.12*sin(u*TAU*7+phase)+.074*cos(y*11-u*TAU*3)))
+    }
+    strip(cap,[0,1])
+    strip(glow,[1,2])
+    strip(cap,near?[2,3,4,5,6,7]:[2,3,5,6,7])
   }
 
   function crown(p:Point,w:number,angle:number){
@@ -95,7 +106,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     const y=land.ground(x,z),a=2.4*i,dx=sin(a)*r,dz=cos(a)*r
     solid(x,z,1.12*r,y-2,y+8)
     wood.sweep([[x,y-2,z,1.44*r],[x,y+2,z,1.01*r],[x+.29*dx,y+h*.38,z+.29*dz,.85*r],
-      [x-.52*dx,y+h*.72,z-.52*dz,.66*r],[x+dx,y+h,z+dz,.38*r]],peat,cedar,15,2,.16)
+      [x-.52*dx,y+h*.72,z-.52*dz,.66*r],[x+dx,y+h,z+dz,.38*r]],peat,cedar,i<4?24:17,2,.13)
     crown([x+dx,y+h,z+dz],r*2.85,a)
     for(let j=0;j<4;j++){
       const b=a+j*TAU/4,tx=sin(b),tz=cos(b)
@@ -104,7 +115,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
       const foot=land.ground(u,v)
       wood.sweep([[u,foot-.56,v,.15*r],[x+tx*r*1.44,y+.53,z+tz*r*1.44,.39*r],
         [x+tx*r*.93,y+2.6,z+tz*r*.93,.33*r],
-        [x+sin(b+.47)*r*.67,y+h*.36,z+cos(b+.47)*r*.67,.16*r]],bark,j%2?moss:cedar,6,2,.11)
+        [x+sin(b+.47)*r*.67,y+h*.36,z+cos(b+.47)*r*.67,.16*r]],peat,0x84503a,i<4?10:7,2,.087)
       solid(x+tx*r*1.38,z+tz*r*1.38,.44*r,Math.min(foot,y)-1,y+1.54)
       if(j<2){
         const u=x+tx*r*2.9,v=z+tz*r*2.9
@@ -117,7 +128,9 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     for(let j=0;j<(i<8?6:3);j++){
       const b=facing+.6*sin(j*1.4)+.29*j-.65
       const w=r*rng(.23,.56)*(j===0?1.25:1)
-      shelf(...around(b,r*1.1+.26*w,y+.73+j*.83,x,z),b,w,i>=6&&i<=10||j===4)
+      const lift=.73+j*.83,lean=.29*Math.max(lift-2,0)/(h*.38-2)
+      shelf(...around(b,r*(1.09-.032*j)+.26*w,y+lift,x+dx*lean,z+dz*lean),
+        b,w,i>=6&&i<=10||j===4,i<2)
     }
   }
 
@@ -196,43 +209,6 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     }
   }
 
-  // Broad folded leaves, with a bright centre vein. Keep the tallest fans
-  // outside the path and lay short ones along the banks and moon circle.
-  function fan(x:number,z:number,s:number,blue:boolean){
-    const y=land.ground(x,z)-.081
-    for(let j=0;j<9;j++){
-      const a=j*2.4+x,d=s*rng(.68,1.28),h=s*rng(.46,1.27),w=d*rng(.105,.21)
-      const k=leaf.positions.length/3
-      const c=blue?0x42ae8c:0x80aa36
-      leaf.vertex(x,y,z,0x133a33)
-      for(let j=1;j<4;j++){
-        const t=j/4,dy=y+h*(1-(t-.76)**2*1.69)
-        for(const b of [-1,0,1]){
-          const side=b*w*sin(t*Math.PI)
-          leaf.vertex(x+cos(a)*side+sin(a)*t*d,dy-Math.abs(side)*.59,z-sin(a)*side+cos(a)*t*d,
-            b?tint(c,.26+.71*t):blue?0x92e694:0xcad954)
-        }
-      }
-      leaf.vertex(...around(a,d,y+h*.66,x,z),blue?0x93f4dc:0xe3db50)
-      leaf.indices.push(k,k+1,k+2,k,k+2,k+3,k+7,k+10,k+8,k+8,k+10,k+9)
-      for(const n of [k+1,k+2,k+4,k+5])leaf.quad(n,n+3,n+4,n+1)
-    }
-  }
-  for(const [x,z,s] of [
-    [-3.6,32,1.24],[3.5,31,1.17],[-4.5,28,1.52],[4,26,1.44],[-2.1,22,.74],
-    [-6,17,1.41],[6,18,1.37],[-3.7,20,1.03],[2.8,21,1.23],
-    [-18,19.5,1.16],[-23,20,1.46],[-22,23,1],[-26,25,1.41],
-    [8,9,1.12],[13,9,1.44],[13,-2,.92],[7,-2,1.12],[18,8,1.33],
-    [-8,6.8,.82],[-3.7,6,1.1],[-4,-1.4,1.03],[-8,-1.6,.91],[-12,8.2,.88],
-    [-18,-3,1.31],[5,-11,1.26],[18,-7,1.23],[24,-12,1.33],[18,-28,1.04],
-    [10,-31,.9],[1,-15,1.47],[-33,-20,1.2],[31,8,1.38],
-  ])fan(x,z,s,z<9)
-  for(let i=0;i<17;i++){
-    const a=i*TAU/17
-    if(cos(a)>.88)continue
-    fan(-14+sin(a)*11.45,-25+cos(a)*11.45,rng(.78,1.44),true)
-  }
-
   // Notched lily pads, in rafts beyond the stepping line. Small white
   // flowers and their yellow centres pick out the edges of the channel.
   for(const [cx,cz] of [[-11,1],[-8,4.6],[-3,1],[1,3],[6,4],[13,1.5],[16,5],[28,2],[-31,4]]){
@@ -262,13 +238,13 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     }
   }
 
-  const root=new T.Group()
+  const root=new T.Group(),ferns=understory(land)
   root.name='垂蘿古林'
-  root.add(wood.mesh(naturalSurface('bark')),stone.mesh(naturalSurface('slate')),
+  root.add(oldWood(wood,land),ferns.mesh,stone.mesh(naturalSurface('slate')),
     leaf.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})),
     cap.mesh(new T.MeshLambertMaterial({vertexColors:true})),
     glow.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),false))
-  return [elder,hollow,{root},lights(land,lamp,moonlight),...pods]
+  return [elder,hollow,{root,update:ferns.update},lights(land,lamp,moonlight),...pods]
 }
 
 // The shell splits around a luminous seed. Swing the complete pod about

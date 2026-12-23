@@ -48,7 +48,7 @@ export function lights(land:Land,lamp:Point,moon:Point):Prop{
       uniform float clock;
       varying vec2 disc;
       varying vec3 hue;
-      varying float moving;
+      varying float moving, visibility;
       void main(){
         float t=clock*.72+params.w;
         vec3 p=position+params.z*vec3(.63*sin(t),.36*sin(1.61*t),.51*cos(t*.74));
@@ -56,21 +56,28 @@ export function lights(land:Land,lamp:Point,moon:Point):Prop{
         disc=corner;
         moving=step(.1,params.z);
         float pulse=.63+.37*sin(t*2.4+params.w);
-        float power=mix(.48+.05*cos(t),pulse,moving);
+        // Keep passing motes out of the lens and off the party. Measure
+        // in screen heights so the clear area also works in portrait.
+        float depth=-pos.z;
+        vec2 screen=pos.xy*projectionMatrix[1][1]/max(depth,.01);
+        float offAxis=length((screen+vec2(0.,.22))*vec2(.83,1.));
+        float drift=smoothstep(4.6,8.2,depth)*mix(smoothstep(.36,.95,offAxis),
+          1.,smoothstep(8.2,12.,depth));
+        visibility=mix(smoothstep(.6,2.7,depth),drift,moving)*(1.-smoothstep(18.,47.,depth));
         hue=mix(vec3(1.,.49,.067),vec3(.16,.72,1.),params.y)
-          *power*smoothstep(.6,2.7,-pos.z)*(1.-smoothstep(18.,47.,-pos.z));
-        pos.xy+=corner*params.x;
+          *mix(.48+.05*cos(t),pulse,moving);
+        pos.xy+=corner*params.x*mix(1.,.83*visibility,moving);
         gl_Position=projectionMatrix*pos;
       }`,
     fragmentShader:`
       varying vec2 disc;
       varying vec3 hue;
-      varying float moving;
+      varying float moving, visibility;
       void main(){
         float d=dot(disc,disc);
         float glow=pow(max(0.,1.-d),3.)/(1.+d*7.);
         float core=1.-smoothstep(.003,.034,d);
-        gl_FragColor=vec4(hue*(glow+moving*core*1.85),1.);
+        gl_FragColor=vec4(hue*(glow*(1.-.47*moving)+moving*core*1.46),visibility);
         #include <colorspace_fragment>
       }`,
   })
