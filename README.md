@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md)
 
-## 汪。 · v0.8.4
+## 信還在 · v0.8.5
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -82,6 +82,8 @@ Run `node tests/portable.mjs` against the production preview to check two separa
 
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active. From v0.8.0 the test also uses an imported copy and verifies that the original journey and its photograph stay intact. Set `PROFILE_COPY=0` to test a primary save alone.
 
+Run `LOGIC_ONLY=1 node tests/letter.mjs` to exercise a page exit during the third buried letter, reopening the game and earning the completion bonus once. `node tests/prepare.mjs` checks WebGL program reuse across the cover and a restored festival, plus restoration of the camera and draw settings after an interrupted warmup.
+
 Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`. Run `node tests/porch.mjs` for the lantern interaction and journal after an offline reload.
 
 The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
@@ -112,6 +114,6 @@ Run `node tests/interrupted.mjs` against a local production preview to simulate 
 
 Open 遊戲設定 after moving to inspect the current drawing resolution, mean frame submission rate and 95th percentile of up to 120 recent render intervals. This diagnostic stays on the device. The game excludes time spent paused. In automatic mode, if frame intervals still average over 37.5 ms after reaching the lowest detail setting, the game can lower the back buffer from about 615,000 to 440,000 and then 310,000 pixels. The touch surface stays the same size. Recovery restores resolution before detail.
 
-Run `node tests/cadence.mjs` with hardware graphics available and the production preview running. It reads the game’s frame meter and measures browser callbacks independently across two viewport sizes, with walking, combat, camera turns and a night scene. `ODYSSEY_GPU=vulkan` requests an NVIDIA Vulkan path and fails if the renderer is different. `ODYSSEY_GPU=simulation SCENES=low` exercises the reporting code with software graphics. Use `SHOTS=path` to choose the output directory. For a separate diagnostic pass, `FRAME_TRACE=1 SCENES=path,brawl,lamps node tests/cadence.mjs` records a local timeline of browser callbacks, long tasks, key codes and WebGL program, texture and buffer setup during the scripted test. The extra observation changes timing. Leave it off for the release measurements.
+Run `node tests/cadence.mjs` with hardware graphics available and the production preview running. It reads the game’s frame meter and measures browser callbacks independently across two viewport sizes, with walking, combat, camera turns and a night scene. `ODYSSEY_GPU=vulkan` requests an NVIDIA Vulkan path and fails if the renderer is different. `ODYSSEY_GPU=simulation SCENES=low` exercises the reporting code with software graphics. Use `SHOTS=path` to choose the output directory. For a separate diagnostic pass, `FRAME_TRACE=1 SCENES=path,brawl,lamps node tests/cadence.mjs` records a local timeline of browser callbacks, long tasks, key codes and WebGL program, texture and buffer setup during the scripted test. The extra observation changes timing. Add `PIPELINE_TRACE=1` for slow browser and GPU task timings. Leave both off for the release measurements.
 
 Browser emulation does not establish hardware frame rates or physical Safari results. The project targets 60 fps with adaptive quality and a 30 fps presentation fallback.
