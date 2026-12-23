@@ -4,6 +4,7 @@ import type { Display } from '../engine/display.ts'
 import type { Settings } from '../game/save.ts'
 import type { Action, Input } from '../engine/input.ts'
 import './style.css'
+import { Navigation } from './navigation.ts'
 
 export const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 export const action=(id:Action&Icon,name:string,key:string)=>`<button type="button" aria-label="${name}" title="${name} · ${key}" class="action" data-action="${id}">${icon(id)}<small>${key}</small></button>`
@@ -58,14 +59,17 @@ export function shell(started:boolean) {
 export class Shell {
   mode:'title'|'playing'|'paused'|'scene'='title'
   page=''
+  private navigation:Navigation
   private toastId=0
   private reveal=1
   constructor(readonly dom:HTMLElement,readonly handle:(id:string)=>void){
+    this.navigation=new Navigation(dom)
     dom.addEventListener('click',e=>{
       const btn=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]')
       if(!btn||btn.disabled)return
+      this.navigation.remember(this.page,btn)
       this.handle(btn.dataset.do!)
-      btn.blur()
+      if(!this.navigation.visible)btn.blur()
     })
   }
   syncVolume(sound:boolean) {
@@ -78,21 +82,29 @@ export class Shell {
     else el('hud').style.setProperty('--dawn',phase.toFixed(3))
   }
   screen(mode:Shell['mode'],input:Input) {
+    const returning=mode==='title'&&this.mode==='title'&&!!this.page
+    if(mode!==this.mode)this.navigation.clear()
     this.mode=mode;this.page=''
+    input.menuKey=mode==='title'||mode==='paused'?this.navigation.keydown:undefined
     if(mode!=='playing')el('toast').hidden=true
     input.active=mode==='playing';input.clear()
     el('cover').hidden=mode!=='title'
+    el('cover').inert=false
     el('hud').hidden=mode!=='playing'
     el('overlay').hidden=true
     this.dom.dataset.mode=mode
+    if(returning)this.navigation.restore('')
   }
   panel(id:string,name:string,tag:string,html:string,back='close') {
+    if(this.page===id)this.navigation.remember(id)
     this.page=id
+    el('cover').inert=true
     el('overlay').dataset.page=id
     el('overlay').hidden=false
     el('head').innerHTML=title(name,tag)+round(back,'返回',back==='close'?'close':'back')
     el('content').innerHTML=html
     el('content').scrollTop=0
+    this.navigation.restore(id)
   }
   settings(s:Settings,snapshot:ReturnType<Display['snapshot']>) {
     const levels=['自動','省電','平衡','精緻']
@@ -121,13 +133,13 @@ export class Shell {
       <p>${icon('partner')} 同伴支援。打開旅伴圖鑑，切換領隊與同行夥伴。左上方出現邀約時，點一下就能請那位夥伴同行。一起走路、收集晨露、戰鬥可培養羈絆。</p>
       <p>攻擊命中、格擋、瞬隙會累積默契。支援鍵外圈滿了，在敵人身旁點亮起的 ${icon('fusion')} 使出合鳴技。夥伴不同，招式也會變化。</p>
       <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按住滑鼠右鍵拖曳，鬆開打出蓄力拳。按 V 鎖定滑鼠，C 重設視角。</p>
-      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，R 同伴支援，G 合鳴，T 邀請任務夥伴，F 鎖定，E 互動，M 地圖，Esc 旅途手札。</p>
-      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，Y 技能，LB 同伴支援，LT 合鳴，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。行走時按方向鍵右邀請任務夥伴。選單可用方向鍵、A 與 B 操作。</p>
-      </article>`,this.mode==='title'?'settings':'menu')
+      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，R 同伴支援，G 合鳴，T 邀請任務夥伴，F 鎖定，E 互動，M 地圖，Esc 旅途手札。選單中用方向鍵或 Tab 移動，左右鍵調整設定，Page Up、Page Down 捲動內容。</p>
+      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，Y 技能，LB 同伴支援，LT 合鳴，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。行走時按方向鍵右邀請任務夥伴。選單用方向鍵移動，左右調整設定，A 確認，B 返回，右搖桿捲動內容。</p>
+      </article>`,this.page==='settings'||this.mode==='title'?'settings':'menu')
   }
   changes() {
     this.panel('changes','旅途紀錄','奶蛙傳說',`<article>${releases.map(r=>`<h3>v${r.v}　${r.name}</h3><p>${r.desc}</p>`).join('')}
-      <p class="dim">這趟旅程免費、無廣告。進度會自動保存在這個瀏覽器。</p></article>`,this.mode==='title'?'close':'menu')
+      <p class="dim">這趟旅程免費、無廣告。進度會自動保存在這個瀏覽器。</p></article>`,this.page==='settings'?'settings':this.mode==='title'?'close':'menu')
   }
   toast(message:string,duration=2400,pickup=false) {
     const toast=el('toast')
@@ -142,29 +154,6 @@ export class Shell {
     alert.hidden=!message;alert.textContent=message
   }
   navigate(input:Input) {
-    const visible=this.page?el('overlay'):el('cover')
-    const items=[...visible.querySelectorAll<HTMLElement>('button:not(:disabled),select,input')].filter(it=>it.offsetWidth>0)
-    if(input.pressed('dodge')||input.pressed('menu')){
-      if(this.page)this.handle(el('head').querySelector('button')?.dataset.do??'close')
-      return
-    }
-    const current=document.activeElement as HTMLElement
-    const i=items.indexOf(current)
-    const horizontal=+input.pressed('right')-+input.pressed('left')
-    if(horizontal&&(current instanceof HTMLSelectElement || current instanceof HTMLInputElement&&current.type==='range')){
-      if(current instanceof HTMLSelectElement)current.selectedIndex=Math.min(current.length-1,Math.max(0,current.selectedIndex+horizontal))
-      else if(horizontal>0)current.stepUp()
-      else current.stepDown()
-      current.dispatchEvent(new Event('input',{bubbles:true}))
-    }else{
-      const move=horizontal||(+input.pressed('down')-+input.pressed('up'))
-      if(move&&items.length)items[i===-1?0:(i+items.length+move)%items.length].focus()
-    }
-    if(input.pressed('jump')||input.pressed('accept')||input.pressed('interact')){
-      if(i>=0)current.click()
-      else if(!this.page)this.handle('begin')
-      else if(this.page==='menu')this.handle('close')
-      else items[1]?.focus()
-    }
+    this.navigation.navigate(input)
   }
 }

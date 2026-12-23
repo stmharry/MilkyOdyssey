@@ -27,6 +27,7 @@ export class Input {
   attackInterrupted=0
   aimed=false
   active=false
+  menuKey?:(e:KeyboardEvent)=>void
   gamepad=false
   touch=matchMedia('(pointer:coarse)').matches
   readonly haptics=new Haptics(navigator)
@@ -133,8 +134,11 @@ export class Input {
       if(this.active){e.preventDefault();this.wheel+=e.deltaY*.004}
     },{passive:false})
     addEventListener('keydown',e=>{
-      if(editable(e.target)||e.ctrlKey||e.altKey||e.metaKey)return
+      if(e.ctrlKey||e.altKey||e.metaKey||(!this.menuKey&&editable(e.target)))return
       if(!e.repeat){this.haptics.select('keys');unlock()}
+      // Menus handle navigation synchronously, including on form controls.
+      // Dialogue and play keep their own frame-based action bindings.
+      if(this.menuKey){this.menuKey(e);return}
       if(!this.active&&e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return
       if(e.code==='KeyV'&&this.active&&!e.repeat){
         if(document.pointerLockElement)document.exitPointerLock()
@@ -163,6 +167,7 @@ export class Input {
     if(!pressed){pressed=new Set();this.keys.set(key,pressed)}
     if(on){
       if(!pressed.size){
+        if(this.active&&(key==='menu'||key==='map'))this.area.classList.add('navigating')
         if(key==='attack')this.aimed=false
         this.tap(key)
       }
@@ -219,6 +224,7 @@ export class Input {
         }
       }
       this.axisRepeat-=dt
+      if(this.menuKey&&Math.max(Math.abs(x),Math.abs(z))<=.44)this.axisRepeat=0
       if(!this.active&&this.axisRepeat<=0&&Math.max(Math.abs(x),Math.abs(z))>.44){
         this.tap(Math.abs(x)>Math.abs(z)?x>0?'right':'left':z>0?'down':'up')
         this.axisRepeat=.21

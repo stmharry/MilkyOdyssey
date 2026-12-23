@@ -1,0 +1,13 @@
+/* A gamepad can follow a touch without changing :focus-visible. Keep the
+   ring inside the control so the scroller cannot clip it at either edge. */
+#ui :is(#overlay,#cover) :is(button,input,select):focus{outline:none}
+#ui.navigating :is(#overlay,#cover) :is(button,input,select):focus{
+  outline:2px solid var(--gold);outline-offset:-3px;scroll-margin-block:5px;
+  box-shadow:inset 0 0 0 4px #162e35;
+}
+#ui.navigating #cover .begin:focus:before{
+  inset:3px 8%;border:3px solid var(--ink);border-radius:1em
+}
+#ui.navigating #overlay :is(input,select):focus{
+  outline-offset:2px;box-shadow:none
+}
