@@ -2,7 +2,7 @@ import { type Craft, cos, sin, TAU, type Point } from '../../../art/landmarks/cr
 import { tint } from '../../../art/mesh.ts'
 import type { Pass } from './pass.ts'
 import { escarpments } from './crags.ts'
-import { curtain, floe, type Fold } from './ice.ts'
+import { curtain, drift, floe, type Fold } from './ice.ts'
 
 const slate=0x425279,rift=0x253c5a,shale=0x757d9e,blue=0x9fbde1,snow=0xfff7eb
 
@@ -23,16 +23,29 @@ function tooth({rng:r,solid}:Pass,b:Craft,x:number,z:number,y:number,w:number,h:
     return [x+tilt*w*t+k*sin(a)+w*.13*Math.max(0,t-.88)*7,
       y+h*(t+fold*d),z+k*.87*cos(a)]
   }
+  // Cut a slanting cleft down each flank. Carry the cut through the
+  // ledges too, so there are no open seams between layers of shale.
+  function cleft(i:number,j:number):Point{
+    const a=edge(i,j),d=edge(i+1,j)
+    const f=.5+.21*sin(i*4+j)
+    const k=.89+.06*cos(i+j)
+    return [x+k*(a[0]+f*(d[0]-a[0])-x),a[1]+f*(d[1]-a[1]),
+      z+k*(a[2]+f*(d[2]-a[2])-z)]
+  }
   for(let i=0;i<sides;i++)for(let j=0;j<rows.length-1;j++){
     const c=tint(rows[j][2],r(.81,1.11))
-    const offset=b.positions.length/3
+    const frost=c.clone().lerp(tint(blue,.57),.49)
+    const v=b.positions.length/3
     b.vertex(...edge(i,j),c)
+    b.vertex(...cleft(i,j),frost)
     b.vertex(...edge(i+1,j),c)
-    b.vertex(...edge(i+1,j+1),c)
-    if(j===rows.length-2)b.indices.push(offset,offset+1,offset+2)
+    b.vertex(...edge(i,j+1),c)
+    if(j===rows.length-2)b.indices.push(v,v+1,v+3,v+1,v+2,v+3)
     else {
-      b.vertex(...edge(i,j+1),c)
-      b.quad(offset,offset+1,offset+2,offset+3)
+      b.vertex(...cleft(i,j+1),frost)
+      b.vertex(...edge(i+1,j+1),c)
+      b.quad(v,v+1,v+4,v+3)
+      b.quad(v+1,v+2,v+5,v+4)
     }
   }
   if(Math.hypot(x,z)<46+1.5*w)solid(x,z,y-.42*h,1.36*h,1.9*w)
@@ -98,7 +111,12 @@ function icefall(p:Pass,stone:Craft,x:number,z:number,w:number,h:number){
     }
     solid(u,v,end-1,top-end+1.23,s*2.25)
   }
-  curtain(b,folds)
+  curtain(b,folds,true)
+  // Lobes of wind-packed snow just overhang the rolled rim.
+  for(const i of [1,4,9,13,14]){
+    const {x,top,z,radius}=folds[i]
+    drift(b,x,top+.58*radius,z-.48*radius,2.24*radius,1.36*radius)
+  }
 }
 
 export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){

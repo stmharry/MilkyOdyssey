@@ -21,17 +21,49 @@ export function lantern({body:b,glow:g,land,solid,rng:r}:Pass,x:number,z:number)
   solid(x,z,y-.45,2.53,.77)
 }
 
+// Cast the tower bell in one piece. The scalloped edge of the enamel
+// follows the raised petals, with a polished bead on either side.
+function templeBell(metal:Craft){
+  const patina=0x195257,bronze=0x924823
+  const profile=[
+    [-.96,.21,ink],[-1.17,.47,wood],[-1.16,.56,bronze],[-1.12,.57,light],
+    [-1.07,.565,gold],[-1.04,.51,bronze],[-1,.485,gold],
+    [-.97,.476,patina],[-.83,.451,patina],[-.8,.46,light],[-.765,.433,gold],
+    [-.67,.402,bronze],[-.64,.421,light],[-.6,.415,gold],[-.58,.389,bronze],
+    [-.4,.363,0xe69340],[-.32,.348,gold],[-.28,.325,bronze],
+    [-.23,.304,light],[-.19,.22,brass],[-.19,.003,bronze],
+  ]
+  metal.rings(profile.length-1,32,(t,_,a)=>{
+    const i=Math.round(t*(profile.length-1)),[h,r]=profile[i]
+    const petal=i>=8&&i<=10?cos(8*a):0
+    return around(a,r-.009*petal,h+.061*petal)
+  },(_,__,___,t,u)=>{
+    const a=u*TAU,i=Math.round(t*(profile.length-1))
+    // Reflected skylight on the curved casting, even under the eaves.
+    const gleam=Math.max(0,cos(3*a+.81))**6
+    return tint(profile[i][2],.93+.86*gleam+.12*cos(a))
+  })
+  for(let i=0;i<8;i++){
+    const a=i*TAU/8
+    metal.jewel(around(a,.47,-.883),.061,.161,light,4)
+    metal.oval(around(a,.376,-.48),[.045,.046,.045],gold,undefined,6)
+  }
+}
+
 // Local pivot at the eye of the bell keeps the tongue and silk knot
 // swinging together. A deep bronze skirt is turned back inside the mouth.
 function bell(p:Pass,x:number,y:number,z:number,s:number){
   const metal=new Craft()
-  metal.stack(0,0,[[-.96,.21,ink],[-1.17,.47,wood],[-1.16,.56,gold],[-1.05,.57,brass],
-    [-1.02,.48,gold],[-.66,.39,brass],[-.64,.4,gold],[-.38,.36,brass],[-.2,.26,gold],[-.19,.003,brass]],12)
+  if(s>1)templeBell(metal)
+  else {
+    metal.stack(0,0,[[-.96,.21,ink],[-1.17,.47,wood],[-1.16,.56,gold],[-1.05,.57,brass],
+      [-1.02,.48,gold],[-.66,.39,brass],[-.64,.4,gold],[-.38,.36,brass],[-.2,.26,gold],[-.19,.003,brass]],12)
+    for(let i=0;i<8;i++)metal.jewel(around(i*TAU/8,.436,-.83),.058,.21,light,4)
+  }
   metal.hoop([0,-.15,0],.12,.055,gold,10)
   metal.beam([0,-.8,0],[0,-1.47,0],.033,wood)
   metal.jewel([0,-1.19,0],.119,.22,gold)
   metal.pillar([0,-1.53,0],.092,.046,.31,red,6)
-  for(let i=0;i<8;i++)metal.jewel(around(i*TAU/8,.436,-.83),.058,.21,light,4)
   const bell=assemble({shape:metal,motion:(m,t)=>{m.rotation.z=.14*sin(2.7*t+x)*(.65+.35*cos(.87*t+z))}})
   bell.root.position.set(x,y,z)
   bell.root.scale.setScalar(s)

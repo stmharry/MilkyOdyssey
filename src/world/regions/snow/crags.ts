@@ -13,7 +13,7 @@ export function escarpments(p:Pass){
   function peak(x:number,z:number,y:number,w:number,h:number){
     const direction=r(0,6.28),axis=direction+r(.46,1.74),bend=r(-.5,.72)
     const phase=r(-5,7),bias=r(-.29,.13),steep=r(.52,.88)
-    const tall=h>16
+    const tall=h>16,outcrop=w<=4
     const rows=tall?14:10,sides=tall?24:17
     const k=clamp((Math.hypot(x,z)-42)/13)
     const lean=tall?r(.77,1.31):1
@@ -38,11 +38,16 @@ export function escarpments(p:Pass){
       const reach=Math.hypot(x,z)<46+1.5*w?1.026*w:Math.max(w,Math.hypot(x,z)-46)
       const limit=reach*(.93+.07*cos(3*a+phase+.4*t))
       const size=Math.min(1,limit/Math.max(.001,Math.hypot(dx,dz)))
-      return [x+dx*size,y+height*(v+ledge+.08*spur),z+dz*size]
+      // Scoop recesses into the smaller outcrops where the radius limit
+      // would otherwise flatten the lower face into a continuous wall.
+      const seam=outcrop?smooth(-.4,.59,cut+.32*sin(5*fold+4*t)):0
+      const inset=size*(1-.19*seam*f)
+      return [x+dx*inset,y+height*(v+ledge+.08*spur),z+dz*inset]
     },(u,v,d,t)=>{
       const crest=smooth(.62,1,t+bias*.27+.115*noise(u*.39,d*.32))
       const shade=.83+.27*noise(.71*u+v*.071,d*.34)
-      return paint.copy(base).lerp(top,crest*.84).multiplyScalar(shade)
+      const frost=outcrop?.18*smooth(-.26,.71,noise(.59*u+.26*v,d*.47-v*.77)):0
+      return paint.copy(base).lerp(top,crest*.84+frost*(1-crest)).multiplyScalar(shade)
     })
     if(Math.hypot(x,z)<46+1.5*w)p.solid(x,z,y-.42*h,1.36*h,1.9*w)
   }

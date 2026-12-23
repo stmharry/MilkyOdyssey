@@ -1,6 +1,6 @@
 import { Craft, cos, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
-import { mix, noise } from '../../../engine/math.ts'
+import { mix, noise, smooth } from '../../../engine/math.ts'
 
 export interface Fold {
   x:number
@@ -14,8 +14,10 @@ export interface Fold {
 // Lateral folds travel through a single sheet, from a wind-packed roll at
 // the lip down to a ragged blue skirt. Carry the thin light edge off-centre
 // so that the dark creases read even when the falls are in mountain shade.
-export function curtain(b:Craft,folds:Fold[]){
+export function curtain(b:Craft,folds:Fold[],cascade=false){
   const n=(folds.length-1)*4,start=b.positions.length/3
+  const spill:[number,number,number,number][]=[]
+  const powder=tint(0xfffaee,1)
   for(let i=0;i<=n;i++){
     const j=Math.floor(i/4),f=i/4-j
     const a=folds[j],c=folds[Math.min(j+1,folds.length-1)]
@@ -27,14 +29,32 @@ export function curtain(b:Craft,folds:Fold[]){
     const band=3.2*r+(height-3.2*r)*(.25+.09*wave)
     const roll=r*(.92+.35*flute),crease=r*(.44+.82*rib)
     const shade=.91+.33*rib
-    const rows=[
-      // height relative to lip, forward relief, colour, lateral shear
-      [-height+.36*r,-r*3.1,0x253d65,.08],
-      [-height,crease-.65*r,0x32628e,.09],
+    // A second spill freezes over the high falls. Vary its depth and
+    // snow catch independently of the flutes to break up the long runs.
+    const fan=noise(x*1.12,2.3+z)
+    const catchment=smooth(-.42,.53,fan+.29*flute)
+    const apron=band+(height-band)*(.46+.17*fan+.06*flute)
+    const brow=r*(.6+.94*catchment+.3*rib)
+    if(cascade)spill.push([x+.19*r,top-apron,z+brow,height-apron])
+    // Height relative to lip, forward relief, colour, shear and snow cover.
+    const lower=cascade?[
+      [-height*.9,crease+.44*r,0x89dfed,.1],
+      [-apron-.58*r,crease-.54*r,0x397fa7,.22],
+      [-apron,brow,0x74c8de,.19,.63*catchment],
+      [-apron+.57*r,brow+.12*r,0xbff5ff,.13,catchment],
+      [-apron+1.05*r,crease-.46*r,0x79d2e3,.06],
+      [-band-.65*r,crease-.69*r,0x428cae,-.04],
+      [-band,crease+.3*r,0x92e1ef,-.05],
+    ]:[
       [-height*.87,crease+.38*r,0x65c9e6,.1],
       [-height*(.67+.08*wave),crease,0x3885ac,.04],
       [-band-.45*r,crease+.29*r,0x58bad2,-.04],
       [-band,crease+.41*r,0x8de5ee,-.05],
+    ]
+    const rows=[
+      [-height+.36*r,-r*3.1,0x253d65,.08],
+      [-height,crease-.65*r,0x32628e,.09],
+      ...lower,
       [-3.2*r,crease+.34*r,0x73c9e5,-.04],
       [-1.25*r,crease+.69*r,0xc9f5ff,0],
       [-roll*.52,roll*1.37,0x83b7d6,0],
@@ -43,8 +63,10 @@ export function curtain(b:Craft,folds:Fold[]){
       [roll*.43,-r*3.1,0xe5f1ff,0],
     ]
     const k=b.positions.length/3
-    for(const [dy,dz,color,lean] of rows){
-      b.vertex(x+r*lean,top+dy,z+dz,tint(color,dy<-.6*r?shade:1+.05*wave))
+    for(const [dy,dz,color,lean,frost=0] of rows){
+      const paint=tint(color,dy<-.6*r?shade:1+.05*wave)
+      if(cascade)paint.lerp(powder,frost).multiplyScalar(1.12+.19*flute)
+      b.vertex(x+r*lean,top+dy,z+dz,paint)
       const v=b.positions.length/3-1
       if(i&&v>k)b.quad(v-rows.length-1,v-1,v,v-rows.length)
     }
@@ -63,6 +85,12 @@ export function curtain(b:Craft,folds:Fold[]){
     const a=folds[j],c=folds[j+1]
     for(let i=0;i<a.tips.length;i++){
       const [r,h]=a.tips[i],f=(i+1)/(a.tips.length+1)
+      // Alternate the runoff between the cornice and the lower spill.
+      if(cascade&&(i+j)%2){
+        const [x,y,z,drop]=spill[4*j+Math.round(4*f)]
+        icicle(b,x,y+.4*r,z+.27*r,r,Math.min(h,.84*drop))
+        continue
+      }
       const x=mix(a.x,c.x,f),z=mix(a.z,c.z,f)
       const roll=mix(a.radius,c.radius,f)*(.92+.35*noise(x*3.8,z))
       icicle(b,x,mix(a.top,c.top,f),z+1.49*roll,r,h)
