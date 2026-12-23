@@ -1,6 +1,6 @@
-import{$ as e,R as t,W as n,c as r,dt as i,et as a,g as o,mt as s,tt as c,ut as l,x as u}from"./three-CoiVzlic.js";var d=class extends c{onBeforeCompile(e){e.outputColorSpace!==`srgb`&&(e.fragmentShader=e.fragmentShader.replace(/}\s*$/,`
+import{G as e,c as t,dt as n,et as r,ft as i,g as a,ht as o,nt as s,tt as c,x as l,z as u}from"./three-4BMxIGzJ.js";var d=class extends s{onBeforeCompile(e){e.outputColorSpace!==`srgb`&&(e.fragmentShader=e.fragmentShader.replace(/}\s*$/,`
       gl_FragColor=sRGBTransferEOTF(clamp(gl_FragColor,0.,1.));
-    }`))}},f=class{surface=new s(1,1,{depthTexture:new o(1,1,l),depthBuffer:!0,stencilBuffer:!1,generateMipmaps:!1,colorSpace:e});frame=new a;screen=new n;size=new i;exposure={picture:{value:this.surface.texture},depthMap:{value:this.surface.depthTexture},focal:{value:new i},footprint:{value:new i}};constructor(){let e=new r;e.setAttribute(`position`,new u([-1,-1,0,3,-1,0,-1,3,0],3));let n=new c({uniforms:this.exposure,depthTest:!1,depthWrite:!1,toneMapped:!1,vertexShader:`
+    }`))}},f=class{surface=new o(1,1,{depthTexture:new a(1,1,n),depthBuffer:!0,stencilBuffer:!1,generateMipmaps:!1,colorSpace:r});frame=new c;screen=new e;size=new i;exposure={picture:{value:this.surface.texture},depthMap:{value:this.surface.depthTexture},focal:{value:new i},footprint:{value:new i}};constructor(){let e=new t;e.setAttribute(`position`,new l([-1,-1,0,3,-1,0,-1,3,0],3));let n=new s({uniforms:this.exposure,depthTest:!1,depthWrite:!1,toneMapped:!1,vertexShader:`
         varying vec2 coord;
         void main(){coord=position.xy*.5+.5;gl_Position=vec4(position,1.);}`,fragmentShader:`
         varying vec2 coord;
@@ -38,4 +38,4 @@ import{$ as e,R as t,W as n,c as r,dt as i,et as a,g as o,mt as s,tt as c,ut as 
           image*=1.034-.447*dot(p,p);
           gl_FragColor=vec4(image,1.);
           #include <colorspace_fragment>
-        }`}),i=new t(e,n);i.frustumCulled=!1,this.frame.add(i)}render(e,t,n,r,i){let{x:a,y:o}=e.getDrawingBufferSize(this.size),s=Math.min(1.472,Math.sqrt(126e4/(a*o))),c=Math.round(a*s),l=Math.round(o*s);this.surface.setSize(c,l),this.exposure.focal.value.set(r/n.near,r/n.far);let u=Math.min(8.1,l*.0091)*i;this.exposure.footprint.value.set(u/c,u/l),e.setRenderTarget(this.surface);try{e.render(t,n)}finally{e.setRenderTarget(null)}e.render(this.frame,this.screen)}release(){this.surface.width>1&&this.surface.setSize(1,1)}};export{d as n,f as t};
+        }`}),r=new u(e,n);r.frustumCulled=!1,this.frame.add(r)}render(e,t,n,r,i){let{x:a,y:o}=e.getDrawingBufferSize(this.size),s=Math.min(1.472,Math.sqrt(126e4/(a*o))),c=Math.round(a*s),l=Math.round(o*s);this.surface.setSize(c,l),this.exposure.focal.value.set(r/n.near,r/n.far);let u=Math.min(8.1,l*.0091)*i;this.exposure.footprint.value.set(u/c,u/l),e.setRenderTarget(this.surface);try{e.render(t,n)}finally{e.setRenderTarget(null)}e.render(this.frame,this.screen)}release(){this.surface.width>1&&this.surface.setSize(1,1)}};export{d as n,f as t};
