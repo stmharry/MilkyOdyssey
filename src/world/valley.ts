@@ -43,6 +43,16 @@ const roads:Route[]=[
   [10.5,-24,11,-41,1.65],[-6,-12,-15,-11,1.63],[-14,-11,-18.5,-24,1.2],
   [-1.7,17,-11.5,17.7,1.2],[.2,14,10.6,19.8,1.26],[10.6,19.8,17.8,21.5,1.24],
 ]
+const warp=.42,grain=.11
+// A whole row or meadow tile can skip roads beyond its last visible ramp.
+// Include the full edge noise and a centimetre for rounded vertex positions.
+export function roadsNear(roads:Route[],x:number,z:number,halfWidth:number,halfDepth:number,ramp:number){
+  const pad=ramp+warp+grain+.01
+  return roads.filter(([x1,z1,x2,z2,w])=>
+    Math.min(z1,z2)<=z+halfDepth+w+pad&&Math.max(z1,z2)>=z-halfDepth-w-pad&&
+    Math.min(x1,x2)<=x+halfWidth+w+pad&&Math.max(x1,x2)>=x-halfWidth-w-pad)
+}
+
 export function trail(roads:Route[], x:number,z:number) {
   let gap = 20
   for(const [x1,z1,x2,z2,w] of roads){
@@ -52,7 +62,7 @@ export function trail(roads:Route[], x:number,z:number) {
     const d2=ox*ox+oz*oz
     if(d2<(gap+w)*(gap+w)) gap = Math.min(gap,Math.sqrt(d2)-w)
   }
-  return gap+.42*noise(x*.72,z*.72)+.11*noise(x*2,z*2)
+  return gap+warp*noise(x*.72,z*.72)+grain*noise(x*2,z*2)
 }
 export interface Land {
   id:number

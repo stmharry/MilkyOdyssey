@@ -25,6 +25,7 @@
       #landscape { position:absolute; inset:0; width:100%; height:100% }
       #landscape .wind { transform-origin:0 0; animation:turn 19s infinite linear }
       #landscape .drift { animation:drift 8s ease-in-out infinite alternate }
+      #daybreak.hide { animation:snooze 1.65s ease-in-out }
       #crossing { position:absolute;top:70%;left:50%;transform:translate(-50%,-24%);
         width:min(320px,75vw);color:#fff2c8;text-shadow:0 2px 8px #0b2f33 }
       #crossing small{font-size:clamp(10px,1.82vmin,14px);letter-spacing:.309em;padding-left:.309em}
@@ -37,6 +38,12 @@
       #load button:not([hidden]){display:block;margin:1em auto;border:0;padding:.6em 2em;background:#ffe8aa;color:#233d3b;border-radius:2em;font:600 15px system-ui,River,sans-serif}
       @keyframes turn {to{ transform:rotate(-360deg) }}
       @keyframes drift {to{ transform:translateX(24px) }}
+      @keyframes snooze {
+        0%,100% { transform:translateY(0) }
+        16%,37% { transform:translateY(121px) }
+        57%,79% { transform:translate(-12px,27px) }
+        95% { transform:translateY(-4px) }
+      }
       @media (prefers-reduced-motion:reduce){#load,#load *{animation:none!important;transition:none!important}}
     </style>
     <script>
@@ -88,12 +95,14 @@
             </g>
           </defs>
           <path fill="url(#sky-mist)" d="M0 0h1600v650H0z"/>
-          <circle fill="#fff8ce" cx="809" cy="274" r="92"/>
-          <g transform="translate(801 216)">
-            <g fill="#23372b" stroke="#729443" stroke-width="8">
-              <circle cx="-31" r="12"/><circle cx="31" r="12"/>
+          <g id="daybreak">
+            <circle fill="#fff8ce" cx="809" cy="274" r="92"/>
+            <g transform="translate(801 216)">
+              <g fill="#23372b" stroke="#729443" stroke-width="8">
+                <circle cx="-31" r="12"/><circle cx="31" r="12"/>
+              </g>
+              <path d="M-16 26Q0 30 16 26" fill="none" stroke="#795033" stroke-width="5" stroke-linecap="round"/>
             </g>
-            <path d="M-16 26Q0 30 16 26" fill="none" stroke="#795033" stroke-width="5" stroke-linecap="round"/>
           </g>
           <g fill="none" stroke="#ffe8a5" stroke-width="1.6" opacity=".9">
             <path d="M677 267a132 132 0 0 1 264 0M698 221a124 124 0 0 1 222 0"/>
@@ -133,6 +142,19 @@
         </div>
       </div>
     </main>
+    <script>
+      // The sun is awake before the game code arrives.
+      {
+        const sun=document.getElementById('daybreak')
+        const rise=()=>sun.classList.remove('hide')
+        sun.addEventListener('animationend',rise)
+        sun.addEventListener('animationcancel',rise)
+        document.getElementById('load').addEventListener('pointerdown',event=>{
+          if(event.isPrimary&&event.button===0&&document.getElementById('retry').hidden&&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches)sun.classList.add('hide')
+        })
+      }
+    </script>
     <noscript>開啟 JavaScript 即可遊玩。 Enable JavaScript to play. 开启 JavaScript 即可游玩。</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

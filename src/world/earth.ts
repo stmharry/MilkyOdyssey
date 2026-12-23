@@ -7,37 +7,53 @@ import { pigment, relief, type GroundContacts } from './pigment.ts'
 import { MeshBuilder } from '../art/mesh.ts'
 import { clamp, fbm, mix, noise, smooth } from '../engine/math.ts'
 import { noiseAtlas, type Climate } from './sky.ts'
-import { trail, type Land } from './valley.ts'
+import { roadsNear, trail, type Land } from './valley.ts'
 
+type Palette=Record<'grass'|'grassTip'|'stone'|'road',T.ColorRepresentation>
 const paint = new T.Color(), path = new T.Color(), ember = new T.Color()
 export function groundColor(land:Land, climate:Climate,x:number,y:number,z:number) {
-  const t=trail(land.roads,x,z)
+  return colorAt(land,climate,x,y,z,trail(land.roads,x,z))
+}
+function colorAt(land:Land,climate:Palette,x:number,y:number,z:number,t:number) {
   const warmth=clamp(.27+.34*fbm(.175*x+12,.175*z)+.19*noise(.72*x,.72*z)+.11*smooth(1,4,y))
   const stone=clamp(.65*smooth(5.7,11.5,y)+.75*(1-smooth(0,1.16,land.bank(x,z))))
   paint.set(climate.grass).lerp(ember.set(climate.grassTip),warmth*.83)
   paint.multiplyScalar(.8+.23*noise(.142*x+7.3,.142*z)+.1*noise(.78*x,.78*z))
   paint.lerp(ember.set(climate.stone),stone)
-  path.set(climate.road).multiplyScalar(.93+.11*noise(.5*x,.5*z)+.084*noise(2*x,2*z))
-  paint.lerp(path,1-smooth(-.62,.76,t))
+  const ring=land.id===0?Math.hypot(x+17,z+29):Infinity
+  const road=1-smooth(-.62,.76,t)
+  if(road||ring<9.6){
+    path.set(climate.road).multiplyScalar(.93+.11*noise(.5*x,.5*z)+.084*noise(2*x,2*z))
+    paint.lerp(path,road)
+  }
   if(y<=land.water+.65) paint.lerp(path.set(0xd4be8f),.4*(1-smooth(.02,.65,y-land.water)))
   for(const lot of land.lots) {
     if(!lot.radius || Math.abs(lot.x-x)>lot.radius+1.7||Math.abs(lot.z-z)>lot.radius+1.7)continue
     const d=Math.hypot(lot.x-x,lot.z-z)
     paint.multiplyScalar(.56+.44*smooth(lot.radius*.53,lot.radius*1.15,d))
   }
-  const ring=Math.hypot(x+17,z+29)
-  if(land.id===0&&ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
+  if(ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
   return paint
 }
 export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>number,clock:T.IUniform<number>,evening:T.IUniform<number>) {
   const builder=new MeshBuilder()
-  const count=172, range=62
-  for(let j=0;j<=count;j++)for(let i=0;i<=count;i++) {
-    const x=mix(-range,range,i/count),z=mix(range,-range,j/count),y=land.ground(x,z)
-    builder.vertex(x,y,z,groundColor(land,c,x,y,z))
-    if(i&&j) {
-      const k=j*(count+1)+i
-      builder.quad(k-count-2,k-count-1,k,k-1)
+  const count=172, range=62, roadLimit=2.66
+  // Convert these sRGB swatches once for the whole grid.
+  const palette={grass:new T.Color(c.grass),grassTip:new T.Color(c.grassTip),
+    stone:new T.Color(c.stone),road:new T.Color(c.road)}
+  const layers=new Float32Array(2*(count+1)**2)
+  for(let j=0;j<=count;j++){
+    const z=mix(range,-range,j/count),z32=Math.fround(z)
+    const roads=roadsNear(land.roads,0,z,range,0,roadLimit)
+    for(let i=0;i<=count;i++) {
+      const k=j*(count+1)+i,x=mix(-range,range,i/count),y=land.ground(x,z)
+      const t=roads.length?trail(roads,x,z):roadLimit
+      builder.vertex(x,y,z,colorAt(land,palette,x,y,z,t))
+      // The layers sample the uploaded Float32 positions, unlike the paint.
+      const x32=Math.fround(x)
+      layers[2*k]=roads.length?clamp(trail(roads,x32,z32),-1.78,roadLimit):roadLimit
+      layers[2*k+1]=clamp(land.bank(x32,z32),-3,5)
+      if(i&&j)builder.quad(k-count-2,k-count-1,k,k-1)
     }
   }
   const geo=builder.geometry(),shade=new CanopyShade(geo,count,range,sunward)
@@ -48,13 +64,6 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
     const r=lot.type==='mill'?2.65:3.07
     for(let h=1;h<(lot.type==='mill'?8:5);h+=1.7)
       shade.crown(lot.x,lot.base+h,lot.z,r,.61)
-  }
-  const layers=new Float32Array(2*geo.attributes.position.count)
-  const pos=geo.attributes.position
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),z=pos.getZ(i),p=2*i
-    layers[p]=clamp(trail(land.roads,x,z),-1.78,2.66)
-    layers[p+1]=clamp(land.bank(x,z),-3,5)
   }
   geo.setAttribute('layer',new T.BufferAttribute(layers,2))
   const mat=new T.MeshLambertMaterial({vertexColors:true})

@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  morning:['天亮了沒','Is it morning yet?','天亮了没'],
+  morningText:[
+    '渡河時點一下畫面。太陽會下山看看天亮了沒。村子一邊收材料，一邊長草。等太陽回來再開口問，牠也不會說。',
+    'Tap the valley while crossing the river. The sun goes to check if it’s morning. The grass gets a head start while the village loads. The sun comes back with no comment.',
+    '过河时点一下画面。太阳会下山看看天亮了没。村子一边收材料，一边长草。太阳回来以后，问它。它不说。',
+  ],
   attendance:['奶蛋一直都在','Milky Egg was here the whole time','奶蛋一直都在'],
   attendanceText:[
     '奶蛋有來。剛才喊「到」的是樹。繞樹轉身時，近處的樹枝和小旗會讓開。小螢幕上，夥伴也會挪開半步，免得站在按鈕底下。',

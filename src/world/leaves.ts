@@ -8,7 +8,9 @@ function paintLeafAtlas(evergreen:boolean){
   const side=512
   const image=document.createElement('canvas')
   image.width=image.height=side*2
-  const g=image.getContext('2d')!
+  // Thousands of overlapping strokes are painted once and read back for
+  // the leaf and shadow maps. Keep their rasterization off the first draw.
+  const g=image.getContext('2d',{willReadFrequently:true})!
   const r=random(evergreen?5107:8631),{cos,sin,pow}=Math
   const ink=(v:number,t:number,b:number)=>'rgb('+[v,t,b].map(k=>Math.round(clamp(k)*255)).join(',')+')'
   const line=(x:number,y:number,u:number,v:number,w:number,s:number)=>{
@@ -165,6 +167,14 @@ function bend(shader:Parameters<T.Material['onBeforeCompile']>[0],clock:{value:n
 }
 
 let needle:T.CanvasTexture,leaf:T.CanvasTexture
+
+// Run the original painter once the browser has had a chance to issue the
+// surface requests. Sprays.finish still fills either cache on demand.
+export function warmLeaves(){
+  leaf??=paintLeafAtlas(false)
+  needle??=paintLeafAtlas(true)
+}
+
 export class Sprays {
   vertices:number[]=[]
   indices:number[]=[]

@@ -6,6 +6,10 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 天亮了沒 · v0.9.7
+
+開啟遊戲，在「正在渡過白河」的畫面點一下遠山。太陽會下山去看天亮了沒。牠探頭時，可以再看牠一眼。
+
 ## 奶蛋一直都在 · v0.9.6
 
 帶奶蛋回到村口掛彩旗的樹旁，拖動畫面轉一圈。樹枝讓開，旗子讓開。奶蛋看了你一眼。牠不知道你在找誰。
@@ -152,7 +156,9 @@ For production checks, `ZONE=6 node tests/crossing.mjs` exercises the last regio
 
 Run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/festival.mjs` after the lantern walk to carry the last save onto the bridge, replay the night, equip the gift, visit the forest, and return. Use `LIGHTS=3 CHOICE=2 LOGIC_ONLY=1 node tests/festival.mjs` to try the earliest invitation separately. In a production preview, `node tests/bridge.mjs` takes a family of seventeen offline on the bridge and checks the chosen note, gift and time of day after a reload.
 
-The production build streams Rapier’s original WebAssembly binary alongside the terrain textures. An extra HTML preload can make WebKit fetch it twice. The Vite plugin checks it against the embedded bytes in the pinned package before passing its URL to the packaged initializer. Development and Node.js keep using the original compatibility module. If the initializer changes, inspect the new package before updating the guard.
+The production build preloads five surface scans and streams Rapier’s original WebAssembly binary. Preloading that binary can make WebKit fetch it twice. The Vite plugin checks it against the embedded bytes in the pinned package before passing its URL to the packaged initializer. Development and Node.js keep using the original compatibility module. If the initializer changes, inspect the new package before updating the guard.
+
+Run `SLOW_MBPS=10 node tests/startup.mjs` against a matching local preview for fresh, installed and bandwidth-limited launches. Compare navigation to interactive title and the final fade separately. The 81% mark now includes village construction. Run `node tests/arrival.mjs` and `node tests/late-surface.mjs` on the dev server for language, retry, reduced motion, taps and delayed or damaged textures.
 
 Run `LOGIC_ONLY=1 node tests/menus.mjs` for keyboard and controller focus, scrolling and settings. `LOGIC_ONLY=1 node tests/tabs.mjs` opens a second browser tab to check stale writes and recovery. In the production preview, `node tests/supply.mjs` preloads the seven areas on the title screen, deletes one cached response in an isolated profile, repairs the chapter and launches offline. `node tests/transfer.mjs` checks the initial transfer and offline copy. `node tests/wasm.mjs` counts requests at a test server under two cache policies. Set `WEBKIT_BIN` for the WebKit run.
 

@@ -47,6 +47,10 @@ try{
   const key='milky-odyssey@'+expected.id
   const files=await page.evaluate(async key=>(await (await caches.open(key)).keys()).map(k=>k.url),key)
   assert.ok(expected.assets.every(file=>files.includes(new URL(file,base).href)))
+  for(const surface of expected.assets.filter(f=>f.endsWith('.jpg'))){
+    assert.equal(rows.filter(r=>!r.worker&&r.url===surface).length,1,'duplicate browser surface request '+surface)
+    assert.equal(docStats.filter(r=>r.url===surface).length,1,'missing or repeated image timing '+surface)
+  }
   const physics=expected.assets.find(f=>f.endsWith('.wasm'))
   if(physics){
     const wasm=docStats.filter(r=>physics.endsWith('/'+r.path))

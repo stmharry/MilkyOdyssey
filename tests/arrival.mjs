@@ -68,6 +68,34 @@ async function check(page,code,failed=false){
   }
 }
 
+async function knock(page,width,dir){
+  const sun=page.locator('#daybreak')
+  const tap=()=>page.touchscreen.tap(width/2,page.viewportSize().height*.29)
+  await tap()
+  await sun.evaluate(node=>{
+    const [animation]=node.getAnimations()
+    if(animation?.animationName!=='snooze')throw Error('Sun stayed up')
+    animation.pause()
+  })
+  await tap()
+  for(const [name,time,dy] of [['absent',420,121],['peeking',1120,27]]){
+    const offset=await sun.evaluate((node,time)=>{
+      const moves=node.getAnimations()
+      if(moves.length!==1)throw Error('Repeated taps queued another reaction')
+      moves[0].currentTime=time
+      return new DOMMatrix(getComputedStyle(node).transform).m42
+    },time)
+    assert.ok(Math.abs(offset-dy)<.1,name+' '+offset)
+    await page.screenshot({path:resolve(dir,name+'-'+width+'.png')})
+  }
+  await sun.evaluate(node=>node.getAnimations()[0].finish())
+  await page.waitForFunction(()=>!document.querySelector('#daybreak.hide'))
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await tap()
+  assert.equal(await sun.evaluate(node=>node.getAnimations().length),0)
+  assert.equal(await page.locator('#daybreak.hide').count(),0)
+}
+
 async function boot(code,{locale=code,languages,saved,blocked=false,retry=false,art=false,width=568,height=320}={}){
   // Seed the installation once, so a reload cannot silently restore a lost preference.
   const storageState=saved?{cookies:[],origins:[{origin:new URL(url).origin,localStorage:[{name:key,value:saved}]}]}:undefined
@@ -103,6 +131,8 @@ async function boot(code,{locale=code,languages,saved,blocked=false,retry=false,
       fail()
       await page.waitForLoadState('load')
       await check(page,code,true)
+      await page.touchscreen.tap(width/2,height*.29)
+      assert.equal(await page.locator('#daybreak.hide').count(),0)
       await shot('failure-'+code)
       await checkGlyphs(page)
       await Promise.all([page.waitForEvent('domcontentloaded'),page.getByRole('button',{name:copy[code].retry}).tap()])
@@ -113,6 +143,8 @@ async function boot(code,{locale=code,languages,saved,blocked=false,retry=false,
     }else if(art){
       assert.ok(await page.evaluate(()=>document.fonts.check('14px River','正在渡過白河')))
       await shot('boot-'+width)
+      await knock(page,width,dir)
+      await check(page,code)
     }
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({code,locale,languages,saved,blocked,requests,width,height}))

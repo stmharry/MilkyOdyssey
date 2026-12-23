@@ -40,17 +40,24 @@ export function noiseAtlas() {
   if(atlas) return atlas
   const n=256, data=new Uint8Array(n*n*4), rand=random(7469)
   for(let level=0;level<6;level++){
-    const s=8<<level, lattice=Float32Array.from({length:s*s},()=>rand())
-    for(let z=0;z<n;z++)for(let x=0;x<n;x++){
-      const dx=x*s/n,dz=z*s/n,i=dx|0,j=dz|0
-      const u=smooth(0,1,dx-i),v=smooth(0,1,dz-j)
-      const val=(a:number,b:number)=>lattice[(a%s)+(b%s)*s]
-      const k=(z*n+x)*4
-      const h=mix(mix(val(i,j),val(i+1,j),u),mix(val(i,j+1),val(i+1,j+1),u),v)
-      data[k]+=h*255*.51*(.49**level)
-      if(level===0) data[k+1]=h*255
-      if(level===2) data[k+2]=h*255
-      if(level===5) data[k+3]=h*255
+    const s=8<<level, step=n/s, amplitude=.49**level
+    const lattice=new Float32Array(s*s)
+    for(let i=0;i<lattice.length;i++)lattice[i]=rand()
+    // Every cell repeats the same interpolation weights along both axes.
+    const weights=new Float64Array(step)
+    for(let x=0;x<step;x++)weights[x]=smooth(0,step,x)
+    for(let z=0;z<n;z++){
+      const row=(z/step|0)*s, below=(row+s)%lattice.length, v=weights[z%step]
+      for(let x=0;x<n;x++){
+        const i=x/step|0, j=(i+1)%s, u=weights[x%step]
+        const a=mix(lattice[row+i],lattice[row+j],u)
+        const b=mix(lattice[below+i],lattice[below+j],u)
+        const value=mix(a,b,v)*255, k=(z*n+x)*4
+        data[k]+=value*.51*amplitude
+        if(level===0) data[k+1]=value
+        if(level===2) data[k+2]=value
+        if(level===5) data[k+3]=value
+      }
     }
   }
   atlas = new T.DataTexture(data,n,n)

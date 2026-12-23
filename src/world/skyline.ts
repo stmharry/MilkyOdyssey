@@ -37,7 +37,9 @@ function crown(a:number) {
 }
 export function ranges(seed:number,map:T.Texture,evening={value:0}) {
   const stone=new ScenicMaterial({
-    uniforms:{evening,wind:{value:wind},atlas:{value:map},granite:{value:pigment.slate},sunward:{value:sunward},clock:{value:0}},
+    // The skyline can be built before the stone arrives. Read the sampler
+    // during the draw, when even a failed download has a fallback texture.
+    uniforms:{evening,wind:{value:wind},atlas:{value:map},granite:{get value(){return pigment.slate}},sunward:{value:sunward},clock:{value:0}},
     vertexShader:`
       varying vec3 p,face,env;
       attribute vec3 color;

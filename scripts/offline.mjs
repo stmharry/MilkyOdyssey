@@ -52,6 +52,10 @@ if(html.includes(binaries[0]))throw new Error('WebKit can download a preloaded W
 const physics=assets.find(p=>/^assets\/physics-[^/]+\.js$/.test(p))
 if(!physics||!readFileSync('dist/'+physics,'utf8').includes(binaries[0]))throw new Error('Missing physics URL in the packaged initializer')
 if(materials.size)throw new Error('Scene texture missing from build')
+const scans=assets.filter(file=>file.endsWith('.jpg'))
+const preloads=[...html.matchAll(/<link rel="preload" as="image" crossorigin="anonymous" href="\/MilkyOdyssey\/([^"]+)"/g)]
+if(preloads.length!==scans.length||scans.some(file=>!preloads.some(match=>match[1]===file)))
+  throw new Error('Surface preloads must match the approved scans and ImageLoader request mode')
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
 if(!html.includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
 const id=version+'-'+hash.digest('hex').slice(0,12)

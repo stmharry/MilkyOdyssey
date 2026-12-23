@@ -10,7 +10,7 @@ import { StrikeTrail } from '../art/effects/trail.ts'
 import { Footprints } from '../world/footprints.ts'
 import { footing } from '../world/footing.ts'
 import { Effects } from '../art/effects.ts'
-import { Display } from '../engine/display.ts'
+import type { Display } from '../engine/display.ts'
 import { Soundscape } from '../engine/audio.ts'
 import { Input } from '../engine/input.ts'
 import { Chase } from '../engine/camera.ts'
@@ -88,13 +88,13 @@ export class Adventure {
   guided=false
   private look=new T.Vector3()
   private normal=new T.Vector3()
-  constructor(canvas:HTMLCanvasElement) {
-    this.display=new Display(canvas)
-    const {scene,camera,small}=this.display
+  constructor(display:Display,world:Landscape) {
+    this.display=display
+    const {scene,camera,canvas}=display
     this.camera=new Chase(camera)
     const settings=this.book.data.settings
     if(settings.quality!==-1)this.display.select(settings.quality)
-    this.world=new Landscape(scene,small)
+    this.world=world
     this.sightlines()
     this.physics=new Collision(this.world.land,this.world.walls)
     this.motor=new Motor(this.physics,(e,foot)=>this.motion(e,foot))

@@ -5,7 +5,7 @@ import { naturalSurface, type GroundContacts } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
 import { clamp, mix, noise, random, smooth, TAU } from '../engine/math.ts'
 import type { Climate } from './sky.ts'
-import { trail, type Land } from './valley.ts'
+import { roadsNear, trail, type Land } from './valley.ts'
 
 function blades(broad:boolean) {
   const blade=new MeshBuilder()
@@ -106,8 +106,10 @@ function undergrowth(time:T.IUniform<number>,hero:T.IUniform<T.Vector3>){
   return m
 }
 
+const petals=[0xfff6d3,0xffc13b,0xaaa7ff,0xff7265,0xffedb7].map(hex=>new T.Color(hex))
+
 function flowers(x:number,y:number,z:number,flowers:MeshBuilder,flex:number[],seed:number,theme:number) {
-  const r=random(seed),color=[0xfff6d3,0xffc13b,0xaaa7ff,0xff7265,0xffedb7][theme]
+  const r=random(seed),color=petals[theme]
   for(let j=0;j<r(2,6);j++){
     const a=r(0,TAU),d=r(.02,.36), h=r(.22,.58)
     const tx=x+Math.sin(a)*d,tz=z+Math.cos(a)*d
@@ -130,7 +132,14 @@ function flowers(x:number,y:number,z:number,flowers:MeshBuilder,flex:number[],se
   }
 }
 
-function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,flex:number[],seed:number,c:Climate) {
+// Each of the ten leaves uses the same four pairs of vertex colors.
+function fernColors(c:Climate) {
+  const tip=new T.Color(c.grassTip)
+  return Array.from({length:4},(_,k)=>[-1,1].map(sign=>
+    tint(c.grass,k*.328+.286+sign*.046).lerp(tip,(k/3)**2*.52)))
+}
+
+function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,flex:number[],seed:number,palette:T.Color[][]) {
   const r=random(seed)
   for(let j=0;j<10;j++){
     const a=j*2.4+r(-.22,.22),dx=Math.sin(a),dz=Math.cos(a)
@@ -139,8 +148,8 @@ function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,flex:numb
     for(let k=0;k<=3;k++){
       const d=k/3
       const wid=w*Math.sin(Math.PI*d)+.001,turn=Math.sin(a*2.4)*d*d*.142
-      for(const sign of [-1,1]){
-        const color=tint(c.grass,k*.328+.286+sign*.046).lerp(new T.Color(c.grassTip),d*d*.52)
+      for(let side=0;side<2;side++){
+        const sign=side*2-1,color=palette[k][side]
         const drift=wid*sign+turn
         fern.vertex(x+dx*d*l+dz*drift,y+h*Math.sin(2.384*d)+d*d*.029*sign-.087,
           z+dz*d*l-dx*drift,color)
@@ -160,26 +169,33 @@ export class Meadow {
     const valley=land.id===0||land.id===1
     const blade=blades(valley),mat=vergeMaterial(this.time,this.hero)
     const detailMat=undergrowth(time,this.hero)
-    const shade=new T.Color(),tip=new T.Color(c.grassTip)
-    const width=12
+    const shade=new T.Color(),base=new T.Color(c.grass),tip=new T.Color(c.grassTip)
+    const palette=fernColors(c)
+    const width=12,ramp=1.24
     for(let ix=-4;ix<4;ix++)for(let iz=-4;iz<4;iz++) {
       const roots:number[]=[],colors:number[]=[],flex:number[]=[],builder=new MeshBuilder()
       const ox=(ix+.5)*width, oz=(iz+.5)*width
       if(Math.hypot(ox,oz)>land.limit+7)continue
+      const roads=roadsNear(land.roads,ox,oz,width/2,width/2,ramp)
+      const lots=land.lots.filter(l=>l.radius && Math.abs(l.x-ox)<=width/2+l.radius && Math.abs(l.z-oz)<=width/2+l.radius)
       const lusher=land.id!==2 && land.id!==5
       const density=lusher?11:1.5
       for(let k=0;k<density*width*width;k++){
-        const x=r(ox-6,ox+6),z=r(oz-6,oz+6)
-        const y=land.ground(x,z)
-        if(y<=land.water+.02 || y>12 || Math.hypot(x,z)>land.limit+4)continue
-        const radius=Math.hypot(x+17,z+29)
-        if(land.id===0&&radius<8.96&&(radius<1.52||radius>7.46||Math.abs(radius-4.46)<.23||k%5!==0))continue
+        const x=r(ox-width/2,ox+width/2),z=r(oz-width/2,oz+width/2)
+        if(Math.hypot(x,z)>land.limit+4)continue
+        if(land.id===0){
+          const radius=Math.hypot(x+17,z+29)
+          if(radius<8.96&&(radius<1.52||radius>7.46||Math.abs(radius-4.46)<.23||k%5!==0))continue
+        }
         if(land.id===6&&(Math.hypot(x-10,z-9)<2.62||Math.hypot(x-20,z-4)<2.62||Math.hypot(x-33,z+6)<2.54))continue
-        const t=trail(land.roads,x,z)
+        const y=land.ground(x,z)
+        if(y<=land.water+.02 || y>12)continue
+        const t=roads.length?trail(roads,x,z):ramp
+        // Consume the same random draw even in tiles with no nearby roads.
         if(t<r(-.69,.28))continue
-        if(land.lots.some(l=>l.radius && (x-l.x)**2+(z-l.z)**2<(l.radius*.78)**2))continue
-        const patch=noise(x*.47,z*.47), height=r(.14,.4)*(.91+patch*.46)*mix(.28,1,smooth(-.5,1.24,t))
-        shade.set(c.grass).lerp(tip,clamp(.28+noise(.139*x,.139*z)*.27+patch*.22+r(-.12,.12)))
+        if(lots.some(l=>(x-l.x)**2+(z-l.z)**2<(l.radius*.78)**2))continue
+        const patch=noise(x*.47,z*.47), height=r(.14,.4)*(.91+patch*.46)*mix(.28,1,smooth(-.5,ramp,t))
+        shade.copy(base).lerp(tip,clamp(.28+noise(.139*x,.139*z)*.27+patch*.22+r(-.12,.12)))
           .multiplyScalar(r(.78,1.12))
         const cover=canopy.sample(x,z,0)*.42+canopy.sample(x,z,1)*.38
         // Reuse the same instances for long ribbons of sunlit grass.
@@ -199,7 +215,7 @@ export class Meadow {
         if(k%18===0 && noise(x*.24+31,z*.24+14)>.18 && lusher) {
           const type=Math.floor(clamp(.5+noise(x*.137,z*.137)*.56,0,.999)*5)
           flowers(x,y,z,builder,flex,k+ix*99+iz*566,type)
-        } else if(k%83===0 && patch>.05 && Math.hypot(x-land.spawn.x,z-land.spawn.z)>4.1)frond(x,y,z,r(.6,1.22),builder,flex,k+ix*56,c)
+        } else if(k%83===0 && patch>.05 && Math.hypot(x-land.spawn.x,z-land.spawn.z)>4.1)frond(x,y,z,r(.6,1.22),builder,flex,k+ix*56,palette)
         for(let p=start;p<builder.colors.length;p+=3){
           builder.colors[p]*=1-.72*cover;builder.colors[p+1]*=1-.59*cover;builder.colors[p+2]*=1-.279*cover
         }
