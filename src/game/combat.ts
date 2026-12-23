@@ -52,6 +52,7 @@ export class Combat {
   comboTimer=0
   red=0
   slowTime=0
+  timeLock=0
   stopped=0
   flinch=0
   immune=0
@@ -180,7 +181,7 @@ export class Combat {
       this.crates=[]
     }
     this.lure=undefined
-    this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.stopped=0
+    this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.timeLock=this.stopped=0
     this.danger=this.comboWindow=this.comboTimer=this.skillTime=this.hits=this.red=this.winAt=0
     this.queued=this.skillBuffer=this.counter=this.breakWindow=0
     this.pose={};this.active=undefined;this.finisher=this.lock=undefined
@@ -290,7 +291,7 @@ export class Combat {
     this.soundAt(isBoss?'win':'break',foe.position)
     g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
     if(isBoss){
-      g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5
+      g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5;this.timeLock=0
       this.signal(`${foe.name}　·　解放`,2.46)
       g.camera.shake=.093
     }
@@ -432,6 +433,7 @@ export class Combat {
       if(h.pressed('dodge'))this.breakWindow=.16
       return
     }
+    this.timeLock=Math.max(0,this.timeLock-real)
     this.slowTime=Math.max(0,this.slowTime-real)
     const dt=this.slowTime>0?real*.345:real
     g.party.step(real)
@@ -472,7 +474,7 @@ export class Combat {
     }
     for(const foe of this.foes){
       if(!foe.root.visible&&!foe.alive)continue
-      foe.tick(dt)
+      if(!this.timeLock||!foe.alive)foe.tick(dt)
       if(foe.aggro)this.danger=4.48
       if(this.defeated)return
     }
@@ -508,7 +510,7 @@ export class Combat {
     const active=this.game.ui.mode==='playing'
     for(const f of this.foes){
       const visible=!active&&this.game.director.focus===f.actor.root
-      if(active||visible)f.animate(this.stopped>0?0:this.slowTime>0?dt*.345:dt)
+      if(active||visible)f.animate(this.stopped>0||this.timeLock>0&&f.alive?0:this.slowTime>0?dt*.345:dt)
     }
     if(active)this.hud.update(dt)
   }

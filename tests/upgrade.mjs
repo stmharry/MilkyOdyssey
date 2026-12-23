@@ -53,6 +53,8 @@ try{
         ['fish','veil','bottle'],['rabbit','cat'],['soy','tea'],['sigma']].slice(0,lastRegion).flat()
       if(lastRegion===3)recruited.push('fish')
       if(lastRegion===4)recruited.push('cat','rabbit')
+      if(lastRegion===5)recruited.push('soy','tea')
+      if(lastRegion===6)recruited.push('sigma')
       record.party=order.filter(role=>recruited.includes(role))
       record.visits=Array.from({length:lastRegion+1},(_,i)=>i)
       record.region=lastRegion
@@ -70,6 +72,17 @@ try{
         record.flags.push('r3/deep3','r3/seam','r3/wall1','r3/wall2','r3/wall3','r3/join-veil','r3/ember','r3/lit','r3/join-bottle')
         record.flags.push('r4/wind','r4/hare1','r4/hare2','r4/hare3','r4/join-rabbit','r4/fly','r4/join-cat','r4/climb','r4/table','r4/post')
         record.bonds.cat=17
+      }
+      if(lastRegion>=5){
+        record.flags.push('r5/doctor','r5/root','r5/sprig','r5/dewfall','r5/copper','r5/green','r5/gold','r5/join-soy','r5/twins','r5/real','r5/fake','r5/join-tea','r5/pollen')
+        record.bonds.soy=8
+        record.bonds.tea=5
+      }
+      if(lastRegion>=6){
+        record.schema=6
+        record.flags.push('r5/purified','r6/promise','r6/before','r6/now','r6/after','r6/five','r6/both','r6/duel','r6/join-sigma')
+        record.bonds.sigma=6
+        record.times.clock=1833
       }
     }
     record.bonds.rooster=7

@@ -125,6 +125,7 @@ export class Meadow {
         if(y<=land.water+.02 || y>12 || Math.hypot(x,z)>land.limit+4)continue
         const radius=Math.hypot(x+17,z+29)
         if(land.id===0&&radius<8.96&&(radius<1.52||radius>7.46||Math.abs(radius-4.46)<.23||k%5!==0))continue
+        if(land.id===6&&(Math.hypot(x-10,z-9)<2.62||Math.hypot(x-20,z-4)<2.62||Math.hypot(x-33,z+6)<2.54))continue
         const t=trail(land.roads,x,z)
         if(t<r(-.69,.28))continue
         if(land.lots.some(l=>l.radius && (x-l.x)**2+(z-l.z)**2<(l.radius*.78)**2))continue

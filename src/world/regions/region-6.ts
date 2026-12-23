@@ -14,7 +14,7 @@ const points:Grounds={
 const arena:Arena={
   center:{x:-12,z:-25},radius:10,
   foes:[['brute',-16,-23],['caster',-8,-27],['scout',-28,16],['brute',-25,-6],
-    ['caster',26,11],['scout',17,-17]],
+    ['caster',26,11],['scout',9,-13]],
   crates:[[-14,28],[-35,11],[-18,-6],[22,17],[28,-16]],
 }
 const dew:Site[]=[

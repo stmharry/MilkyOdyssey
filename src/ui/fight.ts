@@ -115,7 +115,7 @@ export class FightHUD {
       bars[1].style.transform=`scaleX(${foe.guard/foe.maxGuard})`
     }
     while(n<this.tags.length)this.tags[n++].hidden=true
-    this.hint.hidden=!active||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
+    this.hint.hidden=!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
     if(!this.hint.hidden)this.hint.textContent=f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
   }
 }

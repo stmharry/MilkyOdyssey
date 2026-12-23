@@ -1,6 +1,7 @@
 import type { Role } from './roster.ts'
 
 export const moves={
+  sunrise:{title:'借回明天',strength:69,guard:81,reach:8.34,color:0xffeacb},
   dawn:{title:'雙星破曉',strength:59,guard:73,reach:5.9,color:0xffcd54},
   courier:{title:'風信快遞',strength:74,guard:48,reach:4.5,color:0x76ffe6},
   morning:{title:'破霧長鳴',strength:52,guard:67,reach:7.77,color:0xffffa6},
@@ -19,6 +20,7 @@ export const moves={
   patrol:{title:'巡日小隊',strength:46,guard:52,reach:6.4,color:0x7fc3ff},
 }
 export function together(a:Role,b:Role){
+  if(a==='sigma'||b==='sigma')return 'sunrise'
   if(a==='tea'||b==='tea')return 'mirage'
   if(a==='soy'||b==='soy')return 'cauldron'
   if(a==='cat'||b==='cat')return 'rooftops'

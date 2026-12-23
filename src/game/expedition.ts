@@ -17,6 +17,7 @@ import { el } from '../ui/shell.ts'
 export type Goal=[label:string,id?:string]
 export interface Story {
   objective():Goal|undefined
+  coda?:()=>Goal|undefined
   step?:(dt:number)=>void
   event?:(action:MotionEvent|Blow)=>void
   animate?:(t:number,dt:number)=>void
@@ -114,7 +115,9 @@ export class Expedition extends Locality {
     this.g.party.gain(2,role)
     this.award('join-'+role,38,names[role]+'歸隊')
   }
-  joined(r:Role){return this.state.party.includes(r)}
+  joined(r:Role){
+    return this.state.run===1?this.state.party.includes(r):this.has('join-'+r)
+  }
   travelling(r:Role){return this.g.party.has(r)}
   range(id:string){return distance(this.g.motor.position,this.get(id).root.position)}
   update(){this.refresh();this.g.status();this.g.save()}
@@ -151,7 +154,9 @@ export class Expedition extends Locality {
     this.get('sealAfter').root.visible=this.defeated&&!this.complete
     const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
     if(this.complete){
-      if(ready(this.next))goal('前往'+regions[this.next],'next')
+      const coda=this.story.coda?.()
+      if(coda)goal(...coda)
+      else if(ready(this.next))goal('前往'+regions[this.next],'next')
       else goal('探訪各處，或由山河驛路回村')
     }else if(this.defeated)goal('到祭壇中央查看封印','sealAfter')
     else if(task)goal(...task)

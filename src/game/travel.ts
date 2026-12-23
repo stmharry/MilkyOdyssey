@@ -77,7 +77,8 @@ export class Travel {
       const status=i===home?'所在區域':this.s.visits.includes(i)?'重遊':this.allowed(i)?'前往':'尚未抵達'
       const cleared=g.book.has('chapter'+i)
       const dew=this.s.found.filter(id=>id.startsWith('dew'+i+'/')).length
-      const total=chapters[i].filter(role=>this.s.party.includes(role)).length
+      const total=chapters[i].filter(role=>this.s.run===1?this.s.party.includes(role):
+        g.book.has(i===0?role==='egg'?'met':'rescued0':'r'+i+'/join-'+role)).length
       return `<button data-do="ride:${i}" ${!this.allowed(i)||home===i||g.fight.activeFight?'disabled':''} class="waystop ${home===i?'here':''}">
         <i>${cleared?icon('check'):i+1}</i>
         <span>${name}<small>${this.s.visits.includes(i)?'晨露 '+dew+'/8　旅伴 '+total+'/'+chapters[i].length:subtitles[i]}</small></span>

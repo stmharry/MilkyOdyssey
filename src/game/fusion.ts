@@ -78,6 +78,11 @@ export class Fusion {
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.sunrise){
+      this.party.powers.still(4.9)
+      f.skillTime=0;this.party.cooldown=0
+      g.effects.burst('bell',this.aim,this.yaw,2.12,move.color)
+    }
     if(move===moves.mirage){
       this.party.powers.decoy(this.aim,6.27)
       g.effects.burst('vanish',this.aim,this.yaw,1.92,move.color)

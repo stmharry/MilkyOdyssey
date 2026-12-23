@@ -257,6 +257,11 @@ export class Party {
         this.powers.hook(mark,strength,foe)
         break
       }
+      case 'sigma':
+        this.leap=0
+        this.powers.still((partner?1.84:2.04)*strength)
+        area(p,5.14,partner?15:19,27)
+        break
       case 'soy':
         this.powers.brew(p,4.94*strength)
         area(p,4.94,partner?14:21,33)

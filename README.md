@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 河流的病歷 · v0.6.4
+## 你慢了一聲 · v0.6.5
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -19,6 +19,8 @@
 第五章循著雪地的腳印找信。讓奶兔同行，在迎風臺起跳，快到最高處時鬆手再跳一次。也可以請風帶路，聽見鈴聲再跳。到了飛霜壁，帶著奶貓在爪印下互動，按住跳躍向上攀，鬆手停留，閃避回到山腳。
 
 第六章在腐化之地替河流看病。到豆奶的藥棚領處方，採齊三味藥再到銅釜調配。往東看兩座潭裡的杯耳，向奶茶說出答案。讓奶茶同行，在金圈裡留下分身後跑開，拿到火粉再帶豆奶到棘心花旁施放百味釜。
+
+第七章先到三世鐘樓附近敲碑。在子時盤留下腳步，跑到午時盤站穩，等待倒影走回起點。觀星石旁聽到鐘聲再跳躍、閃避和出拳。打倒守衛後，到東邊曙光花庭和大家吃早飯。想再走一次，可以在旅途手札打開明日之書。每趟旅程都保存在原裝置、原瀏覽器。
 
 | 操作 | 手機 | 鍵鼠 | 標準手把 |
 |---|---|---|---|
@@ -55,6 +57,10 @@ Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatab
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
 
 Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`.
+
+The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
+
+For production checks, `ZONE=6 node tests/crossing.mjs` exercises the last region's stream, cache, map and offline return trip. Substitute 1 through 5 for the other destinations. `node tests/plus.mjs` starts with a completed save in a temporary browser profile, goes offline, declines the first confirmation and switches between two journeys. Both tests accept the site URL as an optional argument. Set `WEBKIT_BIN` to use a compatible Playwright WebKit launch script.
 
 Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
 

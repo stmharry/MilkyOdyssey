@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stoppedDial } from '../art/still.ts'
 import { spirit, tonic } from '../art/elixir.ts'
 import type { Actor } from '../art/contracts.ts'
 import type { Role } from './roster.ts'
@@ -28,6 +29,8 @@ interface Rush {
 export class Powers {
   climb?:Ascent
   private rush?:Rush
+  private timepiece?:ReturnType<typeof stoppedDial>
+  private span=0
   private shade?:Actor
   private borrowed?:Role
   private echoes=0
@@ -57,6 +60,8 @@ export class Powers {
     if(this.trap)this.trap.root.visible=false
     this.trigger=this.life=this.echoes=this.mist=0
     this.g.fight.lure=undefined
+    this.g.fight.timeLock=0
+    if(this.timepiece)this.timepiece.root.visible=false
     if(this.cloud)this.cloud.root.visible=false
     if(this.shade)this.shade.root.visible=false
     if(this.curtain)this.curtain.root.visible=false
@@ -228,6 +233,18 @@ export class Powers {
     }
     return false
   }
+  still(duration:number){
+    const g=this.g,f=g.fight
+    if(!this.timepiece){
+      this.timepiece=stoppedDial()
+      g.display.scene.add(this.timepiece.root)
+    }
+    this.span=f.timeLock=Math.max(duration,f.timeLock)
+    f.primeCounter(this.span+.79)
+    g.effects.burst('perfect',g.motor.position,g.motor.facing,1.36,0xa8faff)
+    g.audio.play('perfect',.06,1,.64)
+    g.audio.play('bell',0,1.08,.67)
+  }
   decoy(at:T.Vector3,seconds:number){
     const g=this.g
     if(!this.shade||this.borrowed!==this.party.leadId){
@@ -353,6 +370,14 @@ export class Powers {
     }
   }
   animate(dt:number,playing:boolean){
+    if(this.timepiece){
+      const g=this.g,t=this.timepiece
+      t.root.visible=playing&&g.fight.timeLock>0
+      if(t.root.visible){
+        t.root.position.copy(g.motor.position)
+        t.frame(g.elapsed,g.fight.timeLock,this.span)
+      }
+    }
     if(this.shade){
       this.shade.root.visible=playing&&this.echoes>0
       if(this.shade.root.visible){

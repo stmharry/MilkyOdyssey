@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
 import { Party } from './party.ts'
+import { journeys,chooseJourney } from './journeys.ts'
 import { Hero, type Pose } from '../art/hero.ts'
 import { heroShadow } from '../art/sole.ts'
 import { Effects } from '../art/effects.ts'
@@ -210,13 +211,13 @@ export class Adventure {
       this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
       option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
       option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
-      option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
+      journeys(this),option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
       option('return','回到'+stopName[this.here],'home'),option('title','回到標題畫面','back'),
     ].join(''))
   }
   command(id:string) {
     this.audio.play('ui',0,.7)
-    if(this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
+    if(chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
       this.draw(0)
@@ -295,7 +296,7 @@ export class Adventure {
     const dx=h.x*Math.cos(c.yaw)+h.z*Math.sin(c.yaw)
     const dz=h.z*Math.cos(c.yaw)-h.x*Math.sin(c.yaw)
     this.fight.step(dt,dx,dz)
-    if(this.ui.mode==='playing'&&!this.travel.busy)this.village.step(dt)
+    if(this.ui.mode==='playing'&&!this.travel.busy&&!(this.fight.boss&&this.fight.timeLock>0))this.village.step(dt)
     if(this.ui.mode!=='playing')return
     this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
       this.party.gain()

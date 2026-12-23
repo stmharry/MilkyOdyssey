@@ -4,7 +4,7 @@ import { piece } from './economy.ts'
 import { spawn } from '../world/valley.ts'
 
 export const SAVE_KEY='milky-odyssey:journey'
-export const SCHEMA=5
+export const SCHEMA=6
 export interface Settings {
   sound:boolean
   music:number
@@ -84,11 +84,25 @@ export function migrate(input:unknown,now=Date.now()):Save {
   return s
 }
 
+/** A new morning carries memories and property forward, but all gates,
+ * one-time encounters and story choices belong to this journey alone. */
+export function anotherMorning(old:Save,now=Date.now()):Save {
+  if(!old.flags.includes('chapter6')||!old.flags.includes('r6/meal')||old.run>=999)throw new Error('先和大家一起吃過早飯。')
+  const pass=migrate(old,now)
+  return {...fresh(now),run:old.run+1,party:pass.party,lead:pass.lead,partner:pass.partner,
+    coins:pass.coins,bonds:pass.bonds,skills:pass.skills,talents:pass.talents,
+    inventory:pass.inventory,gear:pass.gear,houses:pass.houses,reserve:pass.reserve,
+    lastIncome:pass.lastIncome,fastest:pass.fastest,trials:pass.trials,times:pass.times,
+    settings:pass.settings}
+}
+const slot=(run:number)=>SAVE_KEY+':run:'+run
 export type Store=Pick<Storage,'setItem'|'getItem'>
 export class Journal {
   data=fresh()
   error=''
   protected=false
+  private leaving=false
+  get canBegin(){return this.has('chapter6')&&this.has('r6/meal')&&this.data.run<999}
   constructor(private storage?:Store) {
     try {
       this.storage??=window.localStorage
@@ -110,13 +124,52 @@ export class Journal {
       }
     }catch{this.error='儲存空間無法使用，本次進度只保留到離開。'}
   }
+  archived(run:number){
+    if(run<1||run>999||!Number.isInteger(run))return
+    const saved=this.storage?.getItem(slot(run))
+    if(saved==null)return
+    const data=migrate(JSON.parse(saved))
+    if(data.run!==run)throw new Error('存檔編號不符')
+    return data
+  }
+  /** Commit to the active key last. A failure writing any preceding copy
+   * leaves the active save untouched. Never replace an existing later run. */
+  turnPage(run:number,create=false){
+    if(this.protected||this.leaving||!this.storage)return false
+    const db=this.storage,current=this.data
+    if(!Number.isInteger(run)||Math.abs(run-current.run)!==1||run<1||run>999)return false
+    try{
+      const archived=this.archived(run)
+      if(create&&(!this.canBegin||archived||run!==current.run+1))return false
+      const next=create?anotherMorning(current):archived
+      if(!next)return false
+      const live=db.getItem(SAVE_KEY)
+      if(!live||migrate(JSON.parse(live)).run!==current.run)return false
+      this.archived(current.run) // protect a newer-format archive in this slot
+      const before=JSON.stringify(current)
+      next.settings={...current.settings}
+      next.updatedAt=Date.now()
+      db.setItem(slot(current.run),before)
+      db.setItem(SAVE_KEY+':backup',before)
+      db.setItem(SAVE_KEY,JSON.stringify(next))
+      // A pagehide autosave on the way to the title must not undo the switch.
+      this.leaving=true
+      return true
+    }catch(e){
+      this.error=e instanceof NewerSave?'旅程來自較新的版本，請先更新遊戲。':'切換失敗，原本的旅程已保留。請確認儲存空間。'
+      return false
+    }
+  }
   write() {
+    if(this.leaving)return true
     if(this.protected||!this.storage)return false
     try{
       const old=this.storage.getItem(SAVE_KEY)
       if(old) {
         try{
-          migrate(JSON.parse(old))
+          if(migrate(JSON.parse(old)).run!==this.data.run){
+            this.protected=true;this.error='另一個分頁已切換旅程。請重新開啟遊戲。';return false
+          }
           this.storage.setItem(SAVE_KEY+':backup',old)
         }catch(e){
           if(e instanceof NewerSave){this.protected=true;this.error='請連線更新遊戲，原存檔已保留。';return false}

@@ -11,6 +11,9 @@ test('the clocks, portals, reunion and boss plaza have level, dry foundations',(
   const {x,z}=arena.center
   assert.equal(Math.hypot(points.seal[0]-x,points.seal[1]-z),8)
   assert.equal(arena.foes.filter(([,a,b])=>Math.hypot(a-x,b-z)<arena.radius+1).length,2)
+  const [fx,fz]=points.feast
+  // Pacing room plus the aggro radius must stay outside the flower court.
+  for(const [,x,z] of arena.foes)assert.ok(Math.hypot(x-fx,z-fz)>6.8+8.35+1.65)
   function disk(x:number,z:number,r:number){
     const y=land.ground(x,z)
     assert.ok(y>land.water)
