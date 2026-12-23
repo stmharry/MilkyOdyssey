@@ -1,3 +1,5 @@
+import { CanopyShade } from './canopyShade.ts'
+import { sunward } from './skyline.ts'
 import { drawPatches } from './visibility.ts'
 import { terrainPatches } from './terrain-detail.ts'
 import * as T from 'three'
@@ -27,7 +29,7 @@ export function groundColor(land:Land, climate:Climate,x:number,y:number,z:numbe
   if(land.id===0&&ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
   return paint
 }
-export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>number) {
+export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>number,clock:T.IUniform<number>,evening:T.IUniform<number>) {
   const builder=new MeshBuilder()
   const count=172, range=62
   for(let j=0;j<=count;j++)for(let i=0;i<=count;i++) {
@@ -38,7 +40,7 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
       builder.quad(k-count-2,k-count-1,k,k-1)
     }
   }
-  const geo=builder.geometry()
+  const geo=builder.geometry(),shade=new CanopyShade(geo,count,range,sunward)
   const layers=new Float32Array(2*geo.attributes.position.count)
   const pos=geo.attributes.position
   for(let i=0;i<pos.count;i++){
@@ -52,14 +54,15 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       table:{value:noiseAtlas()},soilMap:{value:pigment.loam},leafMap:{value:pigment.grass},cliffMap:{value:pigment.slate},
-      occlusion:{value:contacts.map},
+      occlusion:{value:contacts.map},clock,evening,
     })
-    shader.vertexShader='varying vec3 soil,soilN;attribute vec2 layer; varying vec2 surfaceLayer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='varying vec3 soil,soilN;attribute vec2 layer,cover; varying vec2 surfaceLayer,treeShadow;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      soil=position;soilN=normal;surfaceLayer=layer;`)
+      soil=position;soilN=normal;surfaceLayer=layer;treeShadow=cover;`)
     shader.fragmentShader=relief+`
       uniform sampler2D table,soilMap,leafMap,occlusion,cliffMap;
-      varying vec3 soil,soilN;varying vec2 surfaceLayer;
+      uniform float clock,evening;
+      varying vec3 soil,soilN;varying vec2 surfaceLayer,treeShadow;
     `+shader.fragmentShader
       .replace('#include <color_fragment>',`
       #include <color_fragment>
@@ -99,6 +102,17 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
         terrain=mix(terrain,mineral,outcrop*(1.-terrace*.607));
         facets=mix(facets,lines*.103,outcrop);
       }
+      // The same broad shade follows the slopes past the depth map edge.
+      // Ripples of direct light pass through the windward side of a canopy.
+      float sunShade=treeShadow.y*(1.-.81*evening);
+      float mottled=0.;
+      if(sunShade>.002){
+        float wind=sin(groundUV.x*.79+groundUV.y*.3-clock*1.77);
+        float spray=texture2D(table,groundUV*.184+.037*low.rb-vec2(.0081,.003)*wind).g;
+        mottled=smoothstep(.32,.679,spray+.46*(grit.b-.5));
+      }
+      float shade=.44*treeShadow.x+sunShade*(.26+.36*mottled);
+      terrain*=mix(vec3(1.),vec3(.194,.369,.627),min(shade,.946));
       diffuseColor.rgb=terrain;
       `)
       .replace('#include <normal_fragment_maps>',`
@@ -127,5 +141,5 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
   const mesh=new T.Mesh(geo,mat)
   mesh.name='White River terraces'
   mesh.receiveShadow=true
-  return drawPatches(mesh,terrainPatches(geo,count),()=>14+quality()*7)
+  return {ground:drawPatches(mesh,terrainPatches(geo,count),()=>14+quality()*7),shade}
 }

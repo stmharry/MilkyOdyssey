@@ -28,7 +28,7 @@ export interface Climate {
 }
 export const spring:Climate={
   top:0x236293,sky:0x76c4d4,haze:0xffe1ae,sun:0xffdfa8,
-  zenith:0xa2d1ef,bounce:0xefad89,intensity:3.51,ambient:1.46,fog:0x9cc7d0,
+  zenith:0x9acdf5,bounce:0xe29876,intensity:4.33,ambient:1.188,fog:0x91bbc4,
   stone:0x797f82,high:0x718ba7,low:0x215653,grass:0x56904c,grassTip:0xcbd960,road:0xc39564,
   water:0x99d8d2,foam:0xfffee7,cloud:0xfff9ea,snowline:19,
 }

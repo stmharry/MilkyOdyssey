@@ -1,3 +1,4 @@
+import type { CanopyShade } from './canopyShade.ts'
 import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface, type GroundContacts } from './pigment.ts'
@@ -30,31 +31,51 @@ function blades() {
   return geo
 }
 
+// The same wind fronts cross the grass, fern tips and wildflowers. The
+// circle of flattened blades follows feet and drops away during a leap.
+const breeze=`
+  uniform float uTime;
+  uniform vec3 uHero;
+  vec2 meadowWind(vec3 p){
+    float a=p.x*.79+p.y*2.+p.z*.3-uTime*1.77;
+    float sweep=.69+.31*sin(.188*p.x+.075*p.z-.956*uTime);
+    return vec2((.22+.49*sin(a)+.15*sin(p.z*1.82-uTime*2.15))*sweep,
+      .19*sin(a-.69)+.091*cos(p.x*1.07-.74*uTime));
+  }
+  vec3 part(vec3 root){
+    vec2 d=root.xz-uHero.xz;
+    float fall=max(0.,abs(root.y-uHero.y)-.434);
+    float reach=sqrt(dot(d,d)+fall*fall*2.15);
+    float squash=1.-smoothstep(.22,1.21,reach);
+    return vec3(d/(reach+.12)*squash*.46,squash);
+  }
+`
+
 function vergeMaterial(time:{value:number},hero:{value:T.Vector3}) {
   const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   m.onBeforeCompile=shader=>{
     shader.uniforms.uTime=time
     shader.uniforms.uHero=hero
-    shader.vertexShader=`
-      uniform float uTime;
-      uniform vec3 uHero;
+    shader.vertexShader=breeze+`
       attribute vec4 root;
       attribute vec4 tint;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float cosine=cos(tint.w),sine=sin(tint.w);
-      vec2 d=root.xz-uHero.xz;
-      float reach=length(d);
-      float squash=1.-smoothstep(.22,1.21,reach);
-      float bend=sin(root.x*.79+root.y*2.+root.z*.3-uTime*1.77)*.37+sin(root.z*1.82-uTime*2.15)*.14;
-      vec2 push=d/(reach+.12)*squash*.46;
+      vec3 press=part(root.xyz);
+      vec2 wind=meadowWind(root.xyz);
+      float flex=position.y*position.y;
       transformed.xz=mat2(cosine,-sine,sine,cosine)*position.xz;
-      transformed.y*=root.w*(1.-.57*squash);
-      transformed.xz+=position.y*position.y*(push+vec2(.47,.16)*(bend+.25)*root.w);
+      transformed.y*=root.w*(1.-.57*press.z);
+      vec2 lean=press.xy+.57*wind*root.w;
+      vec2 curve=transformed.xz+lean;
+      transformed.xz+=flex*lean;
       transformed+=root.xyz;
-      vColor.rgb*=tint.rgb;
-      vColor.rgb*=vec3(.83,.97,.73);
-      vColor.rgb+=vec3(.077,.031,.01)*position.y*position.y;
+      // Blend the blade normal into the ground at the roots, then expose
+      // the folded tip to the sun as each wave bends through the hillside.
+      vNormal=normalize(normalMatrix*vec3(curve.x,1.,curve.y+wind.x*.36));
+      vColor.rgb*=tint.rgb*mix(vec3(.526,.742,.68),vec3(1.,1.05,.712),position.y);
+      vColor.rgb+=vec3(.094,.066,.012)*flex*(.79+.69*wind.x);
     `)
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
@@ -63,7 +84,29 @@ function vergeMaterial(time:{value:number},hero:{value:T.Vector3}) {
   return m
 }
 
-function flowers(x:number,y:number,z:number,flowers:MeshBuilder,seed:number,theme:number) {
+function undergrowth(time:T.IUniform<number>,hero:T.IUniform<T.Vector3>){
+  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uTime=time
+    shader.uniforms.uHero=hero
+    shader.vertexShader=breeze+'attribute vec4 sprout;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 press=part(sprout.xyz);
+        vec2 wind=meadowWind(sprout.xyz);
+        transformed.xz+=sprout.w*(.66*press.xy+.31*wind);
+        transformed.y-=sprout.w*.35*press.z;
+      `)
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        normal=normalize(.49*normal*faceDirection+.16*normal+.681*viewMatrix[1].xyz);
+      `)
+  }
+  return m
+}
+
+function flowers(x:number,y:number,z:number,flowers:MeshBuilder,flex:number[],seed:number,theme:number) {
   const r=random(seed),color=[0xfff6d3,0xffc13b,0xaaa7ff,0xff7265,0xffedb7][theme]
   for(let j=0;j<r(2,6);j++){
     const a=r(0,TAU),d=r(.02,.36), h=r(.22,.58)
@@ -82,21 +125,27 @@ function flowers(x:number,y:number,z:number,flowers:MeshBuilder,seed:number,them
       flowers.vertex(tx+ox,y+h+l*.42+oz*.4,tz+oz,color)
       flowers.indices.push(n+3,n+4+(k+1)%steps,n+4+k)
     }
+    // All petals of one flower move together with the top of its stem.
+    for(let i=0;i<4+steps;i++)flex.push(x,y,z,i<2?0:h*h*1.855)
   }
 }
 
-function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,seed:number,c:Climate) {
+function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,flex:number[],seed:number,c:Climate) {
   const r=random(seed)
   for(let j=0;j<10;j++){
     const a=j*2.4+r(-.22,.22),dx=Math.sin(a),dz=Math.cos(a)
-    const w=size*r(.027,.077),l=size*r(.32,.83),h=size*r(.28,.68)
+    const w=size*r(.017,.05),l=size*r(.327,.89),h=size*r(.32,.746)
     const n=fern.positions.length/3
     for(let k=0;k<=3;k++){
       const d=k/3
-      const wid=w*Math.sin(Math.PI*d)+.001
-      const color=tint(c.grass,k*.29+.42).lerp(new T.Color(c.grassTip),d*.35)
-      for(const sign of [-1,1])fern.vertex(x+dx*d*l+dz*wid*sign,
-        y+h*Math.sin(2.14*d)-.08,z+dz*d*l-dx*wid*sign,color)
+      const wid=w*Math.sin(Math.PI*d)+.001,turn=Math.sin(a*2.4)*d*d*.142
+      for(const sign of [-1,1]){
+        const color=tint(c.grass,k*.328+.286+sign*.046).lerp(new T.Color(c.grassTip),d*d*.52)
+        const drift=wid*sign+turn
+        fern.vertex(x+dx*d*l+dz*drift,y+h*Math.sin(2.384*d)+d*d*.029*sign-.087,
+          z+dz*d*l-dx*drift,color)
+        flex.push(x,y,z,d*d*h)
+      }
       if(k)fern.quad(n+2*k-2,n+2*k-1,n+2*k+1,n+2*k)
     }
   }
@@ -104,17 +153,16 @@ function frond(x:number,y:number,z:number,size:number,fern:MeshBuilder,seed:numb
 
 export class Meadow {
   root=new T.Group()
-  time={value:0}
   hero={value:new T.Vector3()}
   tiles:{origin:T.Vector3;grass:T.Mesh<T.InstancedBufferGeometry>;count:number;detail?:T.Mesh;far:boolean}[]=[]
-  constructor(land:Land,c:Climate) {
+  constructor(land:Land,c:Climate,readonly time:T.IUniform<number>,canopy:CanopyShade) {
     const r=random(land.seed*196)
     const blade=blades(),mat=vergeMaterial(this.time,this.hero)
-    const detailMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+    const detailMat=undergrowth(time,this.hero)
     const shade=new T.Color(),tip=new T.Color(c.grassTip)
     const width=12
     for(let ix=-4;ix<4;ix++)for(let iz=-4;iz<4;iz++) {
-      const roots:number[]=[],colors:number[]=[],builder=new MeshBuilder()
+      const roots:number[]=[],colors:number[]=[],flex:number[]=[],builder=new MeshBuilder()
       const ox=(ix+.5)*width, oz=(iz+.5)*width
       if(Math.hypot(ox,oz)>land.limit+7)continue
       const lusher=land.id!==2 && land.id!==5
@@ -133,11 +181,16 @@ export class Meadow {
         roots.push(x,y-.056,z,height)
         shade.set(c.grass).lerp(tip,clamp(.28+noise(.139*x,.139*z)*.27+patch*.22+r(-.12,.12)))
           .multiplyScalar(r(.78,1.12))
-        colors.push(shade.r,shade.g,shade.b,r(0,TAU))
+        const cover=canopy.sample(x,z,0)*.42+canopy.sample(x,z,1)*.38
+        colors.push(shade.r*(1.-.81*cover),shade.g*(1.-.71*cover),shade.b*(1.-.355*cover),r(0,TAU))
+        const start=builder.colors.length
         if(k%18===0 && noise(x*.24+31,z*.24+14)>.18 && lusher) {
           const type=Math.floor(clamp(.5+noise(x*.137,z*.137)*.56,0,.999)*5)
-          flowers(x,y,z,builder,k+ix*99+iz*566,type)
-        } else if(k%83===0 && patch>.05 && Math.hypot(x-land.spawn.x,z-land.spawn.z)>4.1)frond(x,y,z,r(.6,1.22),builder,k+ix*56,c)
+          flowers(x,y,z,builder,flex,k+ix*99+iz*566,type)
+        } else if(k%83===0 && patch>.05 && Math.hypot(x-land.spawn.x,z-land.spawn.z)>4.1)frond(x,y,z,r(.6,1.22),builder,flex,k+ix*56,c)
+        for(let p=start;p<builder.colors.length;p+=3){
+          builder.colors[p]*=1-.72*cover;builder.colors[p+1]*=1-.59*cover;builder.colors[p+2]*=1-.279*cover
+        }
       }
       if(!roots.length)continue
       const geo=new T.InstancedBufferGeometry()
@@ -155,7 +208,11 @@ export class Meadow {
       grass.receiveShadow=true
       this.root.add(grass)
       const detail=builder.positions.length?builder.mesh(detailMat,false):undefined
-      if(detail){detail.receiveShadow=true;this.root.add(detail)}
+      if(detail){
+        detail.geometry.setAttribute('sprout',new T.Float32BufferAttribute(flex,4))
+        detail.geometry.boundingSphere!.radius+=.54
+        detail.receiveShadow=true;this.root.add(detail)
+      }
       this.tiles.push({origin,grass,count:roots.length/4,detail,far:false})
     }
     blade.dispose()

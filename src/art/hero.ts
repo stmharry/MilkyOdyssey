@@ -55,17 +55,43 @@ const skinShader = (pink:boolean, contacts:T.Vector3[]) => {
         float chin=smoothstep(.15,.325,p.z)*(1.-smoothstep(.015,.144,abs(p.y-1.946)));
         diffuseColor.rgb*=1.-.22*socket-.196*chin;
       `)
+      // Read the primary light after Three has applied its depth test.
+      // A bent wrist should not glow through the shadow of the torso.
+      .replace('#include <lights_fragment_begin>',`
+        vec3 primaryLight=vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+          primaryLight=directionalLights[0].color;
+        #endif
+      `+T.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= .*vDirectionalShadowCoord.*;/,`
+        $&
+        #if UNROLLED_LOOP_INDEX == 0
+          primaryLight=mix(primaryLight,directLight.color,.838);
+        #endif`))
       .replace('#include <opaque_fragment>',`
-        float edgeLight = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
-        float bounce = saturate(dot(normal,vec3(-.38,.721,.576))*.65+.35);
-        vec3 glaze = ${pink?'vec3(1.,.899,.92)':'vec3(1.,.92,.723)'};
-        outgoingLight += edgeLight*(.043+.115*bounce)*glaze;
-        outgoingLight += diffuseColor.rgb*(.13+.134*bounce)*glaze;
+        // Soft forward scattering across the thin outline. Both the highlight
+        // and the wide lobe on the cheek belong to the sky, so a camera orbit
+        // moves them across the skin even when the rig is still.
+        vec3 facing=normalize(vViewPosition);
+        float contour=1.-saturate(dot(normal,facing));
+        float edgeLight=contour*contour;
+        float sky=saturate(.52+.48*dot(normal,viewMatrix[1].xyz));
+        vec3 glaze = ${pink?'vec3(1.,.87,.935)':'vec3(1.,.911,.659)'};
+        vec3 lightWrap=vec3(0.);
+        #if NUM_DIR_LIGHTS > 0
+          vec3 ray=directionalLights[0].direction;
+          vec3 source=primaryLight;
+          float transmit=smoothstep(-.47,.6,dot(normal,ray));
+          float behind=smoothstep(-.4,.81,-dot(facing,ray));
+          lightWrap=min(source*.318,vec3(1.14))*transmit*(.143+.395*behind);
+        #endif
+        outgoingLight*=mix(vec3(.805,.676,.568),vec3(1.043,1.044,1.03),sky);
+        outgoingLight+=diffuseColor.rgb*(.113+.21*sky*sky)*glaze;
+        outgoingLight+=edgeLight*((.022+.045*sky)*glaze+lightWrap*(.54+.46*glaze));
         float shade=occlusion(contact[0]+vViewPosition,normal,.177)
           +occlusion(contact[1]+vViewPosition,normal,.153)
           +occlusion(contact[2]+vViewPosition,normal,.16)
           +occlusion(contact[3]+vViewPosition,normal,.153);
-        outgoingLight *= 1.-min(.53,.54*shade);
+        outgoingLight*=1.-min(.6,.62*shade)*vec3(.87,1.,1.);
         float depth=1.-smoothstep(.001,.165,abs(p.y-1.904));
         outgoingLight*=1.-.161*depth*smoothstep(.18,.39,p.z);
         #include <opaque_fragment>`)

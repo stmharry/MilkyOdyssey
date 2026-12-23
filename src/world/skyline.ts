@@ -3,7 +3,7 @@ import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { fbm, mix, noise, random, smooth, TAU } from '../engine/math.ts'
 import { MeshBuilder } from '../art/mesh.ts'
-import { pigment } from './pigment.ts'
+import { pigment, relief } from './pigment.ts'
 
 export const sunward=new T.Vector3(.498,.286,-.938).normalize()
 const {sin,cos,abs}=Math
@@ -46,7 +46,7 @@ export function ranges(seed:number,map:T.Texture,evening={value:0}) {
         p=position;face=normal;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:relief+`
       varying vec3 p,face,env;
       uniform vec3 sunward;
       uniform vec2 wind;
@@ -56,29 +56,33 @@ export function ranges(seed:number,map:T.Texture,evening={value:0}) {
         vec3 d=normalize(p-cameraPosition);
         vec3 normal=normalize(mix(face,normalize(cross(dFdx(p),dFdy(p))),.31));
         // Long downhill fractures cross the tilted beds of the slate.
-        vec2 cliff=vec2(p.x+.61*p.z,p.y-.24*p.x+.17*p.z);
-        vec4 geo=texture2D(atlas,cliff*vec2(.009,.005));
-        vec4 veins=texture2D(atlas,(cliff+vec2(.23*p.y,-.45*p.z))*vec2(.043,.009)+.029*geo.r);
-        float seam=texture2D(granite,cliff*vec2(.019,.068)+.034*geo.r).g-.432;
+        vec2 cliff=vec2(p.x+.61*p.z+.317*p.y,p.y-.24*p.x+.17*p.z);
+        vec4 geo=texture2D(atlas,cliff*vec2(.014,.009));
+        vec2 beds=p.xy+vec2(-.62,.51)*p.z+vec2(.586*p.y,.173*p.x);
+        vec4 veins=texture2D(atlas,beds*vec2(.052,.027)+.072*geo.rg);
+        float slab=texture2D(granite,cliff*vec2(.037,.023)+.016*geo.gb).g-.432;
+        float scree=texture2D(granite,beds*vec2(.064,.071)+.014*veins.gr).g-.432;
         float cut=veins.g-.5;
-        float grit=.31*cut+.22*(geo.r-.5)+.93*seam;
+        float seam=.74*slab+.72*scree;
+        normal=emboss(normal,p,seam*.49+.123*veins.r+.026*geo.b);
+        float grit=.351*cut+.296*(geo.r-.5)+.206*(geo.b-.5)+1.364*seam;
         float warmth=max(0.,dot(d,sunward));
         float afternoon=pow(warmth,10.);
         // Wrap the low light around the exposed shoulders. The narrow
         // gullies cut into the mesh also hold their shadow in backlight.
         float sun=dot(normal,sunward)+grit+.16*env.y;
         float lit=smoothstep(-.36,.16,sun)*(.71+.29*clamp(sun,0.,1.));
-        float exposure=clamp(.85+.27*env.y+.36*normal.y+.53*grit,.47,1.23);
+        float exposure=clamp(.797+.25*env.y+.365*normal.y+.68*grit,.441,1.217);
         vec3 dark=mix(vec3(.072,.213,.253),vec3(.205,.28,.403),env.z);
-        vec3 glow=mix(vec3(.421,.522,.398),vec3(.899,.62,.392),env.z);
+        vec3 glow=mix(vec3(.421,.522,.398),vec3(.818,.606,.416),env.z);
         vec3 rock=mix(dark,glow,lit)*exposure;
         // Leave steep faces bare between snowfields, with ribbons of
         // drift following the broken ledges below the snow line.
         float level=env.x+.053*normal.y+.044*(geo.g-.5)+.034*cut+.08*seam;
-        float ice=smoothstep(.235,.277,level)*smoothstep(.105,.422,normal.y+grit);
+        float ice=smoothstep(.237,.283,level)*smoothstep(.129,.673,normal.y+grit+.58*(veins.b-.42));
         vec3 snow=mix(vec3(.566,.716,.86),vec3(1.,.929,.762),lit);
         rock=mix(rock,snow*(.82+.21*exposure),ice);
-        float aerial=.186+.236*env.z+.331*(1.-smoothstep(.01,.31,env.x))-.137*ice;
+        float aerial=.237+.19*env.z+.338*(1.-smoothstep(.01,.33,env.x))-.166*ice;
         vec3 haze=mix(vec3(.541,.741,.827),vec3(1.,.816,.614),afternoon*.86);
         vec3 col=mix(rock,haze,aerial);
         // Thin, broken banks at distinct heights between the three ridges.
@@ -86,7 +90,7 @@ export function ranges(seed:number,map:T.Texture,evening={value:0}) {
         float drift=p.y-(3.+env.z*(10.+20.*env.z))-plume.g*9.;
         float veil=(1.-smoothstep(0.,5.+6.*env.z,abs(drift)))*smoothstep(.32,.67,plume.r);
         vec3 mist=mix(haze,vec3(.998,.979,.875),.37+afternoon*.27);
-        col=mix(col,mist,veil*.78);
+        col=mix(col,mist,veil*.784);
         col+=vec3(.26,.146,.055)*pow(warmth,34.);
         vec3 night=col*vec3(.271,.342,.566)+vec3(.036,.041,.109);
         col=mix(col,night+vec3(.045,.064,.084)*ice,evening);
@@ -96,7 +100,7 @@ export function ranges(seed:number,map:T.Texture,evening={value:0}) {
   const mesh=new MeshBuilder()
   // Distance bands model a pine ridge, a hanging valley and the snows above.
   for(let layer=0;layer<3;layer++){
-    const n=[276,426,918][layer],count=[6,8,11][layer]
+    const n=[276,426,1256][layer],count=[6,8,11][layer]
     const offset=mesh.positions.length/3
     const seedOffset=(seed%997)*.023+layer*41
     const scale=[83,139,226][layer]
@@ -105,24 +109,23 @@ export function ranges(seed:number,map:T.Texture,evening={value:0}) {
       const a=TAU*i/n-Math.PI
       const x=sin(a),z=-cos(a)
       const hill=.078+.088*noise(x*4+seedOffset,z*5)+.047*fbm(x*17,z*17+seedOffset,3)
-      const crest=layer===2?crown(a)+.021*fbm(x*28,z*28,3)
+      const crest=layer===2?crown(a)+.035*fbm(x*28,z*28,3)+.013*noise(x*87+7,z*87)+.0065*noise(x*163+1,z*163)
         :layer===1?.152+.24*hill+.071*fbm(x*9,z*9+seedOffset,3):.109+hill*.53
-      const bend=noise(x*3.66+seedOffset,z*3.4)*.039
-      const axis=scale*(1+.124*noise(x*5+seedOffset,z*5))
-      const fold=noise(x*12+seedOffset,z*12)
+      const broad=noise(x*3.7+seedOffset,z*3.7)
       for(let j=0;j<=count;j++){
-        const t=j/count,k=1-t
-        // Carry each buttress down the wall. Narrow cuts fork off its
-        // flanks, deepening in the middle and opening out into scree.
-        const spur=noise(x*17+seedOffset+.58*k,z*17-.76*k)
-        const joint=fbm(x*34+seedOffset+k*1.27,z*34+k*1.91,3)
-        const cleft=1-smooth(0,.32,abs(joint))
-        const relief=.7*spur+.3*fold-.45*cleft
-        const wall=t*k
-        const angle=a+k*bend
-        const radius=axis*(.63+.37*t+.17*wall-(.028+.19*wall)*relief)
-        const alt=mix(-.117,crest,t)+wall*(.056*relief+.035*joint)-.008*t*cleft
-        const px=radius*sin(angle),pz=-radius*cos(angle)
+        const t=j/count
+        // Lay out the faces in bearing and rise over run. Evaluate depth
+        // at that elevation rather than extruding the skyline downwards.
+        const alt=mix(-.079,crest,t*(1.+.211*(1.-t)))
+        const u=alt+.09,drift=noise(9*x+seedOffset+u*3.77,9*z+u*5.24)
+        const dx=x+.47*u+.031*drift,dz=z-.27*u+.049*drift
+        const basin=noise(dx*6.65+seedOffset+u*1.69,dz*6.65-u*2.59)
+        const rock=noise(dx*15.76+seedOffset-u*1.03,dz*15.76+u*11.74)
+        const vein=noise(dx*37.48+seedOffset+u*32.51,dz*37.48-u*24.33)
+        const relief=.82*basin+.41*rock+.16*vein
+        const spur=abs(rock)+.46*abs(vein)
+        const radius=scale*(.675+.798*alt+.079*broad-.105*relief+.043*(spur-.65))
+        const px=radius*x,pz=radius*z
         const y=radius*alt
         const k0=mesh.positions.length/3
         mesh.vertex(px,y,pz,tempColor.setRGB(alt,relief,layer*.5))

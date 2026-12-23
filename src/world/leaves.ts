@@ -214,6 +214,7 @@ export class Sprays {
       shader.vertexShader=`
         uniform vec3 sunward;
         varying vec3 vein;
+        varying vec2 screenPos;
       `+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         // Keep projection affine across the diagonal shared by both triangles.
@@ -221,15 +222,22 @@ export class Sprays {
         float transmitted=max(0.,dot(normalize(position-cameraPosition),sunward));
         vein=vec3(dot(n,sunward),transmitted*transmitted,n.y);
       `)
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        screenPos=gl_Position.xy;
+      `)
       bend(shader,clock)
-      shader.fragmentShader='varying vec3 vein;\n'+shader.fragmentShader
+      shader.fragmentShader='varying vec3 vein;varying vec2 screenPos;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           vec4 cutout=texture2D(map,vMapUv);
           // Card corners several metres from their trunks can cross
           // a free camera. Dissolve the near part in depth, leaving
           // the far canopy whole behind the player.
           float depth=1./max(gl_FragCoord.w,.0001);
-          float opacity=smoothstep(5.78,6.88,depth);
+          vec2 aim=screenPos*gl_FragCoord.w*vec2(1.76,1.)+vec2(0.,.151);
+          float outer=smoothstep(.189,.42,dot(aim,aim));
+          float clearance=mix(5.99,2.75,outer);
+          float opacity=smoothstep(clearance,clearance+.633,depth);
           if(opacity<1.&&opacity<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
           diffuseColor.a*=cutout.a;
         `)

@@ -35,13 +35,15 @@ export class Landscape {
     scene.add(this.root)
     this.air=new Atmosphere(scene,climate,l.seed,small)
     const reflected=new MeshBuilder()
-    this.meadow=new Meadow(l,climate)
+    const time={value:0}
     this.wildlife=new Wildlife(l,climate)
     this.root.add(this.wildlife.root)
     const detail=()=>this.quality
-    const ground=earth(l,climate,this.contacts,detail)
-    this.root.add(ground,this.meadow.root,
-      groundDetails(l,climate,this.walls,this.contacts,detail),grove(l,climate,this.walls,this.meadow.time,reflected,detail))
+    const {ground,shade}=earth(l,climate,this.contacts,detail,time,this.air.evening)
+    const stones=groundDetails(l,climate,this.walls,this.contacts,detail)
+    const trees=grove(l,climate,this.walls,time,reflected,detail,shade)
+    this.meadow=new Meadow(l,climate,time,shade)
+    this.root.add(ground,this.meadow.root,stones,trees)
     if(l.id===0)this.add(bellSquare(l,this.walls))
     for(const [i,lot] of l.lots.entries()){
       const prop=structure(lot.type,lot.roof,l.seed+i)

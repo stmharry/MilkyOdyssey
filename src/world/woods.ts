@@ -1,3 +1,4 @@
+import type { CanopyShade } from './canopyShade.ts'
 import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface } from './pigment.ts'
@@ -9,7 +10,7 @@ import type { Land, Wall } from './valley.ts'
 import { BlossomFall } from './petalDrift.ts'
 import { Sprays } from './leaves.ts'
 
-export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder,quality:()=>number) {
+export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder,quality:()=>number,shade:CanopyShade) {
   const root = new T.Group(),r=random(land.seed+444)
   const branches=new MeshBuilder(),canopy=new Sprays(),conifers=new Sprays()
   const limbs=new PatchBuilder(branches,5)
@@ -60,6 +61,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       const d=(i===8?.062:r(.245,.418))*(1-(i%4)*.063)
       const elevation=.84-d*.798+i*.009+r(-.032,.065)
       const tx=x+dx*h*d+lean*.702,ty=y+h*elevation,tz=z+dz*h*d
+      shade.crown(tx,ty,tz,h*.297,i===8?.61:.48)
       const fork=trunk[i<3?3:i<6?4:5]
       const w=width*r(.32,.61)*(1-i*.024)
       const arm:Point=[mix(fork[0],tx,.336)+weight*.14,mix(fork[1],ty,.42),mix(fork[2],tz,.267)]
@@ -110,6 +112,8 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     const steep=Math.abs(land.ground(x+.32,z)-land.ground(x-.32,z))+Math.abs(land.ground(x,z+.32)-land.ground(x,z-.32))>.69
     if(far&&steep)branches.pillar([x,y+h*.09,z],h*.024,h*.014,h*.694,bark,4)
     if(!far){
+      shade.crown(x,y+.407*h,z,w*.923,.668)
+      shade.crown(x,y+.722*h,z,w*.599,.558)
       branches.pillar([x,y+h*.24,z],h*.031,h*.009,h*.71,bark,6)
       walls.push({x,z,y:y+h*.37,width:h*.079,height:h*.86,depth:h*.079,round:true})
     }
