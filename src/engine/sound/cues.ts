@@ -4,6 +4,7 @@ import type { Note } from './synth.ts'
 
 export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
+  'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
 
 // The bright partials die first, leaving a warmer bronze tail.
@@ -72,6 +73,33 @@ export function effect(cue: Cue, note: Note) {
         note('noise', 415, .92, .404, { end: 89, delay: .048 })
         note('noise', 3400, .56, .139, { delay: .082, end: 870 })
       }
+      break
+    case 'windArc':
+      // Air brightens at the crest, then crosses the falling rasp of the blade.
+      note('noise', 910, .136, .157, { attack: .061, end: 3680, slide: .081, pan: -.16 })
+      note('bow', 574, .154, .081, { delay: .022, attack: .046, end: 337 })
+      note('noise', 3680, .149, .132, { delay: .078, attack: .022, end: 770, pan: .16 })
+      break
+    case 'windLine':
+      // A shaft flexes up to pitch in one taut, narrow whistle.
+      note('wood', 631, .146, .119, { attack: .042, end: 1230, slide: .074 })
+      note('noise', 1590, .14, .166, { attack: .055, end: 4290, slide: .081, q: 2.4 })
+      break
+    case 'windWell':
+      // The drumhead sinks, then springs back through a hollow wash.
+      note('skin', 411, .15, .143, { attack: .012, end: 239, slide: .071 })
+      note('noise', 1510, .236, .138, { attack: .081, end: 520, q: 1.7 })
+      note('skin', 239, .158, .105, { delay: .085, attack: .043, end: 411, slide: .092 })
+      break
+    case 'windEcho':
+      // Let the primary impact pass before two falling, muted plucks.
+      note('silk', 1190, .081, .137, { delay: .105, attack: .006, end: 852, slide: .033, pan: .13 })
+      note('silk', 841, .094, .109, { delay: .218, attack: .006, end: 602, slide: .038, pan: -.13 })
+      break
+    case 'evade':
+      // One dry rim tap. The short metal overtone shares the wood's onset.
+      note('wood', 1010, .061, .135, { attack: .001, end: 734, slide: .012 })
+      note('skin', 2550, .027, .047, { attack: .001 })
       break
     case 'guard':
     case 'perfect':
