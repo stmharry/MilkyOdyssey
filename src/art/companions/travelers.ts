@@ -102,15 +102,28 @@ function mitten(r:Rig,s:number,shoulder:Point,wrist:Point,width:number,cloth:num
   return hand
 }
 
-/** A curious appraiser. The ears turn first, then the coat tips over one boot. */
+/** One ear takes the offer seriously. The smirk arrives a beat late. */
 export function mouseArt():Actor {
   const r=new Rig('mouse',.423,.963)
-  const fur=0xd79454, rose=0xee9777, plum=0x6c214b
+  const fur=0xda985a, rose=0xe89172, plum=0x6c214b
   const coat=r.positions.length
+  const body=r.bind!(0,0)[0]
+  r.at(r.head)
+  const head=r.bind!(0,0)[0]
+  // Share the neckline so a deep lean never exposes a separate chin ball.
+  r.bind=y=>[body,head,smooth(.827,1.16,y)]
+  const cloth=wash(plum,0xb84249,.32,.605),skin=wash(fur,0xffda8c,1.04,.57)
   r.lathe([[.207,.04],[.279,.363,.351],[.51,.478,.439],
-    [.743,.446,.411],[.934,.379,.355],[1.091,.311],[1.122,.035]],
-    wash(plum,0xb84249,.32,.605),20)
+    [.743,.469,.429,.012],[.951,.445,.412,.034],
+    [1.035,.443,.407,.044],[1.048,.441,.406,.045],
+    [1.181,.441,.413,.06],[1.31,.419,.375,.061],
+    [1.46,.355,.319,.037],[1.578,.242,.217,.018],[1.65,.001,.001,.012]],
+    (x,y)=>y<1.042?cloth(x,y):skin(x,y),24)
   r.coat(coat,'cloth')
+  let collar=coat
+  while(r.positions[collar+1]<1.042)collar+=3
+  r.coat(collar,'fur')
+  r.at(r.body)
   const pack=r.positions.length
   r.lathe([[.456,.479,.439],[.527,.487,.45],[.558,.485,.448]],leather,20,1)
   r.oval([0,.731,-.342],[.354,.324,.245],0x995031,undefined,14)
@@ -126,19 +139,23 @@ export function mouseArt():Actor {
   r.coat(buckle,'brass')
   r.prop(pack)
 
-  let inspect=0
+  let listen=0,inspect=0,squint=0,deal=0
   r.motion(({t,step,run,talk,air,action,charge})=>{
     const still=(1-run)*(1-air)*(1-action)*(1-charge)
-    inspect=still*(.5+.5*sin(2.17*t))**3
-    r.body.position.x=.091*inspect+.044*run*sin(step)
-    r.body.rotation.z-=.091*inspect
-    r.body.rotation.x+=.131*inspect
-    r.head.rotation.z+=.071+.09*talk-.135*inspect
-    r.head.rotation.y+=.16*sin(2.17*t+.34)*still
-    r.head.rotation.x+=.09*inspect
+    const beat=t%3.72
+    listen=still*smooth(0,.18,beat)*(1-smooth(.98,1.32,beat))
+    inspect=still*smooth(.27,.59,beat)*(1-smooth(1.14,1.55,beat))
+    squint=still*smooth(.34,.49,beat)*(1-smooth(1.32,1.46,beat))
+    deal=still*smooth(.7,.87,beat)*(1-smooth(1.59,2.01,beat))
+    r.body.position.x=.112*inspect+.073*run*sin(step)
+    r.body.rotation.z-=.113*inspect+.10*run*sin(step)
+    r.body.rotation.x+=.193*inspect
+    r.head.rotation.z+=.051+.08*talk-.201*inspect+.097*deal
+    r.head.rotation.y+=.195*listen-.085*deal
+    r.head.rotation.x+=.123*inspect-.137*deal
   })
   for(const s of sides) {
-    const x=s*.207
+    const x=s*.235
     const foot=plantedPaw(r,'boot.'+s,[x,.097,0],.372)
     const leg=r.positions.length
     r.lathe([[.064,.083,.083,0,x],[.162,.121,.11,0,x],
@@ -167,31 +184,35 @@ export function mouseArt():Actor {
       r.coat(lens,'glass')
       r.prop(handle)
     }
-    const elbow=hand.parent!
-    r.motion(({t,talk,action})=>{
-      const offer=.72+.26*talk+.16*sin(3*t)-.45*inspect
-      elbow.rotation.x-=(s>0 ? .25+.77*inspect : offer)*(1-action)
-      hand.rotation.x+=s>0 ? .15+.44*inspect : .51
+    const elbow=hand.parent!,arm=elbow.parent!
+    r.motion(({run,step,talk,action,air})=>{
+      const pose=s>0 ? .12+1.11*inspect : 1.63+.32*listen-.26*talk
+      const rest=(1-action)*(1-air)*(1-run)
+      elbow.rotation.x-=pose*rest
+      elbow.rotation.y=-s*(.45*run*(1-s*cos(step))+.18*rest)
+      if(s>0) {
+        // Angle the lens past the cheek, including on the inward arm swing.
+        hand.rotation.x+=(.19+1.21*inspect)*rest
+        hand.rotation.z=-.46*rest-.62*run
+      } else {
+        arm.rotation.x-=.48*rest*(1-talk)
+        hand.rotation.x+=1.4*rest
+      }
     })
-    const ear=r.joint('fan.'+s,[s*.273,1.39,.008])
-    const fan=r.positions.length
-    const bowl=[[.001,-.061],[.156,-.039],[.259,.012],[.293,.083],
-      [.324,.121],[.352,.083],[.358,.017],[.309,-.089],[.19,-.154],[.001,-.18]]
-    r.rings(bowl.length-1,24,(v,_,a)=>{
-      const [radius,depth]=bowl[Math.round(v*(bowl.length-1))]
-      const dx=sin(a)*radius
-      return [s*.483+.936*dx+s*.352*depth,1.566+cos(a)*radius,.031+.936*depth-s*.352*dx]
-    },(_,y,__,v)=>v<.36 ? (y>1.58 ? 0xbc554c : rose) : v<.6 ? 0xffd583 : fur)
-    r.coat(fan,'fur')
-    if(s<0) {
-      const hoop=r.positions.length
-      r.ring([-.735,1.252,.031],.064,.018,gold,[0,-.37,0],12)
-      r.coat(hoop,'brass')
-      r.prop(hoop)
-    }
-    r.motion(({t,run,step,talk})=>{
-      ear.rotation.y=s*(.11*sin(t*2+s)+run*.21*cos(step)+talk*.12+.21*inspect)
-      ear.rotation.z=s*.125*sin(t*3+s)**9+.128*(.5+.5*sin(2.17*t+.59))**4
+    const ear=mouseEar(r,s,fur,rose)
+    const {lid,gaze}=appraisingEye(r,s)
+    r.motion(({t,step,run,talk,air,charge,action,climb})=>{
+      const beat=s*sin(step)
+      const perk=s>0 ? -.71*listen+.36*deal : .44*listen-.49*deal
+      ear.rotation.set(-.39*run-.53*air+.21*inspect,
+        s*(.21+.39*run+.19*beat*run+.49*charge+(s>0 ? .34 : -.26)*listen),
+        s*(perk-.26*action-.31*air+(.34*beat-.31*s)*run*(1-action)+.09*talk+.046*sin(3*t+s)),'ZXY')
+      const blink=1-smooth(.028,.109,Math.abs(t%3.72-2.68))
+      const narrow=s>0 ? .77*squint : .17*listen
+      lid.rotation.set(-.31,s*.51,s*(.065-.18*squint),'YXZ')
+      lid.scale.y=(1-.89*blink)*(1-narrow-.12*action+.13*talk)
+      gaze.position.set(.031*listen-.027*deal-.013*sin(2*t),
+        climb!==undefined ? .017 : -.014*inspect-.008*run+.012*air,0)
     })
   }
   const tail=r.joint('curl',[0,.362,-.245],r.body)
@@ -200,21 +221,63 @@ export function mouseArt():Actor {
     [-.818,.331,-.736],[-.879,.548,-.624],[-.784,.616,-.54],[-.704,.559,-.512]],
     .046,.637,v=>v>.67 ? 0xffbd8f : rose)
   r.motion(({t,step,run})=>{tail.rotation.set(.09,.24*sin(3*t)+run*.15*cos(step),0)})
-  r.at(r.head)
-  r.lathe([[.926,.277,.268],[1.065,.391,.364,.047],[1.216,.427,.407,.072],
-    [1.403,.389,.354,.041],[1.585,.271,.249,.025],[1.659,.001,.001,.014]],
-    wash(fur,0xffd884,1.06,.513),24)
   r.coat(start,'fur')
-  for(const s of sides)brightEye(r,s,'mouse',[s*.193,1.331,.394])
-  const snout=r.positions.length
-  r.oval([0,1.186,.431],[.194,.117,.089],ivory,undefined,14)
-  r.coat(snout,'fur')
-  const nose=r.positions.length
-  r.oval([0,1.232,.514],[.064,.047,.043],0xa13d47)
-  r.oval([.012,1.12,.509],[.036,.035,.019],0xfffbe4,undefined,10)
-  r.coat(nose,'enamel')
-  smile(r,1.15,.517,.107,.009)
+  const jaw=r.joint('mouth',[0,1.16,.476])
+  const line=r.positions.length
+  // Pin both dimples to the cheek as the middle twists and opens.
+  const mouth=r.bind!(0,0)[0],rest=jaw.position.y
+  r.bind=(_,v)=>[mouth,head,(2*v-1)**2]
+  r.rings(12,8,(v,_,a)=>{
+    const x=2*v-1,d=.015*(1-x**8)
+    return [.139*x,1.16+.022*x*x+.01*x+d*cos(a),.476-.024*x*x+d*sin(a)]
+  },ink)
+  r.coat(line,'ink')
+  r.motion(({talk,action})=>{
+    jaw.position.y=rest+.004*deal-.023*talk
+    jaw.rotation.z=.329*deal+.148*action
+    jaw.scale.y=1+1.24*talk
+  })
   return r.finish(.68)
+}
+
+/** The lip stops short of the skull. Only the back of the shell extends
+ * down the diagonal to form the hinge, even when the ear turns edge on. */
+function mouseEar(r:Rig,s:number,fur:number,rose:number) {
+  const ear=r.joint('fan.'+s,[s*.356,1.491,.014])
+  const fan=r.positions.length
+  const bowl=[[0,-.063],[.124,-.039],[.195,.012],[.219,.073],
+    [.241,.096],[.262,.067],[.268,.011],[.23,-.077],[.145,-.119],[0,-.137]]
+  const lining=wash(rose,0xa34441,1.58,.27)
+  r.rings(bowl.length-1,24,(v,_,a)=>{
+    const [radius,z]=bowl[Math.round(v*(bowl.length-1))]
+    const dx=sin(a)*radius,dy=cos(a)*radius
+    const root=smooth(.095,.225,-s*.805*dx-.593*dy)*smooth(.48,.78,v)
+    return [s*(.59-.147*root)+dx,1.664+dy-.11*root,.014+z+.055*root]
+  },(x,y,_,v)=>v<.36 ? lining(x,y) : v<.5 ? 0xffd58a : fur)
+  r.coat(fan,'fur')
+  if(s<0) {
+    const hoop=r.positions.length
+    r.ring([-.647,1.362,.039],.063,.016,gold,[0,-.37,0],12)
+    r.coat(hoop,'brass')
+    r.prop(hoop)
+  }
+  return ear
+}
+
+/** A flat upper lid cuts across an ink drop. The whole mark can dart
+ * sideways along the tangent of the cheek before the head follows. */
+function appraisingEye(r:Rig,s:number) {
+  const x=s*.219,y=1.329,z=.37
+  const lid=r.joint('blink.'+s,[x,y,z])
+  const gaze=r.joint('gaze.'+s,[x,y,z],lid)
+  const eye=r.positions.length
+  const cup=[[0,.022],[.79,.019],[1,.011],[1.04,-.035]]
+  r.rings(cup.length-1,16,(v,_,a)=>{
+    const [size,d]=cup[Math.round(v*(cup.length-1))]
+    return [x+.074*size*sin(a),y+.073*size*Math.min(.43,cos(a)),z+d]
+  },ink)
+  r.coat(eye,'ink')
+  return {lid,gaze}
 }
 
 /** The forearm folds back under the chest. Keep the palm in model space
