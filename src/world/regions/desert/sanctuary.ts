@@ -3,9 +3,11 @@ import { landmark } from '../../../art/landmarks/2.ts'
 import { assemble, Craft, cos, PI, random, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
+import { ashlar, spall } from './stone.ts'
+import { causeway } from './causeway.ts'
 
 const chalk=0xffdc9b,clay=0xc27242,bronze=0x793e32,tile=0x174459,jade=0x169591,gold=0xffb838
-const stones=[0xedaa61,0xde8753,chalk,0xfac179]
+const stones=[0xd88b53,0xc47746,0xf2bb76,0xe1a05e]
 
 export function sanctuary(land:Land,walls:Wall[]){
   const b=new Craft(),rng=random(937)
@@ -36,42 +38,78 @@ export function sanctuary(land:Land,walls:Wall[]){
   // concave ribs pick up grazing light on the walk down from the gate.
   function column(x:number,z:number,h:number,r:number,whole=false){
     const y=land.ground(x,z),phase=rng(0,TAU)
-    b.box([x,y-.29,z],[r*2.65,1.35,r*2.65],clay)
-    b.box([x,y+.48,z],[r*2.47,.26,r*2.47],chalk)
+    // Octagonal, sand-buried plinth, then a turned torus and a blue cuff.
+    ashlar(b,x,y-1.05,z,r*2.82,1.33,r*2.82,0xca7945,0,.85)
+    ashlar(b,x,y+.18,z,r*2.36,.21,r*2.36,chalk,0,1.06)
+    b.stack(x,z,[[y+.33,r*1.07,bronze],[y+.44,r*1.19,0xf7b562],
+      [y+.53,r*1.18,chalk],[y+.61,r*.98,bronze],[y+.64,r*1.04,tile],
+      [y+.8,r*1.04,jade],[y+.85,r*1.06,gold],[y+.89,r,chalk]],12)
+    for(let j=0;j<4;j++){
+      const a=phase+j*.58,size=r*(.39-.07*j)
+      spall(b,land,x+1.32*r*sin(a),z+1.32*r*cos(a),size,size*.76,a,j%2?clay:0xe7a763)
+    }
+
+    // Narrow dark flutes alternate with limestone reeds. The remaining
+    // paint climbs farther up the recesses, under the carved leaf points.
+    const lip=whole?h-.45:h
     const rows=[
-      [-.1,1.08,bronze],[.64,1.11,bronze],[.74,1.19,jade],[.86,1.19,jade],
-      [.9,1.05,gold],[1.02,1.02,chalk],[h*.66,.94,0xe9a763],[h,.91,chalk],
+      [.85,1,0xa85331],[.94,1.02,0xe29a50],[1.04,1,jade],
+      [1.13,.99,0xffce75],[1.21,.99,chalk],[1.21+(lip-1.21)*.38,.94,0xeaac67],
+      [lip-.11,.92,0xffda95],[lip,.9,whole?bronze:0xffe6ac],
     ]
-    b.rings(rows.length-1,20,(v,u,a)=>{
-      const [height,radius]=rows[Math.round(v*(rows.length-1))]
-      const d=r*radius*(1+(v>.6?.064:0)*cos(10*a))
-      const crack=!whole&&v===1?r*(.36*sin(a+phase)+.13*cos(7*a)):0
-      return [x+d*sin(a),y+height+crack,z+d*cos(a)]
-    },(_,yy,__,v,u)=>tint(rows[Math.round(v*(rows.length-1))][2],.91+.09*cos(u*TAU*10)+.07*sin(yy+phase)))
+    const sides=16
+    b.rings(rows.length-1,sides,(v,_,a)=>{
+      const j=Math.round(v*(rows.length-1)),[height,radius]=rows[j]
+      const reed=cos(8*a),d=r*radius*(1+.083*reed)
+      const point=j===3?.058*reed:0
+      const crack=!whole&&j>=6?r*(.31*sin(a+phase)+.12*cos(5*a)+.08*sin(3*a)):0
+      const chip=!whole&&j===7?.16*r*(.5+.5*cos(7*a+phase)):0
+      return [x+(d-chip)*sin(a),y+height+point+crack,z+(d-chip)*cos(a)]
+    },(_,yy,__,v,u)=>tint(rows[Math.round(v*(rows.length-1))][2],
+      .81+.24*cos(u*TAU*8)+.09*sin(yy+phase+u*TAU*3)))
     if(whole){
-      b.stack(x,z,[[y+h-.54,.9*r,tile],[y+h-.43,1.11*r,jade],[y+h-.34,r,gold],
-        [y+h+.16,r*1.48,jade],[y+h+.3,r*1.48,tile]],10)
-      b.box([x,y+h+.47,z],[r*2.84,.36,r*2.84],chalk)
+      b.stack(x,z,[[y+h-.54,.97*r,tile],[y+h-.43,1.11*r,gold],[y+h-.35,r,tile],
+        [y+h+.14,r*1.49,jade],[y+h+.19,r*1.51,gold],[y+h+.33,r*1.41,tile]],16)
+      ashlar(b,x,y+h+.26,z,r*2.85,.41,r*2.85,chalk,0,.98)
+      // Folded lotus petals, with a bright midrib facing each flute.
       for(let k=0;k<8;k++){
-        const a=k*PI/4
-        b.box([x+sin(a)*1.23*r,y+h-.02,z+cos(a)*1.23*r],[.26,.38,.13],gold,[.4,a,PI/4])
+        const a=k*PI/4,i=b.positions.length/3
+        for(const [angle,height,d,c] of [[0,-.34,1.03,bronze],[.32,.09,1.5,gold],
+          [0,.18,1.54,chalk],[-.32,.09,1.5,gold],[0,-.08,1.49,0xffbd43]]){
+          b.vertex(x+sin(a+angle)*d*r,y+h+height,z+cos(a+angle)*d*r,c)
+        }
+        for(let j=0;j<4;j++)b.indices.push(i+j,i+(j+1)%4,i+4)
       }
     }else{
-      const edge=b.positions.length/3-20,center=edge+20
-      b.vertex(x,y+h-.17,z,clay)
-      for(let i=0;i<20;i++)b.indices.push(edge+i,edge+(i+1)%20,center)
+      const edge=b.positions.length/3-sides,center=edge+sides
+      b.vertex(x,y+h-.24,z,0x9b5037)
+      for(let i=0;i<sides;i++)b.indices.push(edge+i,edge+(i+1)%sides,center)
     }
     const height=h+(whole?.65:.08)
     walls.push({x,y:y+(height-.86)/2,z,width:2.27*r,height:height+.86,depth:2.27*r,round:true})
     return y+height
   }
   function frieze(x:number,y:number,z:number,w:number){
-    b.box([x,y+.43,z],[w,.86,1.46],clay)
-    b.box([x,y+.57,z],[w+.03,.48,1.5],tile)
-    b.box([x,y+.96,z],[w+.23,.24,1.72],chalk)
-    for(let k=-3;k<=3;k++){
-      b.box([x+k*w/8,y+.56,z+.77],[.26,.26,.083],k%2?jade:gold,[0,0,PI*.25])
+    ashlar(b,x,y-.04,z,w,.45,1.44,clay)
+    b.box([x,y+.57,z],[w+.03,.53,1.5],tile)
+    ashlar(b,x,y+.8,z,w+.23,.28,1.72,chalk,0,1.02)
+    // The two lintels carry the wings of the falcons on the next terrace.
+    // Fold each feather to catch a separate line of reflected sunlight.
+    for(const side of [-1,1]){
+      for(let j=0;j<7;j++){
+        const k=b.positions.length/3,u=.28+.36*j,h=.32+.024*j
+        for(const [dx,v,depth,c] of [[0,h,.765,bronze],[.28,h+.03,.765,jade],
+          [.53,.77,.765,gold],[.21,.77,.765,chalk],[.27,.59,.85,j%3?jade:gold]]){
+          b.vertex(x+side*(u+dx),y+v,z+depth,c)
+        }
+        for(let i=0;i<4;i++){
+          const a=k+i,d=k+(i+1)%4
+          b.indices.push(side>0?a:d,side>0?d:a,k+4)
+        }
+      }
     }
+    b.pillar([x,y+.57,z+.8],.37,.29,.19,gold,10,[PI/2,0,0])
+    b.pillar([x,y+.57,z+.89],.23,.18,.1,0xd9612c,10,[PI/2,0,0])
     walls.push({x,y:y+.54,z,width:w,height:1.08,depth:1.56})
   }
   // Painted falcons face into the procession. The long dark tips of the
@@ -117,14 +155,10 @@ export function sanctuary(land:Land,walls:Wall[]){
     column(s*4.6,-24,s<0?6.1:3.15,.67,s<0)
     // Once joined across the chasm, these two stone ribs now end in
     // broken teeth. Keep their collision entirely outside the flight path.
+    causeway(b,land,s)
     const x=s*4.15
     for(const d of [-1,1]){
       const z=5+d*5.5,top=d>0?3.6:7.39
-      for(let j=0;j<3;j++){
-        const level=top-j*.81
-        b.box([x,level-.45,z+d*j*.43],[1.49,.87,3.5-j*.77],j===0?chalk:j===1?jade:clay)
-      }
-      b.box([x,(top-3.3)*.5,z+.54*d],[1.22,top+1.1,1.38],clay)
       walls.push({x,y:(top-.6)*.5,z,width:1.46,height:top+.6,depth:3.4})
     }
     // The mirrors stand in front of asymmetric remnants of matching arches.
@@ -133,10 +167,18 @@ export function sanctuary(land:Land,walls:Wall[]){
     column(cx-s*2.58,z,s<0?2.56:spring-land.ground(cx-s*2.58,z)-.65,.62,s>0)
     b.arch([cx,spring,z],2.06,3.14,1.54,s<0?7:15,chalk,-PI/2,s<0?-.19:PI/2)
     b.arch([cx,spring,z+.77],2.34,2.53,.12,s<0?7:15,jade,-PI/2,s<0?-.19:PI/2)
-    if(s>0)b.box([cx,spring+2.7,z],[1.03,1.03,1.87],gold,[0,0,PI/4])
+    for(let i=0;i<(s<0?7:15);i++){
+      const a=-PI/2+(i+.5)*(s<0?(PI/2-.19)/7:PI/15)
+      b.box([cx+2.81*sin(a),spring+2.81*cos(a),z+.77],[.18,.38,.095],
+        i%2?bronze:gold,[0,0,-a+PI/4])
+    }
+    if(s>0){
+      b.box([cx,spring+2.7,z],[1.03,1.03,1.87],gold,[0,0,PI/4])
+      b.jewel([cx,spring+2.7,z+.93],.29,.88,tile,4)
+    }
     walls.push({x:cx+s*(s<0?1.5:0),y:spring+1.54,z,width:s<0?3:6,height:3.08,depth:1.55})
   }
-  // Staggered courses, chipped edges and inset glazed diamonds. Lower
+  // Staggered courses, chipped edges and inset glazed lozenges. Lower
   // courses extend below grade where drifts have overtaken the walls.
   for(const [x,z,count,levels,yaw] of [
     [-25,20,4,3,-.73],[23.8,23,5,4,.51],[-12,8,4,3,.32],[12,9,5,5,-.27],
@@ -149,8 +191,8 @@ export function sanctuary(land:Land,walls:Wall[]){
       const n=Math.ceil(levels*(.5+.5*cos(i*.9)))+1
       for(let j=0;j<n;j++){
         const t=rng(-.07,.07)
-        b.box([u+t,y-.49+j*.64,v+t],[1.21,.66,1.12],stones[(i+2*j)%4],[t,yaw+t,t])
-        if(j===2)b.box([u+.54*sin(yaw),y+.79,v+.54*cos(yaw)],[.32,.32,.22],jade,[0,yaw,PI/4])
+        ashlar(b,u+t,y-.86+j*.64,v+t,1.23,.73,1.14,stones[(i+2*j)%4],yaw+t)
+        if(j===2)b.box([u+t+.55*sin(yaw+t),y+.79,v+t+.55*cos(yaw+t)],[.31,.43,.12],jade,[0,yaw+t,PI/4])
       }
       const h=.64*n
       walls.push({x:u,y:y+h/2-.82,z:v,width:1.24,height:h,depth:1.12,yaw})

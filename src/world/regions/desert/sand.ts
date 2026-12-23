@@ -3,15 +3,16 @@ import { Craft, cos, random, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import { smooth } from '../../../engine/math.ts'
 import type { Land, Wall } from '../../valley.ts'
+import { spall } from './stone.ts'
 
-// Sandstone cross section. Thin seams stand proud of the wind-cut bowl
-// below each ledge. The winding striations carry around the whole outcrop.
-const strata=[
-  [-.41,.94,0x853f39],[.04,1,0xa34c32],[.12,.97,0xbf5934],[.17,.91,0xd58047],
-  [.24,.88,0xffbd6c],[.25,.85,0x9d4330],[.29,.81,0xb85036],[.44,.74,0xd57849],
-  [.48,.83,0xac4431],[.52,.93,0xce5732],[.535,.94,0xffba62],[.59,.9,0xda7041],
-  [.62,.79,0xc45931],[.77,.73,0xa04a39],[.8,.8,0xc96541],[.82,.8,0xf4965b],
-  [.85,.78,0xd5713e],[.94,.82,0xed9658],[.965,.8,0xffc580],[1,.7,0xffdb9b],[1.01,.02,0xf4b76a],
+// Resistant caprock over a red sandstone bed and a softer purple shale.
+// Different erosion depths expose either a broad terrace or a narrow fin.
+const beds=[
+  [-.45,1,0x763a39],[.06,.99,0xa9533b],[.21,.83,0xcd6442],
+  [.25,.81,0x823339],[.275,.87,0xe99654],[.305,.86,0xffbb71],
+  [.35,.77,0xbd5133],[.56,.72,0xdf7646],[.58,.71,0xf69557],
+  [.62,.69,0x9b4239],[.78,.63,0x80383c],[.81,.71,0xb14a31],
+  [.84,.72,0xf49c54],[.96,.7,0xe07844],[1,.64,0xffca80],
 ]
 export function sandstone(land:Land,walls:Wall[]){
   // Batch by compass sector so out-of-view cliff faces can be culled
@@ -20,21 +21,53 @@ export function sandstone(land:Land,walls:Wall[]){
   function bluff(x:number,z:number,r:number,h:number,near=true){
     const b=sectors[Math.floor(8*(Math.atan2(x,z)/TAU+1))%8]
     const y=land.ground(x,z),phase=rng(0,TAU),lean=rng(-.12,.12)
-    const sides=near?14:11
-    const rows=strata.length-1
-    b.rings(rows,sides,(v,_,a)=>{
-      const [t,w]=strata[Math.round(v*rows)]
-      const fold=sin(2*a+phase)+.61*sin(5*a+t*2)+.43*cos(7*a-t)
-      const radius=r*w*(1+.081*fold+.044*sin(a*3+t*6))
-      const fault=h*(.042*sin(a+t+phase)+.019*cos(3*a-t*3))*w
-      return [x+radius*sin(a)+r*lean*t,y+t*h+fault,z+radius*cos(a)+.077*r*t]
-    },(_,__,___,v,u)=>{
-      const streak=.92+.13*sin(u*TAU*3+phase)+.07*cos(u*TAU*7+v*4)
-      return tint(strata[Math.round(v*rows)][2],streak*(.71+.29*v))
+    // Keep erosion and debris independent of the placement sequence.
+    const rand=random(Math.floor(phase*1e6)),sides=near?12:9
+    const taper=rand(-.26,.12),shelf=rand(.21,.49),cap=rand(.69,.9)
+    const slope=rand(-.09,.09),oxide=rand(.8,1.1)
+    const joints=Array.from({length:sides},(_,i)=>{
+      const a=(i+rand(-.21,.21))*TAU/sides
+      // Broad planes, with a few recessed vertical joints that run through
+      // multiple beds. Keep these fractures aligned across the thin seams.
+      const bevel=1/Math.max(Math.abs(sin(a)),Math.abs(cos(a)))
+      const cut=i%3===1?rand(.04,.22):0
+      return {a:a+phase,w:(.64+.36*bevel)*rand(.9,1.02)-cut,cut,light:rand(.82,1.08)-cut*1.6}
     })
-    const edge=b.positions.length/3-sides
-    b.vertex(x+r*lean,y+h*1.01,z+.077*r,0xf4b76a)
-    for(let i=0;i<sides;i++)b.indices.push(edge+i,edge+(i+1)%sides,edge+sides)
+    // Split the normals at each major joint, sharing vertices inside a face.
+    for(let start=0;start<sides;start+=3){
+      let previous=0
+      for(const [t,w,c] of beds){
+        const edge=b.positions.length/3
+        const level=t<.305?t*shelf/.305:t<.81?shelf+(cap-shelf)*(t-.305)/.505:cap+(1-cap)*(t-.81)/.19
+        for(let i=start;i<=start+3;i++){
+          const {a,w:width,cut,light}=joints[i%sides]
+          const fault=slope*sin(a)+.026*cos(3*a+phase+2*t)-cut*.18
+          const radius=r*(w+taper*Math.max(0,t))*(width+.04*cos(a*3+t*5))
+          const u=x+radius*sin(a)+r*lean*t,v=z+radius*cos(a)+.077*r*t
+          const height=y+h*(level+fault)
+          const streak=.92+.11*sin(5*a+t*3)+.07*cos(a*2-phase+t*6)
+          b.vertex(u,t<0?Math.min(height,land.ground(u,v)-.45):height,v,tint(c,oxide*light*streak))
+          const k=b.positions.length/3-1
+          if(i>start&&t>0)b.quad(previous+i-start-1,previous+i-start,k,k-1)
+        }
+        previous=edge
+      }
+      const top=b.positions.length/3
+      for(let i=0;i<4;i++){
+        const j=(previous+i)*3
+        b.vertex(b.positions[j],b.positions[j+1],b.positions[j+2],0xf6ad67)
+        if(i)b.indices.push(top+i-1,top+i,top+4)
+      }
+      b.vertex(x+r*lean,y+h*1.018,z+.077*r,0xffda91)
+    }
+    if(near)for(let j=0;j<3;j++){
+      const a=phase+j*2.12
+      for(let i=0;i<4;i++){
+        const angle=a+rand(-.37,.37),d=r*(.91+i*.067),size=Math.min(1.25,r*.36)*(.98-i*.19)
+        const u=x+d*sin(angle),v=z+d*cos(angle)
+        if(!land.clear(u,v,size))spall(b,land,u,v,size,size*rand(.42,1.19),angle+i,i%2?0xd77a49:0xb85537)
+      }
+    }
     if(Math.hypot(x,z)<land.limit+r*1.22){
       walls.push({x,y:y+.3*h,z,width:1.93*r,height:1.48*h,depth:1.93*r,round:true})
     }
