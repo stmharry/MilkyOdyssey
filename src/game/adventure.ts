@@ -1,0 +1,279 @@
+import * as T from 'three'
+import { Hero, type Pose } from '../art/hero.ts'
+import { dropShadow } from '../art/mesh.ts'
+import { Effects } from '../art/effects.ts'
+import { Display } from '../engine/display.ts'
+import { Soundscape } from '../engine/audio.ts'
+import { Input } from '../engine/input.ts'
+import { Chase } from '../engine/camera.ts'
+import { Collision, Motor, type MotionEvent } from '../engine/physics.ts'
+import { clamp, smooth } from '../engine/math.ts'
+import { Landscape } from '../world/world.ts'
+import { Breeze } from '../world/life.ts'
+import { Shell, el, option, shell } from '../ui/shell.ts'
+import { icon } from '../ui/icons.ts'
+import { chart } from '../ui/map.ts'
+import { Dew } from './dew.ts'
+import { Journal } from './save.ts'
+
+const DT=1/60
+export class Adventure {
+  display:Display
+  world:Landscape
+  physics:Collision
+  camera:Chase
+  hero=new Hero()
+  shadow=dropShadow()
+  effects=new Effects()
+  audio=new Soundscape()
+  life:Breeze
+  motor:Motor
+  input:Input
+  ui:Shell
+  book=new Journal()
+  dew:Dew
+  elapsed=0
+  played=0
+  last=0
+  accumulator=0
+  nextSave=7
+  punchTime=0
+  punchSide=1
+  punchQueue=false
+  guided=false
+  private look=new T.Vector3()
+  constructor(canvas:HTMLCanvasElement) {
+    this.display=new Display(canvas)
+    const {scene,camera,small}=this.display
+    this.camera=new Chase(camera)
+    const settings=this.book.data.settings
+    if(settings.quality!==-1)this.display.select(settings.quality)
+    this.world=new Landscape(scene,small)
+    this.physics=new Collision(this.world.land,this.world.walls)
+    this.motor=new Motor(this.physics,e=>this.motion(e))
+    this.life=new Breeze(this.world.land.seed)
+    this.dew=new Dew(this.book,this.world.land)
+    this.hero.root.position.copy(this.motor.position)
+    this.hero.root.rotation.y=-.977
+    this.hero.animate(1,{stance:'ponder'})
+    scene.add(this.hero.root,this.shadow,this.effects.root,this.life.root,this.dew.root)
+    shell(this.book.data.started)
+    this.ui=new Shell(el('ui'),id=>this.command(id))
+    this.input=new Input(el('ui'),()=>this.audio.unlock())
+    el('ui').addEventListener('input',e=>{
+      const node=e.target as HTMLInputElement
+      const key=node.dataset.pref
+      if(key&&Object.hasOwn(settings,key)){
+        Object.assign(settings,{[key]:node.type==='checkbox'?node.checked:Number(node.value)})
+        if(key==='quality')this.display.select(settings.quality)
+        this.configure();this.save()
+      }
+    })
+    this.configure()
+    this.ui.alert(this.book.error)
+    this.ui.screen('title',this.input)
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){
+        if(this.ui.mode==='playing')this.pause()
+        this.save();this.audio.pause(true)
+      }else{this.last=0;this.audio.pause(false)}
+    })
+    addEventListener('pagehide',()=>{this.save();this.audio.pause(true)})
+    addEventListener('pageshow',()=>{this.last=0;this.audio.pause(false)})
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();this.save();this.ui.alert('正在恢復畫面，進度已保留。')
+    })
+    canvas.addEventListener('webglcontextrestored',()=>location.reload())
+    if(!document.fullscreenEnabled&&!document.documentElement.requestFullscreen)
+      document.querySelector<HTMLElement>('[data-do="fullscreen"]')!.hidden=true
+    this.draw(0)
+    requestAnimationFrame(this.tick)
+  }
+  get saveData(){return this.book.data}
+  configure() {
+    const cfg=this.saveData.settings
+    this.audio.setVolume(cfg.sound?.87:0,cfg.music,cfg.effects)
+    this.ui.syncVolume(cfg.sound)
+  }
+  start(){
+    const {at,started}=this.saveData
+    if(started)this.motor.reset(at)
+    this.camera.reset(at.yaw)
+    this.saveData.started=true
+    this.played=0;this.guided=false
+    this.ui.screen('playing',this.input)
+    this.audio.scene(0,'explore')
+    this.audio.play('chime')
+    this.save();this.status()
+    this.dew.root.visible=true
+  }
+  save(){
+    if(this.ui.mode==='playing'||this.ui.mode==='paused'){
+      const {x,z}=this.motor.position
+      this.saveData.at={x,z,yaw:this.camera.yaw}
+    }
+    this.saveData.seconds+=Math.floor(this.played)-Math.floor(this.played-this.elapsedSinceSave)
+    this.elapsedSinceSave=0
+    this.nextSave=this.played+7
+    if(!this.book.write())this.ui.alert(this.book.error)
+  }
+  private elapsedSinceSave=0
+  status(){
+    el('status').innerHTML=`<div class="place">${icon('diamond')} 奶蛙村 <small>晨露 ${this.dew.count} / ${this.dew.items.length}</small></div>`
+  }
+  pause(page='menu') {
+    this.ui.screen('paused',this.input)
+    this.save()
+    if(page==='map') {
+      this.ui.panel('map','奶蛙村','小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew))
+      return
+    }
+    const state=this.saveData
+    this.ui.panel('menu','旅途手札',`奶蛙村　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
+      option('close','繼續旅程','play'),option('map','區域地圖','map'),
+      option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
+      option('return','回到風起坡','home'),option('title','回到標題畫面','back'),
+    ].join(''))
+  }
+  command(id:string) {
+    this.audio.play('ui',0,.7)
+    switch(id){
+      case 'begin':this.start();break
+      case 'sound':this.saveData.settings.sound=!this.saveData.settings.sound;this.configure();this.save();break
+      case 'fullscreen':
+        if(document.fullscreenElement)void document.exitFullscreen()
+        else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
+        break
+      case 'settings':this.ui.settings(this.saveData.settings);break
+      case 'controls':this.ui.controls();break
+      case 'changes':this.ui.changes();break
+      case 'menu':case 'map':this.pause(id);break
+      case 'center':this.camera.reset(this.motor.facing-Math.PI);break
+      case 'return':
+        this.motor.reset(this.world.land.spawn);this.camera.reset();this.effects.clear()
+        this.ui.screen('playing',this.input);this.save();break
+      case 'close':
+        this.ui.screen(this.ui.mode==='title'?'title':'playing',this.input)
+        break
+      case 'title':
+        this.save()
+        this.motor.reset(this.world.land.spawn)
+        this.hero.root.rotation.y=-.977
+        this.effects.clear()
+        this.punchQueue=false;this.punchTime=0
+        this.audio.scene(0,'title')
+        this.ui.screen('title',this.input)
+        document.querySelector('.begin span')!.textContent='繼續旅程'
+        break
+    }
+  }
+  motion(e:MotionEvent) {
+    const p=this.motor.position
+    if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回白河看看吧。');return}
+    if(e==='step'){
+      this.audio.play('step',0,.67,.92+Math.random()*.16)
+      if(this.motor.speed>4.6)this.effects.burst('dust',p,this.motor.facing,.52)
+      return
+    }
+    this.audio.play(e==='roll'?'dash':e)
+    this.effects.burst(e==='roll'?'dodge':e==='land'?'landing':e,p,this.motor.facing,e==='splash'?.68:.82)
+    if(e==='land')this.camera.shake=.026
+  }
+  hints() {
+    const input=this.input
+    let hint=''
+    if(this.saveData.settings.guides){
+      if(this.played<7)hint=input.gamepad?'左搖桿移動　右搖桿環視　A 跳躍　B 閃避':
+        input.touch?'左側滑動移動　右側拖曳環視':'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
+      else if(this.played<13)hint='跟著金光收集晨露，打開地圖尋找位置。'
+    }
+    if(el('guide').textContent!==hint)el('guide').textContent=hint
+  }
+  simulate(dt:number) {
+    const m=this.motor,h=this.input,c=this.camera
+    this.played+=dt
+    this.elapsedSinceSave+=dt
+    const dx=h.x*Math.cos(c.yaw)+h.z*Math.sin(c.yaw)
+    const dz=h.z*Math.cos(c.yaw)-h.x*Math.sin(c.yaw)
+    if(h.pressed('attack'))this.punchQueue=true
+    if(this.punchTime>0)this.punchTime=Math.max(0,this.punchTime-dt)
+    if(this.punchQueue&&this.punchTime<=0){
+      this.punchQueue=false;this.punchTime=.346;this.punchSide*=-1
+      this.audio.play('punch')
+      this.effects.burst('slash',m.position,m.facing,.79)
+    }
+    m.update(dt,{x:dx,z:dz,jump:h.pressed('jump'),jumpHeld:h.held('jump'),dodge:h.pressed('dodge'),
+      speed:this.punchTime>.12?3.2:6.32})
+    this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
+      this.audio.play('coin')
+      this.effects.burst('coin',pos)
+      this.status()
+      if(this.dew.count===this.dew.items.length){
+        this.audio.play('win')
+        this.ui.toast('白河的第一道光　·　晨露已集齊',3900)
+      }else this.ui.toast(`${label}的晨露　+8 蛙幣`,1850)
+      this.save()
+    })
+    if(this.played>=this.nextSave)this.save()
+  }
+  tick=(now:number)=>{
+    requestAnimationFrame(this.tick)
+    if(document.hidden||!this.display.sample(now))return
+    const dt=this.last?clamp((now-this.last)*.001,0,.12):DT
+    this.last=now
+    const h=this.input
+    h.frame(dt)
+    if(this.ui.mode!=='playing'){
+      this.ui.navigate(h)
+      h.end()
+      if(this.ui.mode==='title')this.draw(dt)
+      return
+    }
+    const wantsMap=h.pressed('map')
+    if(h.pressed('menu')||wantsMap){
+      this.pause(wantsMap?'map':'menu')
+      return
+    }
+    if(h.pressed('center'))this.command('center')
+    const settings=this.saveData.settings
+    const sensitivity=settings.sensitivity*2.7/Math.max(380,Math.min(innerWidth,innerHeight))
+    this.camera.orbit(h.dx*sensitivity,h.dy*sensitivity*(settings.invert?-.73:.73))
+    this.camera.zoom=clamp(this.camera.zoom+h.wheel,3.28,10)
+    h.dx=h.dy=h.wheel=0
+    this.accumulator+=dt
+    while(this.accumulator>=DT){
+      this.simulate(DT);this.accumulator-=DT;h.end()
+    }
+    this.hints()
+    this.draw(dt)
+  }
+  draw(dt:number) {
+    this.elapsed+=dt
+    const d=this.display,m=this.motor,p=m.position,t=this.elapsed
+    const cover=this.ui.mode==='title'
+    const pose:Pose={speed:m.speed,roll:m.roll,air:m.grounded?0:1}
+    this.hero.root.position.copy(p)
+    this.dew.root.visible=!cover
+    if(cover){
+      this.camera.cover(p,t)
+      pose.stance='ponder';pose.look=.12
+    }else{
+      this.camera.follow(dt,m,this.physics,undefined,this.saveData.settings.reduced)
+      this.hero.root.rotation.y=m.facing
+      pose.punch=this.punchSide*Math.sin(Math.PI*clamp(this.punchTime/.346))**2
+    }
+    this.hero.animate(dt,pose)
+    const land=this.world.land
+    const floor=Math.max(land.water,land.floor(p.x,p.z))
+    this.shadow.position.set(p.x,floor+.041,p.z)
+    const hx=(land.floor(p.x+.1,p.z)-land.floor(p.x-.1,p.z))*5
+    const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
+    this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),new T.Vector3(-hx,1,-hz).normalize())
+    this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
+    this.world.update(t,p,d.camera,d.quality)
+    this.life.update(t)
+    this.effects.update(dt,d.camera)
+    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
+    d.draw()
+  }
+}

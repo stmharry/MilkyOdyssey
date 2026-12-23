@@ -1,0 +1,148 @@
+import { icon, type Icon } from './icons.ts'
+import { releases } from './notes.ts'
+import type { Settings } from '../game/save.ts'
+import type { Action, Input } from '../engine/input.ts'
+import './style.css'
+
+export const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
+const action=(id:Action&Icon,name:string,key:string)=>`<button type="button" aria-label="${name}" title="${name} · ${key}" class="action" data-action="${id}">${icon(id)}<small>${key}</small></button>`
+export const round=(id:string,name:string,img:Icon)=>`<button type="button" aria-label="${name}" title="${name}" class="round" data-do="${id}">${icon(img)}</button>`
+export const option=(id:string,label:string,im:Icon='diamond',detail='')=>
+  `<button class="option" data-do="${id}">${icon(im)}<span>${label}</span>${detail?`<em>${detail}</em>`:icon('arrow')}</button>`
+export const title=(s:string,tag:string)=>`<div class="pageTitle"><small>${tag}</small><h2>${s}</h2></div>`
+const stamp=`<svg viewBox="0 0 46 54" aria-hidden="true" class="stamp">
+<path fill="#ba422e" d="M3 4L42 1L45 50L1 52Z"/>
+<g fill="none" stroke="#ffecc2" stroke-width="2"><path d="M6 7L39 5L40 46L5 48Z M9 30Q16 17 22 26Q30 17 37 28M9 36Q24 44 37 34 M11 13l3-1 2 5-5 1zM28 13l4-2 2 5-5 1z"/></g>
+</svg>`
+
+export function shell(started:boolean) {
+  el('ui').innerHTML=`
+    <div class="shade"></div>
+    <section id="cover">
+      <div class="brand">
+        <div class="cloudSeal"><i></i>${icon('star')}<i></i></div>
+        <h1 aria-label="奶蛙傳說"><b>奶</b><b>蛙</b><b>傳</b><b>說</b>${stamp}</h1>
+        <div class="roman">THE MILKY ODYSSEY</div>
+        <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span>${icon('arrow')}</button>
+      </div>
+      <div class="toolbar">${round('sound','切換聲音','sound')}${round('settings','設定','settings')}${round('fullscreen','全螢幕','expand')}</div>
+      <button class="version" data-do="changes">${icon('scroll')} 旅途紀錄　v${__VERSION__}</button>
+      <div id="portrait">橫放手機，視野更開闊</div>
+    </section>
+    <section id="hud" hidden>
+      <div id="status"></div>
+      <div class="toolbar">${round('center','重設鏡頭 · C','center')}${round('map','地圖 · M','map')}${round('menu','旅途手札 · Esc','book')}</div>
+      <div id="stick"><b></b></div>
+      <div id="actions">
+        ${action('jump','跳躍','K')}${action('dodge','閃避','L')}${action('attack','攻擊','J')}
+      </div>
+      <div id="interact" hidden></div>
+      <div id="guide"></div>
+      <div id="markers"></div>
+    </section>
+    <div id="overlay" class="interactive" hidden>
+      <div class="panel">
+        <header id="head"></header><div id="content"></div>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <div id="alert" role="status" hidden></div>
+  `
+}
+
+export class Shell {
+  mode:'title'|'playing'|'paused'|'scene'='title'
+  page=''
+  private toastId=0
+  constructor(readonly dom:HTMLElement,readonly handle:(id:string)=>void){
+    dom.addEventListener('click',e=>{
+      const btn=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]')
+      if(!btn||btn.disabled)return
+      this.handle(btn.dataset.do!)
+      btn.blur()
+    })
+  }
+  syncVolume(sound:boolean) {
+    this.dom.querySelector('[data-do=sound]')!.innerHTML=icon(sound?'sound':'muted')
+  }
+  screen(mode:Shell['mode'],input:Input) {
+    this.mode=mode;this.page=''
+    input.active=mode==='playing';input.clear()
+    el('cover').hidden=mode!=='title'
+    el('hud').hidden=mode!=='playing'
+    el('overlay').hidden=true
+    this.dom.dataset.mode=mode
+  }
+  panel(id:string,name:string,tag:string,html:string,back='close') {
+    this.page=id
+    el('overlay').hidden=false
+    el('head').innerHTML=title(name,tag)+round(back,'返回',back==='close'?'close':'back')
+    el('content').innerHTML=html
+    el('content').scrollTop=0
+  }
+  settings(s:Settings) {
+    const levels=['自動','省電','平衡','精緻']
+    const range=(id:keyof Settings,name:string,cap=1,min=0)=>`<label class="row">${name}<input type="range" data-pref="${id}" min="${min}" max="${cap}" step=".05" value="${s[id]}"></label>`
+    const toggle=(id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
+    this.panel('settings','遊戲設定','風與聲',`
+      <label class="row">畫面品質<select data-pref="quality">${levels.map((v,i)=>`<option value="${i-1}" ${s.quality===i-1?'selected':''}>${v}</option>`).join('')}</select></label>
+      ${range('sensitivity','鏡頭靈敏度',2.25,.35)}
+      ${toggle('invert','反轉鏡頭垂直方向')}
+      ${toggle('reduced','減少鏡頭晃動')}
+      ${toggle('guides','操作提示')}
+      ${toggle('sound','開啟音效與音樂')}
+      ${range('music','音樂音量')}${range('effects','音效音量')}
+      ${option('controls','操作說明','compass')}
+      ${option('changes','版本紀錄','scroll')}
+    `,this.mode==='title'?'close':'menu')
+  }
+  controls() {
+    this.panel('controls','操作說明','上路之前',`<article>
+      <h3>觸控</h3><p>按住畫面左側並滑動來移動。拖曳右側空白處環視，右上方的羅盤可將鏡頭轉回背後。</p>
+      <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。</p>
+      <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按 V 鎖定滑鼠，C 重設視角。</p>
+      <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。M 地圖，Esc 旅途手札。</p>
+      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 出拳，按下左搖桿重設視角。選單可用方向鍵、A 與 B 操作。</p>
+      </article>`,this.mode==='title'?'settings':'menu')
+  }
+  changes() {
+    this.panel('changes','旅途紀錄','奶蛙傳說',`<article>${releases.map(r=>`<h3>v${r.v}　${r.name}</h3><p>${r.desc}</p>`).join('')}
+      <p class="dim">這趟旅程免費、無廣告。進度會自動保存在這個瀏覽器。</p></article>`,this.mode==='title'?'close':'menu')
+  }
+  toast(message:string,duration=2400) {
+    const toast=el('toast')
+    toast.hidden=false;toast.textContent=message
+    clearTimeout(this.toastId)
+    this.toastId=window.setTimeout(()=>{toast.hidden=true},duration)
+  }
+  alert(message:string){
+    const alert=el('alert')
+    alert.hidden=!message;alert.textContent=message
+  }
+  navigate(input:Input) {
+    const visible=this.page?el('overlay'):el('cover')
+    const items=[...visible.querySelectorAll<HTMLElement>('button:not(:disabled),select,input')].filter(it=>it.offsetWidth>0)
+    if(input.pressed('dodge')||input.pressed('menu')){
+      if(this.page)this.handle(el('head').querySelector('button')?.dataset.do??'close')
+      return
+    }
+    const current=document.activeElement as HTMLElement
+    const i=items.indexOf(current)
+    const horizontal=+input.pressed('right')-+input.pressed('left')
+    if(horizontal&&(current instanceof HTMLSelectElement || current instanceof HTMLInputElement&&current.type==='range')){
+      if(current instanceof HTMLSelectElement)current.selectedIndex=Math.min(current.length-1,Math.max(0,current.selectedIndex+horizontal))
+      else if(horizontal>0)current.stepUp()
+      else current.stepDown()
+      current.dispatchEvent(new Event('input',{bubbles:true}))
+    }else{
+      const move=horizontal||(+input.pressed('down')-+input.pressed('up'))
+      if(move&&items.length)items[i===-1?0:(i+items.length+move)%items.length].focus()
+    }
+    if(input.pressed('jump')||input.pressed('accept')||input.pressed('interact')){
+      if(i>=0)current.click()
+      else if(!this.page)this.handle('begin')
+      else if(this.page==='menu')this.handle('close')
+      else items[1]?.focus()
+    }
+  }
+}

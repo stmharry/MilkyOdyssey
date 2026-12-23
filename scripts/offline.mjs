@@ -1,0 +1,33 @@
+import {readdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
+import {Resvg} from '@resvg/resvg-js'
+
+const {version}=JSON.parse(readFileSync('package.json'))
+for(const size of [180,192,512]){
+  const icon=new Resvg(readFileSync('public/icon.svg'),{fitTo:{mode:'width',value:size}})
+  writeFileSync('dist/'+(size===180?'apple-touch-icon':'icon-'+size)+'.png',icon.render().asPng())
+}
+const template=readFileSync('dist/sw-template.js','utf8')
+unlinkSync('dist/sw-template.js')
+const all=readdirSync('dist',{recursive:true,withFileTypes:true})
+  .filter(f=>f.isFile()).map(f=>(f.parentPath+'/'+f.name).replaceAll('\\','/').replace(/^dist\//,'')).sort()
+const hash=createHash('sha256').update(template)
+const assets=[], streamed=[]
+let total=0, gzip=0
+for(const path of all){
+  const file=readFileSync('dist/'+path)
+  if(path.endsWith('.map')||/\.jpe?g$/i.test(path)||path.includes('..'))throw new Error('Unexpected artifact '+path)
+  hash.update(path).update(file)
+  if(/^assets\/region-/.test(path)){streamed.push(path);continue}
+  assets.push(path)
+  total+=file.length
+  gzip+=Math.min(file.length,gzipSync(file).length)
+}
+if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
+if(!readFileSync('dist/index.html','utf8').includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
+const id=version+'-'+hash.digest('hex').slice(0,12)
+writeFileSync('dist/sw.js',template.replace('__CACHE__','milky-odyssey@'+id).replace('__ASSETS__',JSON.stringify(assets)))
+writeFileSync('dist/build.json',JSON.stringify({version,id,assets,streamed,total,gzip}))
+writeFileSync('dist/.nojekyll','')
+console.log('Build',id,'·',assets.length,'initial files ·',total,'raw bytes ·',gzip,'bytes estimated gzip ·',streamed.length,'streamed modules')

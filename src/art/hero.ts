@@ -226,14 +226,14 @@ export class Hero {
       const target=V(side*(.226+.081*run),-.934+.013*breath+run*(.24+.24*Math.abs(walk)),.164-.66*walk*run)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
       if(stance==='glide') target.set(side*1.025,.05,.1)
-      target.lerp(side===1?V(-.385,.182,.627):V(.722,-.402,.69),this.think)
+      target.lerp(side===1?V(-.385,.182,.627):V(.49,-.281,.798),this.think)
       target.lerp(V(.172*side,-.478,-.021),this.proud)
       target.lerp(V(.32*side,.035,-.47),charge)
       target.lerp(V(side*.2,-.685,.75),slam)
       target.lerp(V(side*.15,-.26,.564),dodge)
       target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
-      const pole=V(side*(.33+this.proud),-.83,-.69+1.25*this.think+.68*strike)
+      const pole=V(side*(.33+this.proud+(side===-1?.64:0)*this.think),-.83,-.69+(side===1?1.25:1.86)*this.think+.68*strike)
       this.reach(k,target,pole,Math.max(strike,charge,slam))
     }
     this.mouth.scale.y=.009+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned

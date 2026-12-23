@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test --test-concurrency=1 tests/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "publish:pages": "node scripts/publish.mjs"
   },
   "dependencies": {
@@ -16,9 +16,12 @@
     "three": "0.188.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
     "@types/node": "24.19.5",
     "@types/three": "0.188.0",
     "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
     "typescript": "7.1.2",
     "vite": "8.4.5"
   }
