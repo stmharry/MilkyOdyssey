@@ -115,7 +115,8 @@ export class StrikeTrail {
         this.ink.setHex(style.color)
       }else if(!weapon){
         const egg=root.name==='奶蛋'
-        this.socket=egg?root.getObjectByName('body'):wrist(root,side)
+        const curl=blow==='finish'?root.getObjectByName('tail.tip'):undefined
+        this.socket=egg?root.getObjectByName('body'):curl??wrist(root,side)
         // The paddle pivots at the shoulder. Use the same grip as Wardrobe.
         // The egg shoulder-checks each side without growing temporary arms.
         if(egg)this.anchor.set(.297*side,.324,.65)

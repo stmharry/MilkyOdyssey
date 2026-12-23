@@ -157,7 +157,17 @@ export function studyCamera() {
     c.zoom=1
     c.clearViewOffset()
     const pair=id==='egg'||id==='dog'
-    if(!pair){
+    if(id==='veil'){
+      const w=512,h=768
+      r.setSize(w,h)
+      r.setClearColor(0xfffcf9,1)
+      a.root.rotation.y=-.703
+      c.position.set(0,2.61,16)
+      c.lookAt(0,1.6,0)
+      c.aspect=w/h
+      c.updateProjectionMatrix()
+      fitStudy(a.root,c,w,h,true)
+    }else if(!pair){
       r.setSize(520,762)
       r.setClearColor(0xffffff,0)
       c.aspect=520/762

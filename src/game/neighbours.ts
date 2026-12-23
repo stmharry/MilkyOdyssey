@@ -97,6 +97,7 @@ export class Neighbour {
     this.actor.detail?.(!here&&root.position.distanceToSquared(camera)>(8+display.quality*3.8)**2)
     this.actor.animate(dt,{mouth:speaking?director.mouth:0,
       speed:enter||here?0:Math.min(3,stride/Math.max(dt,.001)),look:glance})
+    this.actor.conform?.(dt,g.physics)
     return make
   }
 }

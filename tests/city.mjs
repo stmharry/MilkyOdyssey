@@ -15,7 +15,10 @@ await route(3,async(page,shot)=>{
   await page.evaluate(()=>{
     game.command('interact')
     confirm(game.village.has('net'),'net')
+    const effects=game.effects
+    confirm(effects.slots.slice(0,effects.count).some(fx=>fx.kind==='splash'),'mooring splash')
     use('fish')
+    confirm(!effects.count,'mooring spray in front of the speaker')
   })
   await shot('fish')
   await page.evaluate(()=>{
@@ -65,7 +68,11 @@ await route(3,async(page,shot)=>{
   await page.evaluate(()=>{
     hold('jump');frameLogic(85);hold('jump',false)
     confirm(!game.motor.diving,'surface')
-    use('veil');finish()
+    use('veil')
+  })
+  await shot('tailor',.33)
+  await page.evaluate(()=>{
+    finish()
     use('breach',0,1.9)
     frameLogic(188)
     confirm(!game.village.has('wall1'),'missed tide')
@@ -85,7 +92,15 @@ await route(3,async(page,shot)=>{
       g.command('interact')
       confirm(r.has('wall'+i),'wall '+i)
     }
-    use('veil');finish()
+    use('veil')
+    g.director.next();g.director.next()
+    confirm(g.director.current?.actor==='veil'&&g.director.current?.shot==='far','collar')
+  })
+  await shot('collar',.6)
+  await page.evaluate(()=>{
+    const g=game,r=g.village
+    finish()
+    confirm(g.saveData.party.includes('veil'),'recruited tailor')
     use('bottle');finish()
     confirm(r.objective.point.id==='lamp','request')
     frameLogic(2710)

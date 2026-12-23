@@ -35,7 +35,7 @@ function rig(role:typeof roles[number]){
   return {actor,root,mesh,g,carry,carried,bone,bounds,joint,world,pose}
 }
 
-test('both index sets separate carried pieces and keep the inset eyes and brows visible',()=>{
+test('both index sets separate carried pieces and keep the inset eyes and any brows visible',()=>{
   const props={bean:['hub.-1','hub.1'],trickster:['snap','fumes'],veil:['barrier.-1','barrier.1']}
   for(const role of roles){
     const {actor,root,mesh,g,carry,carried,bone,joint,world}=rig(role)
@@ -62,8 +62,9 @@ test('both index sets separate carried pieces and keep the inset eyes and brows 
       }
       assert.equal(seen.size,props[role].length)
       for(const id of ['body','boot.-1','boot.1','hand.-1','hand.1','gaze.-1','gaze.1'])assert.ok(native.has(id),id)
-      for(const s of [-1,1])for(const part of ['blink','brow']){
-        ray.set(world(part+'.'+s).addScaledVector(forward,3),forward.clone().negate())
+      for(const s of [-1,1])for(const part of role==='veil'?['blink']:['blink','brow']){
+        const axis=role==='veil'?new T.Vector3(0,0,1).transformDirection(joint(part+'.'+s).matrixWorld):forward
+        ray.set(world(part+'.'+s).addScaledVector(axis,3),axis.clone().negate())
         const hit=ray.intersectObject(mesh)[0]
         assert.equal(bone(hit.face!.a),(part==='blink'?'gaze':'brow')+'.'+s,role)
       }
@@ -72,13 +73,13 @@ test('both index sets separate carried pieces and keep the inset eyes and brows 
   }
 })
 
-test('the grip stays fixed on the animated wrist or barrier while tumbling and striking',()=>{
+test('the grip stays fixed on the animated wrist while tumbling and striking',()=>{
   const poses:Pose[]=[{},{speed:6},{speed:6,air:1,stance:'glide'},{charge:1},{punch:-1},{punch:1},
     {swing:1},{slam:1},{stance:'stun'},{speed:6,roll:.2},{speed:6,roll:.5},{speed:6,roll:.75},{speed:6,roll:.9}]
   for(const role of roles){
     const {actor,root,joint,world,pose}=rig(role)
     const gear=new Wardrobe(actor,role), box=new T.Box3()
-    const socket=joint(role==='veil'?'barrier.-1':'hand.-1')
+    const socket=joint('hand.-1')
     for(const [weapon,charm,outfit] of [['reed','star','straw'],['blade','bell','scarf'],['ladle','shell','chef']]){
       gear.equip(weapon,charm,outfit)
       let rest:T.Vector3|undefined
@@ -181,42 +182,31 @@ test('the spiral rises continuously from the low coil and recoils opposite its t
   disposeTree(root)
 })
 
-test('veil carries one wrist high and lets the loose fold settle after the shoulder',()=>{
-  const veil=rig('veil'), still=rig('veil')
-  const {joint,world,pose,root,g,bone}=veil
-  // The lifted ridge is off centre and the loose hem trails down the back.
-  const p=g.attributes.position
-  let high=0,peak=0,front=Infinity,back=Infinity
-  for(let i=0;i<p.count;i++){
-    if(bone(i)==='head'&&p.getY(i)>high){high=p.getY(i);peak=p.getX(i)}
-    if(bone(i)!=='mantle')continue
-    if(p.getZ(i)>.3)front=Math.min(front,p.getY(i))
-    if(p.getZ(i)<-.3)back=Math.min(back,p.getY(i))
-  }
-  assert.ok(peak<-.08&&high>2.14)
-  assert.ok(front<1&&front-back>.17)
-  assert.ok(world('hand.1').y-world('hand.-1').y>.11)
+test('longtail raises both palms to cast and the curled tip lags the shoulders',()=>{
+  const veil=rig('veil'),still=rig('veil')
+  const {joint,world,pose,root}=veil
   const difference=(name:string)=>Math.abs(joint(name).rotation.y-still.joint(name).rotation.y)
-  function turn(look:number,frames:number){
+  function turn(swing:number,frames:number){
     for(let i=0;i<frames;i++){
-      pose({look})
+      pose({swing})
       still.pose({})
     }
   }
-  turn(.8,1)
-  const first=difference('selvedge')
-  assert.ok(difference('mantle')>first)
-  turn(.8,7)
-  assert.ok(difference('selvedge')>first*1.8)
-  turn(0,60)
-  assert.ok(difference('selvedge')<.005)
+  turn(0,12)
+  assert.ok(Math.abs(world('hand.1').y-world('hand.-1').y)<.018)
+  assert.ok(joint('barrier.1').scale.x<.001)
+  turn(1,5)
+  assert.ok(difference('tail.0')>.045&&difference('tail.4')<.003)
+  turn(1,19)
+  assert.ok(difference('tail.4')>.031)
+  turn(0,100)
+  assert.ok(difference('tail.4')<.001)
   pose({charge:1})
-  const wrist=joint('hand.-1').rotation.z, shoulder=joint('arm.-1').rotation.x
-  const shield=joint('barrier.-1').scale.x
+  const shoulder=joint('arm.-1').rotation.x
+  for(const s of [-1,1])assert.ok(joint('barrier.'+s).scale.x>.98)
   pose({punch:-1},0)
-  assert.ok(Math.abs(joint('hand.-1').rotation.z-wrist)>.48)
-  assert.ok(joint('arm.-1').rotation.x<shoulder-.8)
-  assert.ok(joint('barrier.-1').scale.x>shield*2)
+  assert.ok(joint('arm.-1').rotation.x<shoulder-1)
+  assert.ok(world('hand.-1').z>world('hand.1').z+.16)
   disposeTree(root)
   disposeTree(still.root)
 })

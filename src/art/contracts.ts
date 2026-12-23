@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import type { Collision } from '../engine/physics.ts'
 import type { Pose } from './hero.ts'
 import type { Role } from '../game/roster.ts'
 
@@ -6,6 +7,9 @@ export type OtherRole = Exclude<Role,'frog'|'powder'>
 export interface Actor {
   root: T.Group
   detail?(compact:boolean):void
+  kit?(show:boolean):void
+  /** Pose a trailing appendage against the local terrain after movement. */
+  conform?(dt:number,world:Pick<Collision,'land'|'solidLength'>,below?:boolean):void
   animate(dt: number, pose: Pose): void
 }
 

@@ -1,7 +1,9 @@
 import { withGame } from './harness.mjs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
-const party=['frog','egg','dog','powder']
+const party=['frog','egg','dog','powder','rooster','fish','mouse','cat','rabbit','veil']
+const roles=process.argv.slice(2)
+assert.ok(roles.every(k=>party.includes(k)))
 const flags=['met','mill','well','echo','boss0','rescued0','post','chapter0','rematch']
 const inventory=['reed','blade','ladle','shell','star','bell','scarf','straw','chef']
 await withGame(async(page)=>{
@@ -21,7 +23,38 @@ await withGame(async(page)=>{
     await page.screenshot({path:resolve(process.env.SHOTS||'test-results/fitting',name+'.png'),animations:'disabled'})
   }
   const known=await page.evaluate(()=>game.motor.position.toArray())
-  if(!process.env.GEAR_ONLY)for(const i of [0,1,2]){
+  if(roles.length){
+    const checks=[]
+    for(const role of roles)for(const item of (process.env.PIECES||'scarf straw chef star').split(' ')){
+      const info=await page.evaluate(([role,item])=>{
+        const g=game
+        g.saveData.lead=role
+        g.saveData.gear=['ladle','star','']
+        g.command('gear:'+item)
+        const s=g.party.album.studio, a=s.actor.root, view=s.camera
+        s.draw(g.display.renderer,.1,true)
+        a.updateMatrixWorld(true)
+        view.updateMatrixWorld(true)
+        const p=a.position.clone()
+        let l=1,r=-1,t=-1,b=1
+        a.traverseVisible(o=>{
+          if(!o.isMesh)return
+          const {drawRange,index}=o.geometry
+          const ids=new Set(index.array.subarray(drawRange.start,drawRange.start+drawRange.count))
+          for(const i of ids){
+            o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).project(view)
+            l=Math.min(l,p.x);r=Math.max(r,p.x)
+            t=Math.max(t,p.y);b=Math.min(b,p.y)
+          }
+        })
+        return [l,r,t,b].map(v=>+v.toFixed(3))
+      },[role,item])
+      const [l,r,t,b]=info
+      if(!(l>-.99&&r<.047&&t<.98&&b>-.99))checks.push({role,item,info})
+      await shot(role+'-'+item)
+    }
+    assert.deepEqual(checks,[])
+  }else if(!process.env.GEAR_ONLY)for(const i of [0,1,2]){
     for(const rank of [0,3]){
       await page.evaluate(([i,k])=>{
         const g=game
@@ -30,7 +63,7 @@ await withGame(async(page)=>{
       await shot('site-'+i+'-'+rank)
     }
   }
-  if(!process.env.SITES_ONLY)for(const [role,item] of [['frog','reed'],['frog','bell'],['frog','scarf'],['frog','blade'],['egg','chef'],['dog','straw'],['powder','ladle'],['powder','star']]){
+  if(!roles.length&&!process.env.SITES_ONLY)for(const [role,item] of [['frog','reed'],['frog','bell'],['frog','scarf'],['frog','blade'],['egg','chef'],['dog','straw'],['powder','ladle'],['powder','star']]){
     await page.evaluate(([role,item])=>{
       const g=game
       g.saveData.lead=role

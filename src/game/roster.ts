@@ -5,6 +5,9 @@ export const names = {
 } as const
 export type Role = keyof typeof names
 export const roles = Object.keys(names) as Role[]
+export const fieldKits:Partial<Record<Role,string>>={
+  fish:'潛水燈',mouse:'行商背包',cat:'攀岩束帶',rabbit:'郵差背袋',
+}
 export const regions = ['奶蛙村','迷霧森林','奶粉荒漠','沉沒奶城','凝乳雪山','腐化之地','西格瑪神域'] as const
 export const chapters: Role[][] = [
   ['egg','dog'], ['rooster','trickster','little'], ['powder','mouse','bean'],

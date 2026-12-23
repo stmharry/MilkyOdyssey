@@ -72,7 +72,7 @@ test('the koi banks before the stem and fork, and sculls with opposite paddles',
   assert.equal(joint('fork').parent,joint('fluke'))
   const swim:Pose={stance:'glide',air:1,speed:6}
   pose(swim,32)
-  assert.ok(bounds('boot.-1').max.z<0)
+  assert.ok(bounds('boot.-1').max.z<0&&bounds('boot.-1').min.y>.18)
   const peaks=[-Infinity,-Infinity,-Infinity], frames=[0,0,0]
   let scull=0
   for(let i=0;i<93;i++) {

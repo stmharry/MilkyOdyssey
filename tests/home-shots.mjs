@@ -16,7 +16,7 @@ await withGame(async page=>{
     const failed=[],results=[]
     for(const {point,home:{role}} of w.homes){
       const center=point.root.position,eyes=point.height
-      const crown=({egg:.51,dog:.60,rooster:.66,fish:.61,sigma:.68,trickster:.61,veil:.59,mouse:.67,little:.53,bean:.57,powder:.67,cat:.67,rabbit:.9,soy:.65,tea:.67,bottle:.64})[role]
+      const crown=({egg:.51,dog:.60,rooster:.66,fish:.61,sigma:.68,trickster:.61,veil:.196,mouse:.723,little:.53,bean:.57,powder:.67,cat:.63,rabbit:1.037,soy:.65,tea:.67,bottle:.64})[role]
       let shots=0,top=-9,bottom=9,nearest=20
       for(let i=0;i<16;i++){
         const a=i*Math.PI/8,d=i%2?1.39:2.38

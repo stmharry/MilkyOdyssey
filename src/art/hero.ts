@@ -21,6 +21,8 @@ export interface Pose {
   look?: number
   mouth?: number
   glance?: number
+  /** Wing-assisted travel, including the short arc to and from the carrier. */
+  carry?: number
   crouch?: number
 }
 

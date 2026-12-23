@@ -31,21 +31,21 @@ const fits:Record<Role,Fit>={
   // Optional outfits sit on the slope, below the little mouth.
   egg:{neck:[.386,.695,.695],crown:[0,1.095,0],hook:[-.342,.32,-.636],size:.8,hat:.68},
   dog:{neck:[.369,.455,.914,.011],crown:[0,.796,.032],hook:[-.397,.283,-.699],size:.83,hat:.6,ears:'floppy',socket:paw},
-  rooster:{neck:[.642,.451,.494],crown:[0,.838,.116],hook:[-.432,.399,-.458],size:.9,hat:.95,
+  rooster:{neck:[.666,.568,.613,.057],crown:[0,.838,.116],hook:[-.432,.399,-.615],size:.9,hat:.95,
     socket:['wing.-1',[-.323,-.377,.198]]},
-  fish:{neck:[.162,.508,.68,-.09],crown:[0,1.104,-.061],hook:[-.411,.339,-.68],size:.88,hat:1,
+  fish:{neck:[.198,.532,.68,-.072],crown:[0,1.104,-.061],hook:[-.411,.339,-.68],size:.88,hat:1,
     socket:['paddle.-1',[-.307,-.284,.109]]},
   sigma:{neck:[.936,.514,.419],crown:[0,.743,.072],hook:[-.318,.605,-.621],size:.97,hat:.79,butt:.39},
   trickster:{neck:[.404,.585,.519],crown:[-.039,1.225,-.034],hook:[-.319,.373,-.584],size:.84,hat:.89},
-  // Attach to the outside edge of the moving guard, clear of its enamel.
-  veil:{neck:[.69,.469,.45],crown:[0,.782,0],hook:[-.269,.555,-.562],size:.88,hat:.93,
-    socket:['barrier.-1',[-.236,0,.021]]},
-  mouse:{neck:[.492,.364,.343],crown:[0,.535,.315],hook:[-.228,.454,-.662],size:.79,hat:.38,ears:'upright'},
+  // The guard unfolds in front of the free palm. Grip at the wrist itself.
+  veil:{neck:[1.758,.23,.236,.016],crown:[0,.403,.063],hook:[-.151,1.361,-.233],size:.81,hat:.47,
+    socket:['hand.-1',[-.055,-.062,.031]]},
+  mouse:{neck:[.548,.517,.461,.045],crown:[0,.672,.096],hook:[-.228,.454,-.521],size:.79,hat:.38,ears:'upright'},
   little:{neck:[.466,.439,.406,.021],crown:[0,.55,.011],hook:[-.286,.432,-.391],size:.78,hat:.77},
   bean:{neck:[.25,.692,.667],crown:[0,1.013,0],hook:[-.37,.286,-.689],size:.87,hat:.98,
     socket:['hand.-1',[-.059,.017,.196]]},
-  cat:{neck:[.605,.467,.435,.046],crown:[0,.653,.312],hook:[.576,.442,-.404],size:.8,hat:.52,ears:'upright',socket:paw},
-  rabbit:{neck:[.537,.398,.37],crown:[0,.58,.318],hook:[-.315,.434,-.359],size:.89,hat:.42,ears:'upright'},
+  cat:{neck:[.325,.67,.965,-.072],crown:[0,.653,.312],hook:[.576,.442,-.404],size:.8,hat:.52,ears:'upright',socket:paw},
+  rabbit:{neck:[.495,.423,.386,.015],crown:[0,.643,.197],hook:[-.315,.434,-.359],size:.89,hat:.42,ears:'upright'},
   soy:{neck:[.608,.363,.334],crown:[.05,.737,-.044],hook:[-.266,.494,-.473],size:.92,hat:.79},
   tea:{neck:[.267,.488,.488],crown:[0,1.078,0],hook:[-.221,.262,-.518],size:.9,hat:1.1,butt:.61},
   bottle:{neck:[.469,.483,.481],crown:[0,1.161,.053],hook:[-.248,.367,-.494],size:.88,hat:.74},
@@ -95,11 +95,11 @@ export class Wardrobe {
 
   constructor(actor:Actor,role:Role) {
     const joint=(name:string)=>actor.root.getObjectByName(name)
-    this.tumbles=role!=='egg'&&role!=='dog'&&role!=='cat'&&role!=='fish'
+    this.tumbles=role!=='egg'&&role!=='dog'&&role!=='cat'&&role!=='fish'&&role!=='veil'
     this.fit=fits[role]
     this.body=joint('chest')??joint('body')!
     this.head=joint('head')??this.body
-    // Keep the shield, lens, trap and mortar in the opposite hand.
+    // Keep the shield, wave, trap and mortar in the opposite hand.
     const [socket,offset]=this.fit.socket??['hand.-1',[-.032,.009,.044]]
     this.grip=joint(socket)!
     this.offset=offset

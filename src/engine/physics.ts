@@ -64,9 +64,12 @@ export class Collision {
     this.world.step()
     return {onGround,hitCeiling}
   }
-  clearLength(from:T.Vector3,ray:T.Vector3,max:number,below=false) {
+  solidLength(from:T.Vector3,ray:T.Vector3,max:number){
     const hit=this.world.castShape(from,identity,ray,this.lens,.024,max,true,R.QueryFilterFlags.ONLY_FIXED)
-    let length=hit ? Math.max(.64,hit.time_of_impact-.08) : max
+    return hit?Math.max(0,hit.time_of_impact-.08):max
+  }
+  clearLength(from:T.Vector3,ray:T.Vector3,max:number,below=false) {
+    let length=Math.min(max,Math.max(.64,this.solidLength(from,ray,max)))
     for(let i=.56;i<=length;i+=.29){
       const x=from.x+ray.x*i,y=from.y+ray.y*i,z=from.z+ray.z*i
       const low=below?this.land.ground(x,z):Math.max(this.land.floor(x,z),this.land.water)

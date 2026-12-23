@@ -46,7 +46,7 @@ export class Workshop {
     this.selected=item.id
     const kit=s.gear.slice()
     kit[item.slot]=item.id
-    this.g.party.album.useStudio().show(s.lead,kit,item.slot)
+    this.g.party.album.useStudio().show(s.lead,kit,item.slot,s.kits.includes(s.lead))
     const on=s.gear[item.slot]===item.id
     const discount=hasMember(s,'mouse')
     const has=s.inventory.includes(item.id)

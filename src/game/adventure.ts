@@ -480,6 +480,7 @@ export class Adventure {
       if(pose.contact)this.hero.root.rotation.y=meetStrike(this.party.leadId,this.hero.root.position,m.facing,pose.contact,pose.punch??0)
       if(this.party.leadId==='egg')pose.glance=this.party.rescueLean
       if(m.gliding||m.diving)pose.stance='glide'
+      pose.carry=this.party.lift
       if(this.party.powers.climb){
         pose.climb=this.party.powers.climb.phase;pose.air=1;pose.speed=0
       }
@@ -491,6 +492,7 @@ export class Adventure {
     this.shadow.visible=this.hero.root.visible&&!m.diving&&!this.party.powers.climb
     this.hero.detail?.(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
+    this.hero.conform?.(dt,this.physics,m.diving)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
     const land=this.world.land
     const shadowAt=pose.contact?this.hero.root.position:p

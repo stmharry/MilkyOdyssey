@@ -95,6 +95,8 @@ function city(r:Expedition):Story{
     if(count()!==3)return r.say('veil',[line('veil','我在等一個鐘聲。不，是三個。都還沉在城裡。')])
     if(tide()===3)return r.say('veil',[
       line('veil','這一面給海，那一面給你。下雨的時候別穿反。'),
+      line('frog','你的雨衣呢？','hero'),
+      line('veil','領子還沒織完。','far'),
       line('frog','還有人在等船嗎？','hero'),
       line('veil','東邊碼頭有人在等燈。海把燈芯帶走，卻留下了火。'),
     ],()=>r.recruit('veil'))

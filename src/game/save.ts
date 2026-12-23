@@ -1,5 +1,5 @@
 import { clamp } from '../engine/math.ts'
-import { roles, type Role } from './roster.ts'
+import { fieldKits, roles, type Role } from './roster.ts'
 import { piece } from './economy.ts'
 import { spawn } from '../world/valley.ts'
 import {archiveKey,profileKey,selected,selectionKey,uniqueId} from './library.ts'
@@ -28,7 +28,7 @@ export function fresh(now=Date.now()) {
     at:{...spawn,yaw:0}, flags:[] as string[], found:[] as string[], coins:0,
     party:['frog'] as Role[], lead:'frog' as Role, partner:'egg' as Role,
     bonds:{} as Partial<Record<Role,number>>, skills:[0,0,0],talents:[0,0,0],
-    inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now, reserve:0,
+    kits:[] as Role[], inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now, reserve:0,
     trials:0, fastest:0, visits:[0],
     times:{} as Record<string,number>,
     settings:{sound:true,music:.68,effects:.85,quality:-1,sensitivity:1,reduced:false,guides:true,invert:false,haptics:false,
@@ -87,6 +87,8 @@ export function migrate(input:unknown,now=Date.now()):Save {
   s.houses=triple(input.houses,3)
   s.reserve=int(input.reserve,0,8*3600*1000*21)
   s.trials=int(input.trials);s.fastest=int(input.fastest,0,86400000)
+  const kits=strings(input.kits)
+  s.kits=s.party.filter(role=>fieldKits[role]&&kits.includes(role))
   s.inventory=strings(input.inventory)
   if(Array.isArray(input.gear))for(let i=0;i<3;i++)if(s.inventory.includes(input.gear[i])&&piece(input.gear[i])?.slot===i)s.gear[i]=input.gear[i]
   s.lastIncome=num(input.lastIncome,now,0,now)
@@ -109,7 +111,7 @@ export function anotherMorning(old:Save,now=Date.now()):Save {
   return {...fresh(now),run:old.run+1,found:pass.found.filter(id=>/^photo\/(?:[0-6]|set)$/.test(id)),
     party:pass.party,lead:pass.lead,partner:pass.partner,
     coins:pass.coins,bonds:pass.bonds,skills:pass.skills,talents:pass.talents,
-    inventory:pass.inventory,gear:pass.gear,houses:pass.houses,reserve:pass.reserve,
+    kits:pass.kits,inventory:pass.inventory,gear:pass.gear,houses:pass.houses,reserve:pass.reserve,
     lastIncome:pass.lastIncome,fastest:pass.fastest,trials:pass.trials,times:pass.times,
     settings:pass.settings}
 }

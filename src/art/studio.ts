@@ -12,8 +12,8 @@ import { random, TAU } from '../engine/math.ts'
 // feet and a tail, the cup needs its handle and the egg faces straight out.
 const entry:Record<Role,number>={
   frog:-.52,egg:0,dog:-.72,rooster:-.83,fish:-.69,sigma:.32,
-  trickster:-.33,veil:.26,mouse:-.39,little:.24,bean:-.37,powder:-.545,
-  cat:-.24,rabbit:-.4,soy:.47,tea:-.31,bottle:.35,
+  trickster:-.33,veil:-.703,mouse:-.39,little:.24,bean:-.37,powder:-.545,
+  cat:.42,rabbit:-.4,soy:.47,tea:-.31,bottle:.35,
 }
 
 /** Lit turntable for the journal. Reuses the main WebGL context and renders
@@ -109,9 +109,10 @@ export class Studio {
     })
     panel.addEventListener('lostpointercapture',()=>this.gesture=undefined)
   }
-  show(role:Role,gear?:string[],slot=-1){
+  show(role:Role,gear?:string[],slot=-1,kit=false){
     const changed=role!==this.role
     if(changed)this.change(role)
+    this.actor?.kit?.(kit&&!gear?.[2])
     if(changed||slot!==this.slot){
       this.slot=slot
       this.vel=0
@@ -210,8 +211,8 @@ export class Studio {
     const height=this.fitted?Math.max(this.height*.54,this.top*.48):this.height*.48
     // Allow the full sweep of the whiskers and forked tail. Keep that
     // clearance in the fitting room even when a smaller item is equipped.
-    const margin=this.role==='cat'?4.16:this.role==='fish'?3.78:2.68
-    const body=this.height*margin
+    const margin=this.role==='cat'?3.675:this.role==='fish'?4:this.role==='rooster'?2.806:2.68
+    const body=this.height*(margin+(this.role==='fish'&&this.fitted?.265:0))
     const distance=(this.fitted?Math.max(body,this.height*(this.slot===1?2.86:3.08),
       this.radius*4.19,(this.top-height)*4.17+this.radius*.23):body)/ratio
     camera.position.set(0,height+.191*distance,distance)

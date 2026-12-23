@@ -66,8 +66,8 @@ export function strikePoint(from:T.Vector3,foe:Enemy,out:T.Vector3,role:Role='fr
 type Touch=[side:number,height:number,reach:number]
 const touch:Record<Role,Touch|null>={
   frog:null,powder:null,egg:[0,.78,.914],dog:[.396,.812,1.345],
-  rooster:[-.082,.88,.665],fish:[.119,1.02,.716],sigma:[-.55,.727,1.684],
-  trickster:[-.17,.623,.661],veil:[-.028,.918,.708],mouse:[-.3,.71,.642],
+  rooster:[-.062,.902,.735],fish:[.119,1.02,.716],sigma:[-.55,.727,1.684],
+  trickster:[-.17,.623,.661],veil:[0,.946,1.565],mouse:[-.3,.71,.642],
   little:[-.17,1.113,.55],bean:[-.246,.847,.793],cat:[.548,.839,2.097],
   rabbit:[-.214,.743,.819],soy:[-.161,1.09,.478],tea:[-.564,1.07,1.21],
   bottle:[-.488,.882,.744],

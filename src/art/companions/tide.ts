@@ -47,12 +47,17 @@ function trailFeet(r:Rig) {
     const leg=r.body.parent!.getObjectByName('leg.'+s)!
     const knee=leg.getObjectByName('knee.'+s)!
     const foot=knee.getObjectByName('boot.'+s)!
-    r.motion(({glide,air,climb})=>{
+    r.motion(({glide,air,climb,carry})=>{
       const tuck=climb===undefined?max(glide,air*.41):0
       leg.rotation.x+=(.73-leg.rotation.x)*tuck
       knee.rotation.x+=(.94-knee.rotation.x)*tuck
       foot.rotation.x+=(1.39-foot.rotation.x)*tuck
       foot.rotation.y=s*(.12-.29*tuck)
+      // Reach down around the leader's crown without changing solo flight.
+      leg.rotation.x+=(-.23-leg.rotation.x)*carry
+      leg.rotation.z+=(-.048*s-leg.rotation.z)*carry
+      knee.rotation.x+=(.41-knee.rotation.x)*carry
+      foot.rotation.x+=(.23-foot.rotation.x)*carry
     })
   }
 }
@@ -375,48 +380,33 @@ function paddle(r:Rig,s:number) {
   })
 }
 
-/** A single web runs from heel to curled toe. The body scarcely bobs,
- * even as a straight leg swings past the other like a parade march. */
-function flipper(r:Rig,s:number){
-  const x=s*.19, hip=.607, h=.123, shin=r.positions.length
-  const leg=r.joint('leg.'+s,[x,hip,0],r.body.parent!)
-  const upper=r.bind!(0,0)[0]
-  const knee=r.joint('knee.'+s,[x,.34,0],leg)
-  const lower=r.bind!(0,0)[0]
-  const boot=r.joint('boot.'+s,[x,h,0],knee)
-  const sole=r.bind!(0,0)[0]
-  r.bind=y=>y<.34?[sole,lower,smooth(h,.34,y)]:[lower,upper,smooth(.34,hip,y)]
-  r.lathe([[.096,.068,.062,0,x],[.211,.057,.058,0,x],[.34,.066,.069,0,x],
-    [.531,.082,.088,0,x],[.64,.073,.064,0,x]],wash(0xde651a,scales,.17,.36),12)
-  r.coat(shin,'shell')
-  r.at(boot)
-  const web=r.positions.length
-  // z, half width, top, sole height
-  const profile=[[-.114,0,.07,.07],[-.079,.069,.14,.014],[0,.095,.176,0],
-    [.072,.101,.142,0],[.177,.122,.087,0],[.301,.163,.064,0],
-    [.411,.186,.071,.012],[.465,.184,.082,.031],[.49,.157,.07,.07]]
-  const orange=new Color(0xe25122), amber=new Color(0xffbb41), paint=new Color()
-  r.rings(profile.length-1,24,(v,_,a)=>{
-    const [z,w,top,bottom]=profile[Math.round(v*(profile.length-1))]
-    const k=sin(a), rib=cos(2*PI*k), lip=smooth(.68,1,v)
-    return [x+w*k+s*.164*z,bottom+(top-bottom)*(.5-.5*cos(a))+.012*lip*rib,
-      z+.023*lip*rib-.021*lip*k*k]
-  },(_x,_y,_z,v,u)=>paint.copy(orange).lerp(amber,
-    clamp(.8*smooth(.46,1,v)+.13*cos(TAU*sin(TAU*u)))))
-  r.coat(web,'enamel')
-  r.motion(({run,step,charge,air,glide,climb,t})=>{
-    const lift=max(0,-s*sin(step))*run, reach=s*cos(step)*run
-    const tuck=climb===undefined?max(glide,.68*air):0
-    const pitch=2.63*tuck-.61*lift*reach
-    // The long toe passes directly below the ankle midway through the
-    // kick. Lift the heel by the vertical projection of the web.
-    const clearance=.534*sin(pitch)+h*max(0,cos(pitch))-h
-    const up=max(clearance,.208*lift+tuck*(.261+.052*s*sin(4.12*t-1)))
-    const stride=.368*reach-tuck*.407-.27*sin(PI*tuck)
-    const bend=.104*lift+.113*charge+.078*tuck
-    knee.position.set(0,.34-hip+.5*up,.5*stride+bend)
-    boot.position.set(0,h-.34+.5*up,.5*stride-bend)
-    boot.rotation.set(pitch,s*(.115-.206*tuck),0)
+/** Short pelvic fans support the fish on land. The tips brush the soil
+ * in alternation while the belly hangs above them. Underwater, both fins
+ * fold back against the flanks and undulate with the pectoral strokes. */
+function pelvic(r:Rig,s:number){
+  const start=r.positions.length
+  r.at(r.body)
+  const trunk=r.bind!(0,0)[0]
+  const foot=r.joint('boot.'+s,[s*.227,.124,-.218],r.body.parent!)
+  const edge=r.bind!(0,0)[0]
+  const light=new Color(0xffcf51),amber=new Color(0xff8724),paint=new Color()
+  r.bind=(_,v)=>v<.57?[edge,trunk,smooth(.273,.865,v)]:[trunk,edge,smooth(.865,.273,v)]
+  r.rings(14,16,(v,_,a)=>{
+    const u=.5-.5*cos(PI*v), arc=sin(v*PI)
+    const widen=arc*(1.17-.61*u), k=cos(a)
+    const w=.057*widen*sin(a), blade=.221*widen*k
+    return [s*(.279-.177*u+.041*arc-.306*blade)+w,.004+.616*u,
+      -.37+.492*u+.032*arc+blade+s*.28*w]
+  },(_x,_y,_z,v,u)=>paint.copy(amber).lerp(light,
+    clamp(.21+.63*smooth(.05,.79,v)+.099*cos(PI*3*cos(TAU*u)))))
+  r.coat(start,'feather')
+  r.motion(({run,step,air,glide,t,charge})=>{
+    const skim=run*max(0,s*sin(step))
+    const swim=max(glide,.68*air),wave=sin(4.12*t+s)
+    foot.position.set(s*(.227+.041*skim+.034*wave*swim),
+      .124+.123*skim+swim*(.319+.058*wave),
+      -.218+.188*run*s*cos(step)-.371*swim+.088*charge)
+    foot.rotation.set(.079*skim+.264*swim,s*(.059*skim+.138*swim*wave),s*.149*skim)
   })
 }
 
@@ -427,13 +417,13 @@ function fishEye(r:Rig,s:number){
   const start=r.positions.length
   r.oval([x,y,z],[.037,.039,.021],0x171522,undefined,16)
   r.coat(start,'ink')
-  r.motion(({t,glance,action})=>{
+  r.motion(({t,glance,action,talk})=>{
     // Long stare, one abrupt sideways glance, then a delayed blink.
     const phase=t%4.41
     const look=smooth(1.42,1.51,phase)-smooth(2.19,2.27,phase)
     const blink=1-smooth(.037,.134,abs(phase-2.37))
     lid.rotation.set(-.277,s*.412,0,'YXZ')
-    lid.scale.y=1-.93*blink
+    lid.scale.y=1-.93*blink*(1-smooth(.016,.11,talk))
     gaze.position.set(.017*look+.011*glance,.006*action,0)
   })
 }
@@ -496,11 +486,11 @@ function divingKit(r:Rig) {
   r.prop(lamp)
 }
 
-/** A walking koi diver with a brass lamp and a split, flexing tail. */
+/** An upright koi diver with a brass lamp and a split, flexing tail. */
 export function fishArt():Actor {
   const r=new Rig('fish',.54)
   easeGlide(r)
-  for(const s of sides)flipper(r,s)
+  for(const s of sides)pelvic(r,s)
   const skin=r.positions.length
   const {tail,fork}=koi(r)
   r.coat(skin,'shell')
@@ -515,15 +505,15 @@ export function fishArt():Actor {
   for(const s of sides) fishEye(r,s)
   fishLip(r)
   divingKit(r)
-  r.motion(({t,step,run,air,action,talk,glide,climb})=>{
+  r.motion(({t,step,run,air,action,talk,glide,climb,carry})=>{
     // On land the fork keeps time behind the feet. In water the bank
     // travels back from the shoulders before the two blades fold over.
-    const swim=climb===undefined?max(glide,.56*air):0
+    const swim=climb===undefined?max(glide,.56*air)*(1-carry):0
     const beat=4.12*t
     r.body.rotation.z+=(.028+.281*swim)*sin(beat)+.083*talk
     r.body.rotation.y+=.171*swim*sin(beat)+.117*run*cos(step)
     r.body.rotation.x+=swim*(.482+.091*cos(beat))-.139*run
-    r.body.position.y+=.062*swim*sin(beat-.48)-.084*run*sin(step)**2
+    r.body.position.y+=.029*sin(beat-.48)+.077*swim-.078*run*sin(step)**2
     tail.rotation.set(.064*sin(beat-.51)-.393*swim+.036*run,
       .77*swim+(.094*(1-run)+.427*swim)*sin(beat-.88)+run*(.53-.105*sin(step+.53))+.134*action,
       .166*swim*sin(beat-.88))

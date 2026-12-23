@@ -45,7 +45,7 @@ try{
   for(const role of requested)for(const [index,detail] of ['near','far'].entries()){
     const {data,stats}=await page.evaluate(({role,index})=>studies[index](role),{role,index})
     save(role+'-'+detail,data)
-    if(['frog','powder','egg','dog'].includes(role)){
+    if(['frog','powder','egg','dog','veil'].includes(role)){
       const picture=await page.evaluate(({role,index})=>pose(role,role==='frog'?'think':'match',!!index),{role,index})
       save(role+'-pose-'+detail,picture)
     }

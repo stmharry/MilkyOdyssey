@@ -81,6 +81,9 @@ export class Director{
     const g=this.game
     this.finish=onEnd;this.pending=[...lines];this.focus=focus
     this.actorHeight=height
+    // Do not cut through a lingering splash, shield burst or attack trail
+    // when the view moves from behind the player to the speaker's face.
+    g.effects.clear();g.trail.clear()
     g.party.story(true)
     g.ui.screen('scene',g.input)
     g.input.menuKey=this.keydown
@@ -232,7 +235,7 @@ export class Director{
     // just the speaker can put the listener right up against the lens.
     const pair=wide&&g.here>0&&hero.distanceTo(focus.position)>4.32
     if(pair)this.anchor.lerp(this.alternate.copy(hero).setY(hero.y+1.36),.5)
-    const side=close?.501:wide?pair?1.1:-.96:l.shot==='prop'||l.shot==='boss'?-.54:-.788
+    const side=close?.501:wide?pair?1.1:-.96:l.shot==='prop'||l.shot==='boss'?-.54:l.actor==='fish'?.809:-.788
     let angle=delta+(summit?vista?-.31:-.21:side)
     const dir=this.cam.set(Math.sin(angle),l.shot==='boss'?-.018:summit?vista?.009:-.066:wide?.283:.102,Math.cos(angle)).normalize()
     let length=summit||l.shot==='boss'?distance:g.physics.clearLength(this.anchor,dir,distance)
@@ -255,7 +258,7 @@ export class Director{
     }
     this.target.copy(this.anchor)
     if(wide&&!pair)this.target.lerp(this.alternate.copy(hero).setY(hero.y+1.05),.427)
-    const drop=face?(close?.201:.149):dolly<3.34&&!l.shot?.165:.273
+    const drop=face?(close?.201:l.actor==='veil'?.476:.149):dolly<3.34&&!l.shot?.165:.273
     this.target.y-=wide?pair?.14:.386:summit?vista?.477:.236:l.choices?.213:drop
     const prop=l.shot==='prop'||l.shot==='boss'
     const pan=portrait||prop?0:summit?vista?-1.12:-.616:wide?0:(angle>delta?-.274:.271)
@@ -270,7 +273,7 @@ export class Director{
     const fov=portrait?wide?62:54:wide?pair?52:46:vista?43:39
     // Widen the lens when a wall or fence brings it closer. Preserve the
     // chin, brows and high ears above the subtitles and below the matte.
-    const headroom=face?Math.atan2(crown+(l.choices?.213:drop),length*.791)*360/Math.PI:0
+    const headroom=face?Math.atan2((l.actor==='veil'?.379:crown)+(l.choices?.213:drop),length*.791)*360/Math.PI:0
     c.fov=mix(c.fov,clamp(Math.max(fov,headroom),32,72),alpha)
     if(face&&l.actor)this.framing.face(c,l.actor,this.anchor,delta)
     this.distance=c.position.distanceTo(this.anchor)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
+import { placeShield } from '../art/shield.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { Wardrobe } from '../art/gear.ts'
 import { Powers } from './powers.ts'
@@ -15,6 +16,14 @@ import { Album } from '../ui/album.ts'
 import type { PointOfInterest } from './locality.ts'
 import type { Enemy } from './enemy.ts'
 
+// Perch in a gliding pose, measured to where both claws close. The bird's
+// toes hook slightly below its root. The rabbit hangs from its ear tips.
+const perch:Record<Role,[number,number]>={
+  frog:[2.16,.36],egg:[1.58,-.11],dog:[1.97,.59],powder:[2.16,.36],
+  rooster:[0,0],fish:[1.88,.04],sigma:[2.09,.2],trickster:[1.89,.23],
+  veil:[3.17,.11],mouse:[1.876,.03],little:[1.523,.07],bean:[1.424,-.06],
+  cat:[1.79,.32],rabbit:[2.837,.02],soy:[1.86,-.01],tea:[2.03,.045],bottle:[1.75,.04],
+}
 interface Trace {id:string;position:T.Vector3;name:string}
 /** Combat and exploration use the same two travelling actors.
  * The original narrator still appears in story cutaways after switching. */
@@ -29,7 +38,7 @@ export class Party {
   leadId:Role='frog'
   buddyId?:Role
   private shadow=heroShadow(()=>this.buddy)
-  private bubble=new T.Mesh(new T.SphereGeometry(1.21,20,12),new T.ShaderMaterial({
+  private bubble=new T.Mesh(new T.SphereGeometry(1,24,16),new T.ShaderMaterial({
     vertexShader:`varying float rim;void main(){
       vec4 p=modelViewMatrix*vec4(position,1.);
       rim=pow(1.-abs(dot(normalize(normalMatrix*normal),normalize(p.xyz))),2.);
@@ -46,6 +55,9 @@ export class Party {
   private last=new T.Vector3()
   private speed=0
   private leap=0
+  private carrying=0
+  private perchHeight=0
+  private standing=0
   private revival=0
   private castTime=0
   private supportPending=0
@@ -71,14 +83,21 @@ export class Party {
     this.fusion=new Fusion(this)
     this.powers=new Powers(this)
   }
+  get lift(){return smooth(.12,.894,this.carrying)}
   get state(){return this.g.saveData}
   has(r:Role){return this.leadId===r||this.buddyId===r}
   costume(){
     const s=this.state
+    const tall=this.leadId==='veil'?3.24:this.leadId==='rabbit'?2.95:0
+    const hat=s.gear[2]==='chef'&&this.leadId!=='rabbit'?.22:0
+    this.perchHeight=perch[this.leadId][0]+hat
+    this.g.camera.crown=this.standing=tall?tall+hat:0
+    this.lead.kit?.(s.kits.includes(s.lead)&&!s.gear[2])
+    this.buddy?.kit?.(s.kits.includes(s.partner))
+    this.g.display.renderer.shadowMap.needsUpdate=true
     if(!this.wardrobe&&!s.gear.some(Boolean))return
     this.wardrobe??=new Wardrobe(this.lead,this.leadId)
     this.wardrobe.equip(s.gear[0],s.gear[1],s.gear[2])
-    this.g.display.renderer.shadowMap.needsUpdate=true
   }
   portraitLayers(){
     return [this.lead.root,this.buddy?.root,this.shadow,this.bubble,this.tracking.root]
@@ -161,7 +180,8 @@ export class Party {
   }
   place(){
     this.trace=undefined
-    this.trailTime=this.leap=0
+    this.trailTime=this.leap=this.carrying=0
+    this.g.camera.crown=this.standing
     if(!this.buddy)return
     this.buddy.root.position.copy(this.g.motor.position)
     this.follow.copy(this.g.motor.position)
@@ -406,7 +426,14 @@ export class Party {
     const d=distance(position,this.follow)
     const speed=snap||d>8.5?1:Math.min(1,dt*(d>.41?clamp(4+d*2,4,12)/d:6))
     this.last.copy(position)
-    const flying=m.gliding&&this.buddyId==='rooster'
+    // Take off beside the leader while jump is held. Rise above the
+    // ears before moving in, then reverse the arc on release or landing.
+    const glide=this.buddyId==='rooster'&&!this.fusion.active&&!this.powers.climb&&!this.powers.swinging&&!m.diving
+    const soaring=glide&&!m.grounded&&(m.gliding||(m.airTime>.147&&g.input.held('jump')&&m.velocity.y>-.45))
+    this.carrying=glide?clamp(this.carrying+dt*(soaring?3.82:-4.28),0,1):0
+    const flying=this.carrying>0
+    const rise=smooth(0,.646,this.carrying)
+    this.g.camera.crown=mix(this.standing,this.perchHeight+1.92,rise)
     if(this.fusion.active){
       this.fusion.guide(position)
     }else if(this.powers.climb){
@@ -425,8 +452,14 @@ export class Party {
       this.follow.y+=.61
       position.lerp(this.follow,d>4?1:decay(17,dt))
     }else if(flying){
-      this.follow.copy(p);this.follow.y+=1.84
-      position.lerp(this.follow,d>5?1:decay(17,dt))
+      const close=smooth(.43,1,this.carrying)
+      this.follow.lerp(p,close)
+      const forward=perch[this.leadId][1]*close
+      this.follow.x+=Math.sin(m.facing)*forward
+      this.follow.z+=Math.cos(m.facing)*forward
+      position.lerp(this.follow,snap||d>5?1:mix(decay(17,dt),1,close))
+      position.y=mix(land.floor(position.x,position.z)+Math.max(0,p.y-land.floor(p.x,p.z))*.53,
+        p.y+this.perchHeight,rise)+.23*Math.sin(Math.PI*close)
     }else if(this.leap>0){
       const t=1-this.leap/.61,amount=Math.sin(t*Math.PI)
       position.lerpVectors(this.origin,this.aim,amount)
@@ -454,15 +487,15 @@ export class Party {
     this.shadow.scale.setScalar(.74)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
     c.detail?.(!this.fusion.active&&position.distanceToSquared(g.display.camera.position)>(8+g.display.quality*3.8)**2)
-    c.animate(dt,hold?{glance:this.rescueLean}:{climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
+    c.animate(dt,hold?{glance:this.rescueLean}:{carry:this.lift,climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
+    c.conform?.(dt,g.physics,m.diving)
   }
   animate(dt:number){
     const g=this.g,playing=g.ui.mode==='playing'
     this.powers.animate(dt,playing)
     this.bubble.visible=playing&&g.fight.shield>0
     if(this.bubble.visible){
-      this.bubble.position.copy(g.motor.position);this.bubble.position.y+=1.05
-      this.bubble.scale.setScalar(1.13+.013*Math.sin(g.elapsed*9))
+      placeShield(this.bubble,this.leadId,g.motor.position,g.motor.facing,g.elapsed,this.state.gear[2])
     }
     if(this.buddy)this.buddy.root.visible=playing
     this.shadow.visible=playing&&!!this.buddy&&!g.motor.diving

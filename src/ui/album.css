@@ -28,6 +28,8 @@
 .enlist button:disabled{background:#f5dca5eb;color:#142d2e;opacity:1}
 .entry{margin:1em 0 0}
 .entry h3 svg{color:#f8d085;vertical-align:-.22em}
+.entry .fieldKit{width:100%;gap:.5em;min-height:44px;padding:.41em .84em;margin:0 0 .55em;color:var(--gold);border-radius:6px;border:1px solid #ffe69c80;background:#224b4d73}
+.entry .fieldKit[aria-pressed=true]{background:#f5dca5eb;color:#142d2e}
 .entry .bio{padding-top:.57em;border-top:1px solid #f6d79c36;color:#ffedc8}
 blockquote{margin:.65em 0;padding:.57em 1em;border-left:2px solid var(--gold);color:#ffdd91;font-family:var(--serif);background:#14383c80}
 .portraits{flex-wrap:wrap;gap:.52em;margin:1em 0}

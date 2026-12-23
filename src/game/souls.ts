@@ -4,14 +4,19 @@ import type { Actor } from '../art/contracts.ts'
 import type { Role } from './roster.ts'
 import type { Save } from './save.ts'
 
-export const createActor=(role:Role):Actor=>role==='frog'||role==='powder'?new Hero(role==='powder'):companionArt(role)
+export function createActor(role:Role):Actor {
+  if(role==='frog'||role==='powder')return new Hero(role==='powder')
+  const actor=companionArt(role)
+  actor.kit?.(false)
+  return actor
+}
 
 // Composition marks from each rig's standing pose, in metres above the
 // terrain. Keep combs, bottle necks and ears below the top letterbox bar.
 const eyes:Record<Role,number>={
   frog:1.62,egg:1.08,dog:1.51,rooster:1.69,fish:1.39,sigma:1.82,
-  trickster:1.294,veil:1.54,mouse:1.275,little:1.1,bean:1.041,powder:1.59,
-  cat:1.112,rabbit:1.73,soy:1.46,tea:1.421,bottle:1.39,
+  trickster:1.294,veil:3.05,mouse:1.275,little:1.1,bean:1.041,powder:1.59,
+  cat:1.31,rabbit:1.82,soy:1.46,tea:1.421,bottle:1.39,
 }
 export const taller=(role:Role)=>eyes[role]
 
@@ -46,7 +51,7 @@ export const souls:Record<Role,Sheet>={
   fish:page('倒游的引路人','潮汐','水流記得的每件事，牠都能逆著讀一遍。','引來冰潮減速。同行時能在深水中潛游。','海很大。但家裡的湯，總是正好裝滿一碗。'),
   sigma:page('七度晨光','停刻','藏起名字的人，一直在等有人把它唸對。','讓周遭時間緩流，趁隙發動強力反擊。','明天見。這一次，我只說一次。'),
   trickster:page('泥地的藝術家','伏地香','堅持在每一個坑旁邊留下藝術家的署名。','留下會引爆的陷阱，震暈並持續傷害敵人。','我的作品很難保存。所幸大家的記性很好。'),
-  veil:page('聽牆的裁縫','層雲壁','替風做過一件大衣。沒有留下尺寸。','築起防壁，擊退靠近的敵人並抵擋傷害。','牆有兩面。總有一面能替你擋雨。'),
+  veil:page('聽牆的裁縫','層雲壁','全村的圍巾都出自牠手。自己那條，去年冬天才繞完第一圈。','築起防壁，擊退靠近的敵人並抵擋傷害。','牆有兩面。總有一面能替你擋雨。'),
   mouse:page('流沙雜貨商','聚寶袋','從來不忘記誰欠了誰的錢，偶爾會裝作忘記。','拋出一把響錢，破壞敵人架勢。同行時購物打折。','我送你的那些東西，全都記在帳上。帳名叫禮物。'),
   little:page('回聲練習生','有樣學樣','學會的第一句話是別學我。','模仿隊伍另一位的招式，能在兩次冷卻之間再用一次。','你怎麼知道哪一個是我？我知道你一定知道。'),
   bean:page('停不下的種子','滾石','下坡時常常比自己的聲音還要快。','捲起身體向前猛衝，沿路撞飛敵人。','每次停下來，腳底都會長出小小的根。'),

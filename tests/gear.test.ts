@@ -3,11 +3,12 @@ import test from 'node:test'
 import * as T from 'three'
 import { companionArt } from '../src/art/companions.ts'
 import type { Actor } from '../src/art/contracts.ts'
+import { disposeTree } from '../src/art/mesh.ts'
 import { Wardrobe } from '../src/art/gear.ts'
 import { Hero, type Pose } from '../src/art/hero.ts'
 import { roles, type Role } from '../src/game/roster.ts'
 
-const make=(role:Role)=>role==='frog'||role==='powder'?new Hero(role==='powder'):companionArt(role)
+const make=(role:Role):Actor=>role==='frog'||role==='powder'?new Hero(role==='powder'):companionArt(role)
 const kits:[string,string,string][]=[
   ['reed','star','straw'],['blade','bell','scarf'],['ladle','shell','chef'],['reed','wick','scarf'],
 ]
@@ -38,7 +39,7 @@ test('all rigs carry gear on live sockets, above the floor, within six meshes an
     const native=meshes(root).map(o=>o.uuid)
     const joint=(name:string)=>root.getObjectByName(name)!
     const torso=joint('chest')??joint('body'), head=joint('head')??torso
-    const socket=joint('palm.-1')??joint('barrier.-1')??joint('hand.-1')??joint('wing.-1')??joint('paddle.-1')
+    const socket=joint('palm.-1')??joint('hand.-1')??joint('wing.-1')??joint('paddle.-1')
     const point=new T.Vector3(), box=new T.Box3()
     for(const kit of kits) {
       gear.equip(...kit)
@@ -56,7 +57,7 @@ test('all rigs carry gear on live sockets, above the floor, within six meshes an
         const label=role+' '+kit+' '+JSON.stringify(p)
         socket.worldToLocal(prop.getWorldPosition(point))
         rest??=point.clone()
-        const reach=role==='rooster'||role==='fish'?.56:role==='veil'?.25:.22
+        const reach=role==='rooster'||role==='fish'?.56:.22
         assert.ok(point.length()<reach,label+' disconnected grip')
         assert.ok(point.distanceTo(rest)<1e-5,label+' drifting grip')
         for(const piece of roots) {
@@ -71,11 +72,11 @@ test('all rigs carry gear on live sockets, above the floor, within six meshes an
   }
 })
 
-test('hero faces, egg smile and dog ears stay clear, with charms visible from behind',()=>{
+test('the faces and ear bases stay clear of equipment, with charms visible from behind',()=>{
   const v=new T.Vector3()
   const rear=new T.Vector3(0,.24,-1).normalize()
   const ray=new T.Raycaster()
-  for(const role of ['frog','powder','egg','dog','cat'] as const) {
+  for(const role of ['frog','powder','egg','dog','cat','rabbit','mouse','veil','fish','rooster'] as const) {
     const actor=make(role), {root}=actor, gear=new Wardrobe(actor,role)
     const joint=(name:string)=>root.getObjectByName(name)!
     const eyes=actor instanceof Hero?actor.eyes:role==='dog'?[]:[joint('blink.-1'),joint('blink.1')]
@@ -140,6 +141,31 @@ test('hero faces, egg smile and dog ears stay clear, with charms visible from be
       }
     }
     gear.dispose()
+  }
+})
+
+test('scarves and chef collars show across the upper chest on each revised body',()=>{
+  const v=new T.Vector3(),dir=new T.Vector3(),ray=new T.Raycaster()
+  for(const role of ['veil','mouse','rooster','fish','cat','rabbit'] as const){
+    const actor=make(role),gear=new Wardrobe(actor,role),{root}=actor
+    actor.kit?.(false)
+    const body=root.getObjectByName('body')!
+    for(const id of ['scarf','chef']){
+      gear.equip('','',id)
+      const collar=body.children.find(o=>o.name==='gear.'+id&&o.children.length===Number(id==='scarf'))!
+      for(const stance of [{},{stance:'proud'} as const,{speed:6},{charge:1}]){
+        pose(actor,gear,stance,.23)
+        let front=0
+        for(const x of [-.046,.071])for(let j=-6;j<=7;j+=2){
+          ray.set(v.copy(collar.position).add(new T.Vector3(x,j*.023,3)).applyMatrix4(body.matrixWorld),
+            dir.set(0,0,-1).transformDirection(body.matrixWorld))
+          if(ray.intersectObject(root)[0]?.object===collar)front++
+        }
+        assert.ok(front>=6,role+' '+id+' visible samples '+front)
+      }
+    }
+    gear.dispose()
+    disposeTree(root)
   }
 })
 

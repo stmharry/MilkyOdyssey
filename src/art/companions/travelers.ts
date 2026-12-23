@@ -478,14 +478,16 @@ export function rabbitArt():Actor {
   // Gather with both feet under the belly, then throw the heels back
   // together. The stare stays level through the whole bound.
   let launch=0,flight=0,gather=0,takeoff=0,last=0,trail=0
-  r.motion(({t,step,run,air,charge})=>{
+  r.motion(({t,step,run,air,charge,carry})=>{
     gather=run*max(0,-cos(step))**2
     launch=run*smooth(.04,.934,-sin(step))
     // The air pose has no jump counter. Bunch the heels once between
     // two pushes, timed from lift-off even if the player jumped at rest.
     if(air<.15)takeoff=t
     const recoil=1-smooth(.018,.149,Math.abs(t-takeoff-.303))
-    flight=air*(.97-.566*recoil)
+    // Tuck in for an ordinary bound. Straighten while being carried so
+    // the courier hangs from the ear tips instead of sprinting in mid-air.
+    flight=air*(.97-.566*recoil)*(1-carry)
     // Tip drag follows both pushes, easing off through the landing.
     const load=.36*run+.64*launch+flight
     trail+=(load-trail)*(1-Math.exp(-10*(t-last)))
@@ -634,13 +636,16 @@ export function rabbitArt():Actor {
       r.coat(stud,'brass')
       r.prop(tie)
     }
-    r.motion(({t,run,air,charge})=>{
+    r.motion(({t,run,air,charge,carry})=>{
       const wind=run+air
       const sweep=.24*run+.19*launch+.43*flight+.17*charge
       ear.rotation.set(s*.112-sweep+.021*sin(2*t+s),s*.103,
         -s*(.153-.032*s+.093*wind))
       fold.rotation.x=-.24*trail+.074*gather
       fold.rotation.z=-s*.044*trail
+      ear.rotation.x+=(-.114-ear.rotation.x)*carry
+      ear.rotation.z+=(s*.065-ear.rotation.z)*carry
+      fold.rotation.x*=1-carry
     })
   }
 

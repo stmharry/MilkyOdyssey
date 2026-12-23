@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { contact } from '../contact.ts'
 import { clamp, decay, mix, TAU } from '../../engine/math.ts'
-import { names } from '../../game/roster.ts'
+import {detachable} from './kit.ts'
+import { names,fieldKits } from '../../game/roster.ts'
 import type { Actor, OtherRole } from '../contracts.ts'
 import type { Point } from '../mesh.ts'
 import { Finish, type Surface } from './surface.ts'
@@ -17,6 +18,7 @@ export function wash(bottom:number, top:number, floor:number, height:number) {
 }
 
 interface Motion {
+  finishing:boolean
   glance:number
   climb?:number
   t:number
@@ -27,6 +29,7 @@ interface Motion {
   action:number
   talk:number
   glide:number
+  carry:number
   charge:number
 }
 
@@ -232,7 +235,7 @@ export class Rig extends DetailBuilder {
     const hip = body.position.y, split = body!==head
     let t=this.seed, step=0, runSpeed=0, air=0, lean=0
     const settle=contact(root,model,mesh)
-    const dart=this.role==='dog'||this.role==='cat'||this.role==='fish'
+    const dart=this.role==='dog'||this.role==='cat'||this.role==='fish'||this.role==='veil'
     const actor:Actor = {root,detail,animate(dt,pose){
       t+=dt
       const {speed=0,stance,roll=0,slam=0,charge=0,hurt=0,punch=0,swing=0,look=0}=pose
@@ -263,11 +266,12 @@ export class Rig extends DetailBuilder {
         body.rotation.x=dart?-.93:-.16
         if(split)head.rotation.x=-.18
       }
-      const motion = {glance:pose.glance??0,climb:pose.climb,t,punch,run,step,air,action,talk,glide,charge}
+      const motion = {carry:pose.carry??0,finishing:!!pose.contact,glance:pose.glance??0,climb:pose.climb,t,punch,run,step,air,action,talk,glide,charge}
       for(const move of motions) move(motion)
       if(roll>0&&roll<1)settle((dart?.141:.07)*dodge)
       mat.emissive.set(0xff7836).multiplyScalar(hurt)
     }}
+    if(fieldKits[this.role])Object.assign(actor,detachable(mesh.geometry,detail))
     actor.animate(0,{})
     return actor
   }

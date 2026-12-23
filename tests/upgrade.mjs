@@ -249,6 +249,7 @@ try{
   assert.ok(saved.schema>=3,'A pending legacy journey was not migrated')
   assert.deepEqual(saved.party,family?record.party:['frog','egg'])
   assert.equal(saved.partner,'egg')
+  assert.deepEqual(saved.kits,[])
   assert.equal(saved.bonds.egg,family?record.bonds.egg:1)
   console.log('New game data preserved. Reloading offline.',saved.schema,saved.party)
   await ctx.setOffline(true)

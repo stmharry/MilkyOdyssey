@@ -8,6 +8,7 @@ export class Chase {
   yaw=0
   pitch=homePitch
   zoom=homeZoom
+  crown=0
   focus=new T.Vector3()
   direction=new T.Vector3()
   distance=homeZoom
@@ -106,7 +107,7 @@ export class Chase {
       // A resident's dialogue anchor is at eye level. When the same
       // character walks between the lens and the leader, make room for
       // the full crown, from the rooster's comb to the rabbit's ears.
-      const crown=host?.948:0
+      const crown=host?(height>2.85?.23:1.105):0
       const y=obj.position.y+height+crown+.21-p.y-.94-.96*depth/Math.max(.4,limit)
       // The well and the stall have overhanging eaves. Lift above the
       // near roof edge while passing them instead of aiming past the post.
@@ -165,10 +166,14 @@ export class Chase {
     this.focus.x=mix(p.x,lock?.x??p.x,weight)-Math.sin(this.yaw)*this.lead
     this.focus.z=mix(p.z,lock?.z??p.z,weight)-Math.cos(this.yaw)*this.lead
     const horizon=mix(1.99,1.39,smooth(.16,.78,tilt))
-    const desiredY=p.y+(boss?2.03:lock?1.48:mix(1.32,horizon,smooth(3.28,6.6,this.zoom)))
+    const center=boss?2.03:lock?1.48:mix(1.32,horizon,smooth(3.28,6.6,this.zoom))
+    // Tall actors need room at both ends of the near-zoom range. Keep
+    // the long landscape shot unchanged and pull back only near the crown.
+    const desiredY=p.y+Math.max(center,this.crown*.512)
     const easeY=hero.grounded?17:10
     this.focus.y=this.initialized?mix(this.focus.y,desiredY,decay(easeY,dt)):desiredY
-    const ideal=this.zoom+(lock?weight*d-.49:0)+(boss?1.26:0)
+    const framing=Math.max(0,this.crown*1.364-this.zoom)
+    const ideal=this.zoom+framing+(lock?weight*d-.49:0)+(boss?1.26:0)
     let distance=physics.clearLength(this.focus,this.ray(tilt),ideal)
     // Begin the rise as a corner approaches the view, then check the
     // actual line of sight. Keep this independent of the player's heading.

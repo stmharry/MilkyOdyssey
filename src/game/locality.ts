@@ -168,10 +168,20 @@ export abstract class Locality {
       animate?.(dt)
       if(point.actor&&point.root.visible){
         const d=distance(point.root.position,player)
-        if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
+        const focus=g.director.focus===point.root,role=focus?scene?.actor:undefined
+        const face=role==='fish'||role==='veil'||role==='cat'||role==='rabbit'||role==='rooster'||role==='mouse'
+        if(face){
+          // Keep the attention on the visitor, with both eyes visible
+          // over the near shoulder. Open the profile on the wide reverse.
+          const from=heading(point.root.position,player)
+          const to=heading(point.root.position,g.display.camera.position)
+          const angle=scene?.shot==='far'?.078:role==='fish'?.661:role==='rooster'?.513:.404
+          point.root.rotation.y=turn(from,to,angle)
+        }else if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
         const near=8+g.display.quality*3.8
-        point.actor.detail?.(g.director.focus!==point.root&&point.root.position.distanceToSquared(g.display.camera.position)>near*near)
-        point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})
+        point.actor.detail?.(!focus&&point.root.position.distanceToSquared(g.display.camera.position)>near*near)
+        point.actor.animate(dt,{mouth:focus&&scene?.actor!=='frog'?g.director.mouth:0})
+        point.actor.conform?.(dt,g.physics)
       }
     }
     this.guide(t)

@@ -57,23 +57,24 @@ test('clean studio cuts whole prop triangles in either detail level and preserve
   }
 })
 
-test('the mouse shifts onto the lens-side boot and lifts the lens with the wrist',()=>{
+test('merchant props stay off the waving wrist and the feet stay put',()=>{
   const {mesh,bone,world,pose}=traveler('mouse')
-  const lens=mesh.skeleton.bones.indexOf(bone('hand.1'))
+  const counter=mesh.skeleton.bones.indexOf(bone('hand.1'))
+  const wave=mesh.skeleton.bones.indexOf(bone('hand.-1'))
   const ear=mesh.skeleton.bones.indexOf(bone('fan.-1'))
   const owned=new Set<number>()
   for(const [lo,hi] of mesh.geometry.userData.carry){
     for(let i=lo;i<hi;i++)owned.add(mesh.geometry.attributes.skinIndex.getX(i))
   }
-  assert.ok(owned.has(lens)&&owned.has(ear))
-  let low=Infinity,high=-Infinity,shift=0
+  assert.ok(owned.has(counter)&&owned.has(ear)&&!owned.has(wave))
+  let low=Infinity,high=-Infinity
   for(let i=0;i<100;i++){
     pose({},2)
-    low=Math.min(low,world('hand.1').y)
-    high=Math.max(high,world('hand.1').y)
-    if(world('boot.-1').y>world('boot.1').y+.02)shift=Math.max(shift,world('head').x)
+    low=Math.min(low,world('hand.-1').y)
+    high=Math.max(high,world('hand.-1').y)
+    assert.ok(Math.abs(world('boot.-1').y-world('boot.1').y)<.004)
   }
-  assert.ok(high-low>.07&&shift>.1)
+  assert.ok(high-low>.45)
 })
 
 test('cat crouches, glances and trades extended hooks with each climbing step',()=>{

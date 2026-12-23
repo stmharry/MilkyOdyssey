@@ -99,9 +99,10 @@ test('a held stare and level seam give way to a narrow open gulp',()=>{
   }
 })
 
-test('the upright march lifts each web clear while the other sole stays planted',()=>{
+test('the upright glide skims the ground with alternating pelvic fans and sculls with both fins',()=>{
   for(const compact of [false,true]){
     const {joint,points,pose,dispose}=swimmer(compact)
+    assert.ok(!joint('leg.1')&&!joint('knee.-1'))
     const soles=[points('boot.-1'),points('boot.1')]
     const blades=[points('rays.-1',1),points('rays.1',1)]
     const lift=[0,0],stroke=[0,0]
@@ -112,7 +113,7 @@ test('the upright march lifts each web clear while the other sole stays planted'
       pose(walk)
       const feet=soles.map(f=>f())
       const ground=Math.min(feet[0].min.y,feet[1].min.y)
-      assert.ok(Math.abs(ground)<.005,'sole at '+ground)
+      assert.ok(ground>=0&&ground<.008,'fan at '+ground)
       for(const [s,box] of feet.entries())lift[s]=Math.max(lift[s],box.min.y)
       stride=Math.max(stride,feet[0].max.z-feet[1].max.z)
       const [left,right]=blades.map(f=>f(joint('body')).max.z)
@@ -120,7 +121,7 @@ test('the upright march lifts each web clear while the other sole stays planted'
       stroke[1]=Math.max(stroke[1],right-left)
       assert.ok(Math.abs(joint('body').rotation.x)<.08)
     }
-    assert.ok(stride>.7&&lift.every(y=>y>.19))
+    assert.ok(stride>.259&&lift.every(y=>y>.1))
     assert.ok(stroke.every(z=>z>.21),'paddle strokes '+stroke)
     dispose()
   }
@@ -148,16 +149,21 @@ test('the vertical lobes sweep aft and spread again independently of the trunk b
   }
 })
 
-test('long toes clear the floor as the feet tuck and unfold',()=>{
+test('the resting fans sweep aft and clear the floor through the transition to diving',()=>{
   for(const compact of [false,true]){
     const {points,pose,dispose}=swimmer(compact)
     const feet=[points('boot.-1'),points('boot.1')]
+    for(const foot of feet){
+      const box=foot()
+      assert.ok(box.max.z<.2&&box.min.z<-.31,'trailing edge')
+      assert.ok(box.getSize(new T.Vector3()).x<.225,'narrow fan')
+    }
     for(const p of [{air:1,stance:'glide'} as const,{}]){
       for(let i=0;i<36;i++){
         pose(p)
         for(const foot of feet){
           const height=foot().min.y
-          assert.ok(height>=-.005,'toe height '+height)
+          assert.ok(height>=-.005,'fin height '+height)
         }
       }
     }

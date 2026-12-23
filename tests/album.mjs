@@ -52,6 +52,16 @@ await withGame(async(page)=>{
     assert.equal(view,'party')
     assert.equal(scene,'paused')
     assert.equal(gear,0)
+    if(['fish','mouse','cat','rabbit'].includes(role)){
+      const kit=page.locator('.fieldKit')
+      // The whole target should be available without scrolling down
+      // through a biography, even when the player chooses large text.
+      const target=await kit.evaluate(node=>{
+        const rect=node.getBoundingClientRect(),panel=node.closest('#content').getBoundingClientRect()
+        return {fits:rect.top>=panel.top&&rect.bottom<=panel.bottom,hit:rect.height}
+      })
+      assert.ok(target.fits&&target.hit>=44,role+' field kit '+JSON.stringify(target))
+    }
     assert.equal(x,original[0]);assert.equal(y,original[1])
     console.log(role,[left,right,top,bottom].map(n=>n.toFixed(3)).join(' '))
     if(folder)await page.screenshot({path:join(folder,role+'.png'),animations:'disabled'})
