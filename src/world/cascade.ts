@@ -1,12 +1,25 @@
 import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
-import { mix, random, TAU } from '../engine/math.ts'
+import { mix, random, smooth, TAU } from '../engine/math.ts'
 import { naturalSurface } from './pigment.ts'
 import { noiseAtlas } from './sky.ts'
 import { Sprays } from './leaves.ts'
 
 type Clock={value:number}
+
+// Twilight changes the village fog continuously. Use the same exposure for
+// both transparent passes, including when photographing into a linear target.
+const moonlight=`
+  uniform float fogDensity;
+  vec3 light(){
+    float dusk=smoothstep(.0146,.0196,fogDensity);
+    return mix(vec3(1.),vec3(.32,.49,.67),dusk);
+  }
+`
+function waterUniforms(clock:Clock){
+  return {...T.UniformsUtils.clone(T.UniformsLib.fog),atlas:{value:noiseAtlas()},clock}
+}
 
 /** The western cataract lies just outside the walkable basin. The two
  * ledges, the talus and their reflected silhouettes all share a waterline. */
@@ -14,18 +27,35 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
   const root=new T.Group(),rock=new MeshBuilder(),foam=new MeshBuilder(),needles=new Sprays()
   const r=random(86024),{sin,cos}=Math
   const silk:number[]=[]
-  function stack(x:number,y:number,z:number,dx:number,dz:number,shade:number){
+  const moss=new T.Color(0x485633),slate=new T.Color(0x283f49),shine=new T.Color(0x95bfbe)
+  function stack(x:number,y:number,z:number,dx:number,dz:number,shade:number,recess=0){
     const tilt=r(-.36,.19),rot=r(0,TAU),age=r(.5,1.27)
     const sides=8
     const sidescale=Array.from({length:sides},()=>r(.784,1.073))
     const rim=Array.from({length:sides},()=>r(-.49,.21))
-    const levels=[[-1.7,1.12],[y*.47,1.03],[y*.566,.916],[y*.773,.941],[y-.39,.82],[y,.691],[y+.12,.001]]
+    // A broad broken cap and a recessed joint between two beds of basalt.
+    // Vary the fracture height without changing the seeded skyline or pines.
+    const joint=y*(.31+.26*age)
+    const levels=[[-1.7,1.12],[joint-.19,1.04],[joint,.82],[joint+.14,.91],
+      [y-.34,.91],[y,.74],[y+.16,.001]]
     const base=tint(0x58606a,shade)
     rock.rings(levels.length-1,sides,(v,u,a)=>{
       const [h,scale]=levels[Math.round(v*(levels.length-1))],i=Math.round(u*sides)
-      const protrusion=sidescale[i]*scale
-      return [x+dx*(tilt*v+sin(rot+a)*protrusion),h+rim[i]*scale,z+dz*cos(rot+a)*protrusion]
-    },(_,h,__,v)=>base.clone().multiplyScalar(age*(.64+.45*v)).lerp(new T.Color(0x485633),v>.691?.21:0))
+      const protrusion=sidescale[i]*scale*(i%2?1.1:.94)
+      // Cut back the downstream face under each lip so the clifftop
+      // cannot pierce the curtain. Keep its footprint in the reflection.
+      const face=dx*(tilt*v+sin(rot+a)*protrusion)
+      return [x+face-recess*Math.max(0,face),h+(v===1?0:rim[i]*.72),z+dz*cos(rot+a)*protrusion]
+    },(px,h,pz,v)=>{
+      const bank=1-smooth(3.1,6.3,Math.abs(pz+7))
+      const wet=bank*Math.max(1-smooth(.5,3,h),1-smooth(.25,2,Math.abs(h-6.1)))
+      const seam=v===2/6?.55:1
+      const stone=base.clone().multiplyScalar(age*(.64+.45*v)*seam)
+      if(v>.69)stone.lerp(moss,.21*(1-wet))
+      // Cool reflected light catches only the bevel above the soaked face.
+      const glint=v===5/6?.36+.19*sin(px*3+pz*4):0
+      return stone.lerp(slate,wet*.64).lerp(shine,wet*glint)
+    })
     if(x< -49 && y>6){
       mirror.pillar([x,y*.41,z],dx,dx*.69,y*1.25,base,6)
       if(r()>.44){
@@ -43,28 +73,35 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
     }
     for(let i=0;i<15;i++)stack(r(-54.6,-48.1),r(1.37,5.67),-7+side*r(3.01,5.9),r(.56,1.48),r(.69,1.73),r(.61,.86))
   }
-  stack(-58,13.4,-7,4.15,5.1,.68)
-  stack(-53,5.6,-7,3.67,6.1,.52)
+  stack(-58,13.4,-7,4.15,5.1,.68,.21)
+  stack(-53,5.6,-7,3.67,6.1,.52,.26)
   stack(-51.44,6.33,-6.65,1.35,1.04,.832)
 
-  // A smooth lip feeds each sheet. Use time along a ballistic arc for
-  // streaks so they lengthen as the sheet gains speed.
-  function sheet(x:number,z:number,width:number,start:number,end:number,throwX:number,seed:number){
-    const across=18,long=14
-    const offset=foam.positions.length/3
-    for(let j=0;j<=long;j++)for(let i=0;i<=across;i++){
-      const u=i/across,t=j/long
-      const a=(u-.5)*width,irregular=.11*sin(a*5.+seed)+.068*cos(a*17.)
-      const px=x+throwX*t+irregular*(.71+t)
-      const py=mix(start,end,t*t)+irregular*.62
-      const pz=z+a*(.84+.23*t)+.12*sin(seed+t*3.41)
-      foam.vertex(px,py,pz,0xffffff)
-      silk.push(u,t,seed)
-      if(i&&j){
-        const k=offset+j*(across+1)+i
-        foam.quad(k-across-2,k-across-1,k,k-1)
+  // Use flight time down the arc so the folds stretch as they accelerate.
+  // A few narrow jets peel forward from the lip. Draw them after the parent
+  // sheet in the same batch and let them dissolve before they hit the pool.
+  function sheet(x:number,z:number,width:number,start:number,end:number,throwX:number,seed:number,jets:number[]){
+    function strip(center:number,span:number,phase:number,jet:boolean){
+      const across=jet?2:Math.ceil(width*4),long=jet?8:14
+      const offset=foam.positions.length/3
+      for(let j=0;j<=long;j++)for(let i=0;i<=across;i++){
+        const u=i/across,t=j/long
+        const a=center+(u-.5)*span
+        const fold=.14*sin(a*3.7+seed)+.062*cos(a*8.3-seed)
+        const lift=jet?t*(.52+.17*sin(phase)):0
+        const px=x+throwX*t+fold*(.58+1.24*t)+lift
+        const py=mix(start,end,t*t)+fold*.41
+        const pz=z+a*(.84+.23*t)+.12*sin(seed+t*3.41)+lift*center/width
+        foam.vertex(px,py,pz,0xffffff)
+        silk.push(u,t,phase,span)
+        if(i&&j){
+          const k=offset+j*(across+1)+i
+          foam.quad(k-across-2,k-across-1,k,k-1)
+        }
       }
     }
+    strip(0,width,seed,false)
+    for(const lane of jets)strip(lane*width,.33+.085*sin(lane*17),seed+lane*3,true)
     for(let j=0;j<4;j++){
       const p=(v:number,s:number):Point=>[x+throwX*v,mix(start,end,v*v),z+s*width*.474]
       const a=j/4,b=(j+1)/4,k=mirror.positions.length/3
@@ -72,48 +109,64 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
       mirror.quad(k,k+1,k+2,k+3)
     }
   }
-  sheet(-56.61,-7.36,5.9,13.92,5.73,4.922,1.4)
-  sheet(-52.47,-7.97,3.99,6.225,-.258,4.725,.137)
-  sheet(-52.26,-4.87,2.39,6.313,-.318,4.1,3.217)
-  sheet(-51.911,-10.13,1.41,5.94,-.21,3.47,4.29)
+  sheet(-56.61,-7.36,5.9,13.92,5.73,4.922,1.4,[-.47,-.14,.28,.48])
+  sheet(-52.47,-7.97,3.99,6.225,-.258,4.725,.137,[-.39,.08,.47])
+  sheet(-52.26,-4.87,2.39,6.313,-.318,4.1,3.217,[-.38,.46])
+  sheet(-51.911,-10.13,1.41,5.94,-.21,3.47,4.29,[-.44])
   const mat=new ScenicMaterial({
-    uniforms:{atlas:{value:noiseAtlas()},clock},
+    uniforms:waterUniforms(clock),fog:true,
     side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:false,
     vertexShader:`
-      attribute vec3 sheet;
+      attribute vec4 sheet;
       uniform float clock;
-      varying vec3 st;
+      varying vec4 st;
       varying float haze;
+      varying vec3 tint;
+      ${moonlight}
       void main(){
         st=sheet;
         vec3 p=position;
-        float fall=st.y*9.-clock*4.+st.z;
-        p.x+=.057*sin(fall+p.z*8.)+.076*sin(1.46*fall+p.z*3.11)*st.y;
-        p.z+=.083*sin(2.71*st.z+clock*1.34+st.y*3.32);
+        float fall=st.y*9.-clock*5.8+st.z;
+        p.x+=.045*sin(fall+p.z*6.)+.086*sin(1.46*fall+p.z*3.11)*st.y;
+        p.z+=.073*sin(2.71*st.z+clock*1.34+st.y*3.32);
         haze=smoothstep(7.,63.,distance(cameraPosition,p))*.71;
+        tint=light();
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
-      varying vec3 st;
+      varying vec4 st;
       varying float haze;
+      varying vec3 tint;
       uniform sampler2D atlas;
       uniform float clock;
       void main(){
-        vec2 uv=vec2(st.x*.67+st.z+.021*st.y,st.y*.286-.167*clock);
-        vec4 lace=texture2D(atlas,uv);
-        vec4 drops=texture2D(atlas,uv*vec2(2.1,1.73)+vec2(.039*lace.r,-.07*clock));
-        float cusp=1.-smoothstep(.04,.23,st.y);
-        float bubbles=smoothstep(.68,.94,st.y+lace.b*.086);
-        float white=smoothstep(.28,.674,.398*lace.r+.43*lace.b+.28*drops.g);
-        vec3 current=mix(vec3(.246,.611,.686),vec3(.893,.998,.979),white);
-        current=mix(current,vec3(1.,.966,.824),(.81*white+.13)*(bubbles+.57*cusp));
-        float edge=smoothstep(.0,.149,min(st.x,1.-st.x)+.167*(drops.r-.49));
-        float density=clamp(.65+.292*white+.2*bubbles-.61*st.y*drops.b,.33,1.);
-        gl_FragColor=vec4(mix(current,vec3(.657,.835,.857),haze),edge*density);
+        // Sample across in metres so the narrow channels keep the same
+        // weight of water. The green and blue lattices are two octaves apart.
+        float lane=st.x*st.w;
+        vec2 uv=vec2(lane*.153+st.z,st.y*.314-.204*clock);
+        vec4 swell=texture2D(atlas,uv);
+        vec2 curl=vec2(swell.g,swell.r)-.5;
+        vec4 froth=texture2D(atlas,uv*vec2(1.97,1.83)+.085*curl+vec2(0.,-.032*clock));
+        float crest=1.-smoothstep(.06,.27,st.y+.09*curl.x);
+        float impact=smoothstep(.8,1.,st.y+.13*curl.x);
+        float milk=smoothstep(.225,.635,.4*swell.g+.34*swell.b+.26*froth.g);
+        float lace=smoothstep(.48,.72,.57*froth.b+.43*swell.b);
+        float jet=1.-step(1.,st.w);
+        vec3 current=mix(vec3(.224,.647,.683),vec3(.894,.987,.963),milk);
+        float foam=clamp(.54*lace+.36*crest+.58*impact+.44*jet,0.,1.);
+        current=mix(current,vec3(1.,.99,.901),foam);
+        float rim=min(st.x,1.-st.x);
+        float edge=smoothstep(.0,.105+.35*jet,rim*(.72+.61*froth.g)+.04*(swell.b-1.));
+        float density=.67+.25*milk+.08*foam;
+        float broken=smoothstep(.34,.69,.57*froth.g+.43*swell.b);
+        float trail=smoothstep(.05,.24,st.y)*(1.-smoothstep(.79,1.,st.y));
+        density=mix(density,.84*broken*trail,jet);
+        gl_FragColor=vec4(tint*mix(current,vec3(.657,.835,.857),haze),edge*density);
       }`,
   })
   const fall=foam.mesh(mat,false)
-  fall.geometry.setAttribute('sheet',new T.Float32BufferAttribute(silk,3))
+  fall.geometry.setAttribute('sheet',new T.Float32BufferAttribute(silk,4))
+  fall.geometry.boundingSphere!.radius+=.17
   fall.name='Spring cataract'
   const cliff=rock.mesh(naturalSurface('slate'),false)
   cliff.name='Upstream basalt'
@@ -125,47 +178,66 @@ function spray(clock:Clock) {
   const geo=new T.BufferGeometry()
   const p:number[]=[],uv:number[]=[],indices:number[]=[],params:number[]=[]
   const r=random(7535)
-  for(let i=0;i<32;i++){
-    const upper=i>21,base=upper?5.87:.14
-    const x=upper?-51.19+r(-.72,.58):-47.65+r(-.92,.62),z=-7+r(-2.8,2.26),s=r(.73,1.62)
-    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-      p.push(x,base,z)
-      uv.push(u,v);params.push(i*.287,s,(i%7)*1.328)
+  // Reserve the large cards for thin mist. Batch the much smaller breaking
+  // foam and ballistic droplets after it to keep the impact crisp.
+  function burst(layer:number,count:number,min:number,max:number){
+    for(let i=0;i<count;i++){
+      const upper=i%3===0
+      const x=(upper?-51.55:-47.74)+r(-.19,.36),y=upper?6.18:.06
+      const z=-7.24+r(-1,1)*(upper?2.65:3.27)
+      const size=r(min,max),phase=r(),drift=r(-1,1)
+      const k=p.length/3
+      for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        p.push(x,y,z)
+        uv.push(u,v);params.push(phase,size,drift,layer)
+      }
+      indices.push(k,k+1,k+2,k,k+2,k+3)
     }
-    const k=i*4
-    indices.push(k,k+1,k+2,k,k+2,k+3)
   }
+  burst(0,18,.77,1.32)
+  burst(1,24,.32,.67)
+  burst(2,42,.038,.089)
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setAttribute('motion',new T.Float32BufferAttribute(params,3));geo.setIndex(indices)
-  geo.computeBoundingSphere();geo.boundingSphere!.radius+=4
+  geo.setAttribute('motion',new T.Float32BufferAttribute(params,4));geo.setIndex(indices)
+  geo.computeBoundingSphere();geo.boundingSphere!.radius+=5
   const mat=new ScenicMaterial({
-    uniforms:{atlas:{value:noiseAtlas()},clock},transparent:true,depthWrite:false,
+    uniforms:waterUniforms(clock),fog:true,transparent:true,depthWrite:false,
     vertexShader:`
       uniform float clock;
-      attribute vec3 motion;
+      attribute vec4 motion;
       varying vec3 v;
-      varying float age;
+      varying vec4 spray;
+      ${moonlight}
       void main(){
-        float t=fract(clock*.487+motion.x);
+        float size=motion.y,drift=motion.z;
+        bool mist=motion.w<.5,drop=motion.w>1.5;
+        float rate=mist ? .46 : (drop ? 1.12 : 1.47);
+        float t=fract(clock*rate+motion.x);
+        float arc=4.*t*(1.-t);
         vec3 p=position;
-        p.x+=t*motion.y*1.68;
-        p.y+=t*motion.y*(1.8-t);
-        p.z+=.46*sin(motion.z+clock+t);
+        p.x+=t*(mist ? 1.53 : (drop ? 1.87 : .87));
+        p.y+=mist ? t*size*1.34 : arc*(drop ? 1.14+.61*drift : size*.79);
+        p.z+=drift*t*(drop ? 1.65 : .94);
         vec4 e=viewMatrix*vec4(p,1.);
-        e.xy+=uv*(1.1+.813*t)*motion.y;
+        float radius=size*(drop ? 1. : .74+.77*t);
+        e.xy+=uv*radius;
         gl_Position=projectionMatrix*e;
-        v=vec3(uv,motion.z+t*.17);
-        age=sin(t*3.14159);
+        v=vec3(uv,motion.x+t*.16);
+        // Let the fine drops disappear before they shrink to sparkling pixels.
+        float opacity=mist ? .23 : .73;
+        if(drop)opacity=.94*(1.-smoothstep(13.,32.,-e.z));
+        spray=vec4(light()*vec3(.922,.992,1.),arc*opacity);
       }`,
     fragmentShader:`
       uniform sampler2D atlas;
       varying vec3 v;
-      varying float age;
+      varying vec4 spray;
       void main(){
-        float w=texture2D(atlas,v.xy*.207+v.z).r;
-        float alpha=age*(1.-smoothstep(.046,.878,dot(v.xy,v.xy)))*smoothstep(.15,.69,w);
-        gl_FragColor=vec4(.856,.969,1.,alpha*.42);
+        vec4 cloud=texture2D(atlas,v.xy*.23+v.z);
+        float d=dot(v.xy,v.xy)+.34*(.5-cloud.r);
+        float alpha=(1.-smoothstep(.02,.82,d))*smoothstep(.09,.64,.7*cloud.r+.3*cloud.b);
+        gl_FragColor=vec4(spray.rgb,spray.a*alpha);
       }`,
   })
   const obj=new T.Mesh(geo,mat)
