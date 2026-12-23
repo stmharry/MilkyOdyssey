@@ -4,6 +4,7 @@ import { heroShadow } from '../art/sole.ts'
 import { placeShield } from '../art/shield.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { Wardrobe } from '../art/gear.ts'
+import { CompanionPath } from './follow.ts'
 import { Powers } from './powers.ts'
 import { Fusion } from './fusion.ts'
 import { Tracking } from '../art/tracking.ts'
@@ -52,6 +53,7 @@ export class Party {
   private origin=new T.Vector3()
   private aim=new T.Vector3()
   private offset=new T.Vector3()
+  private path=new CompanionPath()
   private follow=new T.Vector3()
   private last=new T.Vector3()
   private speed=0
@@ -411,27 +413,15 @@ export class Party {
     const a=g.camera.companionYaw
     const side=m.diving?1.89:g.fight.activeFight?2.06+1.68*g.camera.companionStep:1.65
     const tail=m.diving?-.24:g.fight.activeFight?.83-1.29*g.camera.companionStep:.74
-    const v=this.offset.set(-Math.cos(a)*side+Math.sin(a)*tail,0,Math.sin(a)*side+Math.cos(a)*tail)
-    const sight=this.last.copy(p);sight.y+=.88
-    const length=v.length()
-    v.normalize()
-    let clearance=g.physics.clearLength(sight,v,length,m.diving)
-    if(clearance<1.04){
-      // The far shoulder stays in front of the lens, even in a narrow alley.
-      v.set(Math.cos(a),0,-Math.sin(a))
-      const opposite=g.physics.clearLength(sight,v,length,m.diving)
-      if(opposite>clearance)clearance=opposite
-      else v.set(-Math.cos(a),0,Math.sin(a))
-    }
-    v.multiplyScalar(clearance)
-    this.follow.copy(p).add(v)
-    if(this.trace&&this.buddyId==='dog'&&!g.fight.activeFight){
-      const goal=this.tracking.waypoint??this.trace.position
+    const tracking=this.buddyId==='dog'&&!g.fight.activeFight&&this.trace
+    if(tracking){
+      const sight=this.last.copy(p);sight.y+=.88
+      const goal=this.tracking.waypoint??tracking.position
       const y=heading(p,goal)
       this.offset.set(Math.sin(y),0,Math.cos(y))
       const clear=g.physics.clearLength(sight,this.offset,Math.min(1.92,distance(p,goal)))
       this.follow.copy(p).addScaledVector(this.offset,clear)
-    }
+    }else this.path.target(this.follow,p,a,side,tail,g.physics,m.diving,snap)
     this.follow.y=land.floor(this.follow.x,this.follow.z)
     const d=distance(position,this.follow)
     const speed=snap||d>8.5?1:Math.min(1,dt*(d>.41?clamp(4+d*2,4,12)/d:6))
@@ -475,22 +465,13 @@ export class Party {
       position.lerpVectors(this.origin,this.aim,amount)
       position.y+=1.04*amount
     }else{
-      position.lerp(this.follow,speed)
+      if(snap||d>8.5||tracking)position.lerp(this.follow,speed)
+      else this.path.advance(position,p,this.follow,a,dt)
       position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
-    }
-    // Catch the companion up after a camera reset. Do not let it linger
-    // between the lens and the lead actor during an orbit or a dive.
-    const x=position.x-p.x,z=position.z-p.z
-    const depth=x*Math.sin(a)+z*Math.cos(a)
-    const shoulder=x*Math.cos(a)-z*Math.sin(a)
-    if(!this.fusion.active&&!flying&&!this.leap&&!this.powers.swinging&&depth>-.17&&Math.abs(shoulder)<1.14){
-      const free=clearance>=1.14
-      if(free&&d>2.69)position.copy(this.follow)
-      else if(depth>-.06)c.root.visible=false
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
     const hold=this.buddyId==='egg'&&this.revival>0&&this.speed<.92&&!this.fusion.active
-    const yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,position):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     if(this.powers.climb)this.shadow.visible=false
