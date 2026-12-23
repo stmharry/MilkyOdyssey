@@ -1,9 +1,9 @@
-import{a as e,o as t,r as n,s as r,t as i}from"./craft-BY86Vzoi.js";import{F as a,I as o,Q as s,R as c,S as l,ct as u,l as d,o as f,s as p,y as m}from"./three-tb0MRr8-.js";import{n as h,t as g}from"./region-jakdqoFR.js";import{a as _,d as v,f as y,i as b,l as x,m as S,p as C}from"./mesh-uVn4BfC_.js";import{c as w,o as ee,s as T}from"./index-y1j379iG.js";function E(e,t){let n=new c({vertexColors:!0}),r=e.mesh(n),i=r.geometry.attributes.position,a=new Float32Array(i.count);for(let e=0;e<i.count;e++){let n=i.getX(e),r=i.getZ(e),o=i.getY(e)-(t?.ground(n,r)??0);a[e]=.72-.69*S(-.4,4.5,o)+.33*y(n*.47,r*.47)}return r.geometry.setAttribute(`damp`,new f(a,1)),n.onBeforeCompile=e=>{e.uniforms.barkMap={value:T.bark},e.uniforms.mossMap={value:T.grass},e.vertexShader=`attribute float damp; varying vec4 woodPos; varying vec3 woodNormal;
+import{a as e,o as t,r as n,s as r,t as i}from"./craft-BY86Vzoi.js";import{F as a,I as o,Q as s,R as c,S as l,ct as u,l as d,o as f,s as p,y as m}from"./three-tb0MRr8-.js";import{n as h,t as g}from"./region-fH9MRdWP.js";import{a as _,d as v,f as y,i as b,l as x,m as S,p as C}from"./mesh-uVn4BfC_.js";import{a as ee,o as w,s as T}from"./index-CG0A6gLO.js";function E(e,t){let n=new c({vertexColors:!0}),r=e.mesh(n),i=r.geometry.attributes.position,a=new Float32Array(i.count);for(let e=0;e<i.count;e++){let n=i.getX(e),r=i.getZ(e),o=i.getY(e)-(t?.ground(n,r)??0);a[e]=.72-.69*S(-.4,4.5,o)+.33*y(n*.47,r*.47)}return r.geometry.setAttribute(`damp`,new f(a,1)),n.onBeforeCompile=e=>{e.uniforms.barkMap={value:w.bark},e.uniforms.mossMap={value:w.grass},e.vertexShader=`attribute float damp; varying vec4 woodPos; varying vec3 woodNormal;
 `+e.vertexShader.replace(`#include <begin_vertex>`,`
         #include <begin_vertex>
         woodPos=vec4(position,damp);
         woodNormal=normal;
-      `),e.fragmentShader=w+`
+      `),e.fragmentShader=T+`
       uniform sampler2D barkMap,mossMap;
       varying vec4 woodPos;
       varying vec3 woodNormal;
