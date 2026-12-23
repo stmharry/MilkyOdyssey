@@ -1,4 +1,5 @@
-import { clipPatches } from './visibility.ts'
+import { drawPatches } from './visibility.ts'
+import { terrainPatches } from './terrain-detail.ts'
 import * as T from 'three'
 import { pigment, relief, type GroundContacts } from './pigment.ts'
 import { MeshBuilder } from '../art/mesh.ts'
@@ -26,7 +27,7 @@ export function groundColor(land:Land, climate:Climate,x:number,y:number,z:numbe
   if(land.id===0&&ring<9.6)paint.lerp(path,.73*(1-smooth(6.5,9.66,ring)))
   return paint
 }
-export function earth(land:Land,c:Climate,contacts:GroundContacts) {
+export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>number) {
   const builder=new MeshBuilder()
   const count=172, range=62
   for(let j=0;j<=count;j++)for(let i=0;i<=count;i++) {
@@ -126,5 +127,5 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
   const mesh=new T.Mesh(geo,mat)
   mesh.name='White River terraces'
   mesh.receiveShadow=true
-  return clipPatches(mesh,9)
+  return drawPatches(mesh,terrainPatches(geo,count),()=>14+quality()*7)
 }

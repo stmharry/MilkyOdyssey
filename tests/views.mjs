@@ -1,3 +1,4 @@
+import { measureDraws } from './measure.mjs'
 import { withGame } from './harness.mjs'
 import { strict as assert } from 'node:assert'
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -51,6 +52,7 @@ await withGame(async(page)=>{
     game.display.select(quality)
     game.saveData.settings.reduced=true
   },quality)
+  if(process.env.MEASURE)await page.evaluate(measureDraws)
   for(const [id,view] of shots){
     if(requested.size&&!requested.has(id))continue
     const report=await page.evaluate(async({id,view})=>{
@@ -81,17 +83,20 @@ await withGame(async(page)=>{
         g.draw(.12);g.draw(.12)
       }
       const start=performance.now()
+      const passes=[]
+      window.measureFrame?.()
       for(let j=0;j<2;j++){
         g.elapsed=3.4+j*.07
         d.renderer.shadowMap.needsUpdate=true
         g.draw(.07)
+        if(window.measureFrame)passes.push(measureFrame())
         await new Promise(requestAnimationFrame)
       }
       const end=performance.now(),data=d.renderer.info
       const ext=gl.getExtension('WEBGL_debug_renderer_info')
       const r=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
       const round=v=>v.toArray().map(x=>Math.round(100*x)/100)
-      return {id,player:round(g.motor.position),camera:round(d.camera.position),pitch:cam.pitch,yaw:cam.yaw,
+      return {id,passes,player:round(g.motor.position),camera:round(d.camera.position),pitch:cam.pitch,yaw:cam.yaw,
         gl:r,canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight],...data.render,...data.memory,
         programs:data.programs.length,submissionIntervalMs:Math.round((end-start)*.5)}
     },{id,view})

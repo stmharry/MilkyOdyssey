@@ -5,6 +5,7 @@ import type { Role } from '../game/roster.ts'
 export type OtherRole = Exclude<Role,'frog'|'powder'>
 export interface Actor {
   root: T.Group
+  detail?(compact:boolean):void
   animate(dt: number, pose: Pose): void
 }
 

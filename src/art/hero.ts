@@ -157,7 +157,7 @@ export class Hero {
     const geo=bodySkin(pink)
     this.mesh = new T.SkinnedMesh(geo,this.material)
     this.mesh.name = 'skin'
-    this.mesh.frustumCulled=false
+    this.mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.05,0),6.35)
     this.mesh.castShadow = this.mesh.receiveShadow = true
     this.model.add(this.mesh)
     this.model.updateMatrixWorld(true)

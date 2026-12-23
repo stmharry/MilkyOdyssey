@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 第十七盞燈 · v0.7.2
+## 遠山近水 · v0.7.3
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -57,7 +57,7 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run build` checks types, builds the site and records the asset manifest and byte budget.
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
-Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
+Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
 
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
 
@@ -73,7 +73,7 @@ Run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/festival.mjs` af
 
 Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
 
-Open 遊戲設定 after moving to inspect the current drawing resolution, mean frame submission rate and 95th percentile of up to 120 recent render intervals. This diagnostic stays on the device. The game excludes time spent paused.
+Open 遊戲設定 after moving to inspect the current drawing resolution, mean frame submission rate and 95th percentile of up to 120 recent render intervals. This diagnostic stays on the device. The game excludes time spent paused. In automatic mode, if frame intervals still average over 37.5 ms after reaching the lowest detail setting, the game can lower the back buffer from about 615,000 to 440,000 and then 310,000 pixels. The touch surface stays the same size. Recovery restores resolution before detail.
 
 Run `node tests/cadence.mjs` with hardware graphics available and the production preview running. It reads the game’s frame meter and measures browser callbacks independently across two viewport sizes, with walking, combat, camera turns and a night scene. `ODYSSEY_GPU=vulkan` requests an NVIDIA Vulkan path and fails if the renderer is different. `ODYSSEY_GPU=simulation SCENES=low` exercises the reporting code with software graphics. Use `SHOTS=path` to choose the output directory.
 

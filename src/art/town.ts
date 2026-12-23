@@ -2,6 +2,7 @@ import * as T from 'three'
 import { TAU, clamp, smooth } from '../engine/math.ts'
 import { glow } from '../game/dew.ts'
 import { MeshBuilder, tint } from './mesh.ts'
+import { DetailBuilder } from './detail.ts'
 import type { Actor, Prop } from './contracts.ts'
 
 const brass=0xe9aa48, oak=0x754032, iron=0x39505a, silk=0xc54b36, bone=0xffebbf
@@ -49,7 +50,7 @@ export function chest(initial:boolean) {
 
 export function guardian(kind:'well'|'mill'):Actor {
   const root=new T.Group(),body=new T.Group(),head=new T.Group(),mat=surface()
-  const pot=new MeshBuilder(),face=new MeshBuilder()
+  const pot=new DetailBuilder(),face=new DetailBuilder()
   const well=kind==='well'
   const clay=well?0xbd5932:0x318c86
   const main=well?0xd77c4f:0xffd589
@@ -88,7 +89,9 @@ export function guardian(kind:'well'|'mill'):Actor {
   }
   const mouth=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshBasicMaterial({color:0x471e25}))
   mouth.position.set(0,.228,.398)
-  head.add(face.mesh(mat),mouth)
+  const headMesh=face.mesh(mat),bodyMesh=pot.mesh(mat)
+  const headDetail=face.levels(headMesh.geometry),bodyDetail=pot.levels(bodyMesh.geometry)
+  head.add(headMesh,mouth)
   if(!well){
     const rotor=new MeshBuilder()
     for(let n=0;n<4;n++) {
@@ -99,8 +102,8 @@ export function guardian(kind:'well'|'mill'):Actor {
     const blades=rotor.mesh(mat)
     blades.name='turn';blades.position.set(0,1.028,.132);head.add(blades)
   }
-  body.add(pot.mesh(mat),head);root.add(body)
-  return {root,animate(dt,pose){
+  body.add(bodyMesh,head);root.add(body)
+  return {root,detail(far){headDetail(far);bodyDetail(far)},animate(dt,pose){
     const time=body.userData.t=(body.userData.t||0)+dt
     const talk=pose.mouth??0
     head.position.y=1.018+Math.sin(time*2.6)*.037+talk*.055

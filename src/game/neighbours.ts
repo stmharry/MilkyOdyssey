@@ -1,7 +1,6 @@
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
 import { dropShadow } from '../art/mesh.ts'
-import { Hero } from '../art/hero.ts'
 import { lampStand } from '../art/river-light.ts'
 import { heading, turn, decay, smooth } from '../engine/math.ts'
 import type { Adventure } from './adventure.ts'
@@ -85,7 +84,7 @@ export class Neighbour {
     body.rotation.y=here||enter?target:turn(body.rotation.y,target,decay(5,dt))
     const scale=here?1:1-smooth(reach-2.6,reach,d)
     body.scale.setScalar(scale)
-    if(this.actor instanceof Hero)this.actor.detail(!here&&d>5.6)
+    this.actor.detail?.(!here&&root.position.distanceToSquared(camera)>(8+display.quality*3.8)**2)
     this.actor.animate(dt,{mouth:here&&director.current?.actor===role?director.mouth:0,
       speed:enter||here?0:Math.min(3,stride/Math.max(dt,.001)),look:.122*Math.sin(t*1.2+root.position.z)})
     return make

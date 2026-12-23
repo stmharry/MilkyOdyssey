@@ -424,6 +424,7 @@ export class Party {
     if(this.powers.climb)this.shadow.visible=false
     this.shadow.scale.setScalar(.74)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
+    c.detail?.(!this.fusion.active&&position.distanceToSquared(g.display.camera.position)>(8+g.display.quality*3.8)**2)
     c.animate(dt,{climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
   }
   animate(dt:number){

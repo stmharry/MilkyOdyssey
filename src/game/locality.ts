@@ -142,6 +142,8 @@ export abstract class Locality {
       if(point.actor&&point.root.visible){
         const d=distance(point.root.position,player)
         if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
+        const near=8+g.display.quality*3.8
+        point.actor.detail?.(g.director.focus!==point.root&&point.root.position.distanceToSquared(g.display.camera.position)>near*near)
         point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})
       }
     }

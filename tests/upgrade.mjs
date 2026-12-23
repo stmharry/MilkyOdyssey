@@ -89,6 +89,14 @@ try{
           record.bonds.egg+=3
           record.bonds.tea+=3
           record.bonds.sigma+=3
+          const [,minor,patch]=from.version.split('.').map(Number)
+          if(minor>7||minor===7&&patch>=2){
+            record.flags.push('wish1','festival','allLights','nightfall')
+            for(const role of record.party){
+              if(role!=='frog'&&!record.found.includes('wish/'+role))record.found.push('wish/'+role)
+            }
+            record.inventory.push('wick');record.gear[1]='wick'
+          }
         }
       }
     }

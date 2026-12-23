@@ -1,4 +1,4 @@
-import { clipPatches } from './visibility.ts'
+import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
@@ -9,9 +9,10 @@ import type { Land, Wall } from './valley.ts'
 import { BlossomFall } from './petalDrift.ts'
 import { Sprays } from './leaves.ts'
 
-export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder) {
+export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder,quality:()=>number) {
   const root = new T.Group(),r=random(land.seed+444)
   const branches=new MeshBuilder(),canopy=new Sprays(),conifers=new Sprays()
+  const limbs=new PatchBuilder(branches,5)
   const bark = land.id===4?0x504749:0x614231
   const blossom=new BlossomFall(land)
   const pineColor=new T.Color(c.low).lerp(new T.Color(c.grass),.23)
@@ -31,12 +32,17 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       [x+.24*lean-bends*.44,y+.435*h,z-bends*.38],
       [x+.53*lean,y+.545*h,z-bends*.59],
     ]
+    // Keep the trunk and primary forks visible right out to the horizon.
+    // Root hairs and little twigs become subpixel details behind the leaves.
+    const far:number[]=[]
+    const start=branches.indices.length
     for(let i=0;i<trunk.length-1;i++){
       const scale=i===0?1.57:1.16-i*.111
       const end=width*(1.16-(i+1)*.111)
       branches.beam(trunk[i],trunk[i+1],width*scale,tint(bark,.73+i*.037),end,10)
       branches.oval(trunk[i+1],[end*1.04,end,end*1.04],tint(bark,.83),undefined,6)
     }
+    for(let i=start;i<branches.indices.length;i++)far.push(branches.indices[i])
     for(let i=0;i<8;i++){
       const a=i/8*TAU+r(-.12,.12)
       const dx=Math.cos(a)*width,dz=Math.sin(a)*width
@@ -58,8 +64,10 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       const w=width*r(.32,.61)*(1-i*.024)
       const arm:Point=[mix(fork[0],tx,.336)+weight*.14,mix(fork[1],ty,.42),mix(fork[2],tz,.267)]
       const end:Point=[mix(fork[0],tx,.72),mix(fork[1],ty,.65),mix(fork[2],tz,.731)]
+      const from=branches.indices.length
       branches.beam(fork,arm,w*1.13,tint(bark,.89),w*.82,7)
       branches.beam(arm,end,w*.856,tint(bark,.897),w*.52,7)
+      for(let n=from;n<branches.indices.length;n++)far.push(branches.indices[n])
       for(let k=0;k<4;k++){
         const ray=a+(k-1.6)*1.17
         const off=k===0?0:r(.072,.181)*h
@@ -88,6 +96,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
         }
       }
     }
+    limbs.add(x,z,far)
     walls.push({x,z,y:y+h*.29,width:width*2.86,depth:width*2.86,height:h*.84,round:true})
   }
   function pine(x:number,z:number,h:number,far=false){
@@ -104,6 +113,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       branches.pillar([x,y+h*.24,z],h*.031,h*.009,h*.71,bark,6)
       walls.push({x,z,y:y+h*.37,width:h*.079,height:h*.86,depth:h*.079,round:true})
     }
+    limbs.add(x,z)
   }
   if(land.id===0){
     const framed: [number,number,number,number,number][]=[
@@ -160,7 +170,11 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       shrub(wall.x+Math.sin(a)*wall.width*.51,wall.z+Math.cos(a)*wall.width*.51,bushes(.62,1.57))
     }
   }
-  if(branches.positions.length)root.add(clipPatches(branches.mesh(naturalSurface('bark')),11))
+  if(branches.positions.length){
+    const wood=branches.mesh(naturalSurface('bark'))
+    wood.name='Trunks and limbs'
+    root.add(limbs.finish(wood,()=>14+quality()*7))
+  }
   if(canopy.vertices.length)root.add(clipPatches(canopy.finish(false,clock),10,.7))
   if(conifers.vertices.length)root.add(clipPatches(conifers.finish(true,clock),10,.7))
   if(land.id===0)root.add(blossom.mesh(clock))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import { strict as assert } from 'node:assert'
-import { Pacing } from '../src/engine/pacing.ts'
+import { Pacing, resolution } from '../src/engine/pacing.ts'
 
 function trace(pacer:Pacing){
   let t=0
@@ -53,5 +53,49 @@ test('fallback preserves fractional deadlines on non-divisible displays',()=>{
     const p=new Pacing(true),run=trace(p)
     p.capped=true
     assert.equal(run(2*rate,rate),2*Math.min(rate,30),String(rate))
+  }
+})
+test('a slow GPU can shed two resolution steps and restore each before raising geometry detail',()=>{
+  const p=new Pacing(true),run=trace(p)
+  run(225,20)
+  assert.equal(p.capped,true)
+  assert.equal(p.quality,0)
+  assert.equal(p.relief,2)
+  const steps=[0,1,2].map(t=>resolution(844,390,3,p.quality,t))
+  assert.deepEqual(steps,[{width:1154,height:533},{width:976,height:451},{width:819,height:378}])
+  p.pause()
+  run(1,.2)
+  assert.equal(p.relief,2)
+  run(290,60)
+  assert.equal(p.capped,false)
+  assert.equal(p.relief,2)
+  run(625,60)
+  assert.equal(p.relief,1)
+  assert.equal(p.quality,0)
+  run(540,60)
+  assert.equal(p.relief,0)
+  assert.equal(p.quality,0)
+  run(590,60)
+  assert.equal(p.quality,1)
+  run(320,15)
+  assert.equal(p.relief,2)
+  p.select(0)
+  assert.equal(p.relief,0)
+  run(140,8)
+  assert.equal(p.relief,0)
+  assert.equal(p.capped,false)
+})
+
+test('a stable 30 Hz display and small screens keep the normal low-resolution buffer',()=>{
+  const p=new Pacing(true),run=trace(p)
+  run(640,30)
+  assert.equal(p.quality,0)
+  assert.equal(p.capped,true)
+  assert.equal(p.relief,0)
+  assert.deepEqual(resolution(568,320,1,0,2),resolution(568,320,1,0,0))
+  for(const quality of [0,1,2])for(const relief of [0,1,2])for(const [x,y] of [[1,1],[400,800],[844,390],[2560,1440],[1024,64]]){
+    const {width,height}=resolution(x,y,2.72,quality,relief)
+    assert.ok(Math.abs(width*y-height*x)<=.5*(x+y))
+    assert.ok(width>=1&&height>=1)
   }
 })

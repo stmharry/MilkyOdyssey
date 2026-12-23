@@ -410,7 +410,10 @@ export class Village extends Locality {
       root.scale.setScalar(.04+.96*scale)
       root.quaternion.copy(g.display.camera.quaternion)
     }
-    if(this.watcher.root.visible)this.watcher.animate(dt,{stance:'proud',look:.22})
+    if(this.watcher.root.visible){
+      this.watcher.detail?.(!this.highland.detailed.visible)
+      this.watcher.animate(dt,{stance:'proud',look:.22})
+    }
     let build=true
     for(const resident of this.homes)if(resident.animate(g,t,dt,build))build=false
     this.people(t,dt)

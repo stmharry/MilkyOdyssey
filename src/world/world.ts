@@ -28,6 +28,7 @@ export class Landscape {
   mirror:BankReflection
   wake=new Wake()
   water:ReturnType<typeof water>
+  private quality=1
   props:Prop[]=[]
   constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring,readonly region?:Region) {
     const l=land
@@ -37,9 +38,10 @@ export class Landscape {
     this.meadow=new Meadow(l,climate)
     this.wildlife=new Wildlife(l,climate)
     this.root.add(this.wildlife.root)
-    const ground=earth(l,climate,this.contacts)
+    const detail=()=>this.quality
+    const ground=earth(l,climate,this.contacts,detail)
     this.root.add(ground,this.meadow.root,
-      groundDetails(l,climate,this.walls,this.contacts),grove(l,climate,this.walls,this.meadow.time,reflected))
+      groundDetails(l,climate,this.walls,this.contacts,detail),grove(l,climate,this.walls,this.meadow.time,reflected,detail))
     if(l.id===0)this.add(bellSquare(l,this.walls))
     for(const [i,lot] of l.lots.entries()){
       const prop=structure(lot.type,lot.roof,l.seed+i)
@@ -85,6 +87,7 @@ export class Landscape {
     this.props.push(prop)
   }
   update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number,focus=player) {
+    this.quality=quality
     this.wildlife.update(t,dt,player,quality)
     this.air.update(t,focus,camera)
     this.air.shafts.visible=quality>0&&this.air.evening.value<.4

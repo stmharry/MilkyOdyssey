@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Pacing } from './pacing.ts'
+import { Pacing, resolution } from './pacing.ts'
 import { Lens } from './lens.ts'
 
 export class Display {
@@ -26,9 +26,7 @@ export class Display {
   }
   resize() {
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight)
-    const pixels=this.quality===2?2250000:this.quality===1?1200000:615000
-    const scale=Math.min(Math.sqrt(pixels/(w*h)),devicePixelRatio*[.8,1,1.15][this.quality],1.85)
-    const width=Math.round(w*scale),height=Math.round(h*scale)
+    const {width,height}=resolution(w,h,devicePixelRatio,this.quality,this.pace.relief)
     if(this.canvas.width!==width||this.canvas.height!==height){
       this.renderer.setSize(width,height,false)
       this.dirty=true
@@ -40,9 +38,9 @@ export class Display {
     this.dirty=true
   }
   sample(now:number) {
-    const current=this.quality
+    const current=this.quality,relief=this.pace.relief
     const ready=this.pace.sample(now)
-    if(this.quality!==current)this.resize()
+    if(this.quality!==current||this.pace.relief!==relief)this.resize()
     return ready
   }
   snapshot(){

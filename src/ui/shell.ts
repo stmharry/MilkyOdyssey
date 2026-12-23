@@ -96,8 +96,8 @@ export class Shell {
   }
   settings(s:Settings,snapshot:ReturnType<Display['snapshot']>) {
     const levels=['自動','省電','平衡','精緻']
-    const {count,fps,p95,width,height,quality}=snapshot
-    const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms</output>`:''
+    const {count,fps,p95,width,height,quality,capped}=snapshot
+    const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms${capped?'<br>自動調節　·　目標 30 fps':''}</output>`:''
     const range=(id:keyof Settings,name:string,cap=1,min=0)=>`<label class="row">${name}<input type="range" data-pref="${id}" min="${min}" max="${cap}" step=".05" value="${s[id]}"></label>`
     const toggle=(id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
     this.panel('settings','遊戲設定','風與聲',`

@@ -1,4 +1,4 @@
-import { clipPatches } from './visibility.ts'
+import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface, type GroundContacts } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
@@ -176,9 +176,10 @@ export class Meadow {
   }
 }
 
-export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wall[],contacts:GroundContacts){
+export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wall[],contacts:GroundContacts,quality:()=>number=()=>1){
   const root=new T.Group()
   const r=random(land.seed+43),builder=new MeshBuilder(),gravel=new MeshBuilder()
+  const stones=new PatchBuilder(gravel,5)
   const chipShade=new T.Color()
   const mat=naturalSurface('slate')
   const pebble = new T.Color(c.stone), chip = new T.Color(c.road)
@@ -198,7 +199,7 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
     const height=size*r(.22,.78),width=size*r(.63,1.42)
     const color=chipShade.copy(pebble).lerp(chip,water?.115:r(.39,.84)).multiplyScalar(r(.49,1.16))
     const slope=r(-.3,.3),angle=r(0,TAU),num=size>.13?7:5
-    const k=gravel.positions.length/3
+    const k=gravel.positions.length/3,fan:number[]=[]
     const tint0=tint(color,.47)
     gravel.vertex(x+slope*size,y+height*.94,z,color)
     for(let i=0;i<num;i++){
@@ -211,11 +212,13 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
       const u=k+1+i*2,v=k+1+((i+1)%num)*2
       gravel.quad(u,v,v+1,u+1)
       gravel.indices.push(u+1,v+1,k)
+      fan.push(u,v,k)
     }
+    stones.add(x,z,fan)
   }
   const small=gravel.mesh(mat,false)
   small.name='Bank gravel';small.receiveShadow=true
-  root.add(clipPatches(small,8))
+  root.add(stones.finish(small,()=>18+quality()*8))
   for(let j=0;j<138;j++){
     const x=r(-48,48),z=r(-48,48),y=land.ground(x,z)
     if(land.clear(x,z,2.22)||y<land.water+.56||Math.hypot(x,z)>land.limit+1)continue

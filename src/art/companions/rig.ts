@@ -3,7 +3,8 @@ import { contact } from '../contact.ts'
 import { clamp, decay, mix, TAU } from '../../engine/math.ts'
 import { names } from '../../game/roster.ts'
 import type { Actor, OtherRole } from '../contracts.ts'
-import { MeshBuilder, type Point } from '../mesh.ts'
+import type { Point } from '../mesh.ts'
+import { DetailBuilder } from '../detail.ts'
 
 export const ink = 0x241829, ivory = 0xffedc2, gold = 0xfab547, leather = 0x673d38
 export const sides = [-1,1]
@@ -29,7 +30,7 @@ interface Motion {
 
 /** Every part is sculpted in the same rest space, then attached to a pivot.
  * Even the glints, claws and moving trinkets share one draw. */
-export class Rig extends MeshBuilder {
+export class Rig extends DetailBuilder {
   private joints:T.Bone[] = []
   private origins:Point[] = []
   private motions:((m:Motion)=>void)[] = []
@@ -204,7 +205,11 @@ export class Rig extends MeshBuilder {
       mat.customProgramCacheKey=()=>'companion-mark'
     }
     mesh.name = this.root.name
-    mesh.frustumCulled = false
+    // A conservative local bound covers leaps, rolls and extended limbs.
+    // Three can cull the whole rig in the colour and shadow passes without
+    // reskinning thousands of vertices to find a new sphere each frame.
+    mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1.05,0),3.8)
+    const detail=this.levels(mesh.geometry)
     mesh.castShadow = mesh.receiveShadow = true
     this.model.add(mesh)
     this.model.updateMatrixWorld(true)
@@ -214,7 +219,7 @@ export class Rig extends MeshBuilder {
     let t=this.seed, step=0, runSpeed=0, air=0, lean=0
     const settle=contact(root,model,mesh)
     const dart=this.role==='dog'||this.role==='cat'||this.role==='fish'
-    const actor:Actor = {root,animate(dt,pose){
+    const actor:Actor = {root,detail,animate(dt,pose){
       t+=dt
       const {speed=0,stance,roll=0,slam=0,charge=0,hurt=0,punch=0,swing=0,look=0}=pose
       const action = max(abs(punch),abs(swing),slam)
