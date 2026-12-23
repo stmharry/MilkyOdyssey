@@ -5,8 +5,8 @@ import { strict as assert } from 'node:assert'
 // check. Distant visitors should still be lazy, their materials independent.
 const save={
   schema:6,region:0,started:true,at:{x:.02,z:3.08,yaw:-1.12},
-  lead:'frog',partner:'egg',party:['frog','egg','dog'],
-  flags:['met','well','bellStart','mill','echo','rescued0','chapter0','boss0'],
+  lead:'frog',partner:'egg',party:['frog','egg','dog','rooster'],found:['wish/egg','wish/dog','wish/rooster'],
+  flags:['met','well','bellStart','mill','echo','rescued0','chapter0','boss0','chapter1','r6/meal','nightfall','festival','wish1'],
 }
 await withGame(async page=>{
   const result=await page.evaluate(()=>{
@@ -17,14 +17,20 @@ await withGame(async page=>{
     const mill=g.world.props.find(p=>p.root.name==='mill').root
     const swallow=g.world.wildlife.root.getObjectByName('swallow')
     const ready=[steam,mill.children[0],swallow,g.effects.root.children[0],g.trail.root]
+    const lights=[]
+    d.scene.traverseVisible(o=>{if(o.isPointLight)lights.push(o)})
+    window.lamps=lights
+    const facades=[mill.children[0],g.world.approach[0].children[0]]
+    window.programs=facades.map(m=>[m.material,r.properties.get(m.material).currentProgram])
     return {
-      ready:ready.map(compiled),
+      ready:ready.map(compiled),lamps:lights.map(o=>o.intensity),
       untouched:!g.village.root.visible&&ready.every(o=>o.parent)&&!g.trail.root.visible&&
         !g.effects.root.children[0].visible&&!g.village.homes.some(h=>h.actor),
       linked:r.info.programs.length,
     }
   })
   assert.deepEqual(result.ready,[true,true,true,true,true])
+  assert.deepEqual(result.lamps,[0,0])
   assert.equal(result.untouched,true)
   console.log('Prepared hidden table, windmill, swallow, brush and trail on the cover',result.linked)
   assert.equal(await page.evaluate(()=>{
@@ -56,5 +62,8 @@ await withGame(async page=>{
       renderFrame(.03)
     }
   })
+  assert.ok(await page.evaluate(()=>lamps.every(l=>l.intensity>0)&&
+    programs.every(([m,id])=>id&&game.display.renderer.properties.get(m).currentProgram===id)),
+  'the cover and restored festival must share a light count and program')
   assert.equal(await page.evaluate(()=>game.display.renderer.getContext().getError()),0)
 },{save,viewport:{width:844,height:390}})

@@ -1,7 +1,14 @@
 #fight,#fight:before,#fight:after{position:absolute;inset:0;pointer-events:none}
 #fight:before,#fight:after{content:"";z-index:-1}
-#fight:before{opacity:var(--hit,0);box-shadow:inset 0 0 12vmin 2vmin #ff3826c7}
-#fight:after{opacity:var(--slow,0);background:radial-gradient(ellipse at center,transparent 56%,#7cffff50);box-shadow:inset 0 0 4vmin #53e3f69e}
+/* Keep the screen-edge pulses on gradients. Large inset blurs can stall
+   the first hit or perfect dodge on high pixel density displays. */
+#fight:before{opacity:var(--hit,0);background:
+  linear-gradient(90deg,#ff3826ac,transparent 10vmin calc(100% - 10vmin),#ff3826ac),
+  linear-gradient(#ff382698,transparent 10vmin calc(100% - 10vmin),#ff382698)}
+#fight:after{opacity:var(--slow,0);background:
+  linear-gradient(90deg,#53e3f66e,transparent 4vmin calc(100% - 4vmin),#53e3f66e),
+  linear-gradient(#53e3f66e,transparent 4vmin calc(100% - 4vmin),#53e3f66e),
+  radial-gradient(ellipse at center,transparent 56%,#7cffff50)}
 .battle #objective,.battle #guide,.battle #waypoint{display:none}
 .battle #status{opacity:.77}
 .battle .place{padding:.21em .88em .21em .42em;font-size:clamp(12px,1.9vmin,17px);min-height:25px}

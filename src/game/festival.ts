@@ -37,6 +37,9 @@ export class Festival {
       point.root.add(this.lamp.root)
     }
     this.target=evening(s)?1:0
+    // Give a resumed festival its two local lights before the loading cover
+    // warms the village materials. Intensities stay at zero on the title.
+    if(this.target)this.night??=new Twilight(g.display.scene,g.world)
     this.boats?.load(flotilla(s))
   }
   choose(){
@@ -118,8 +121,8 @@ export class Festival {
     const show=stage instanceof BridgeNight
     this.lamp.flutter(t)
     if(this.target===0&&this.dusk===0&&!g.world.air.evening.value)return
-    if(!this.night){
-      this.night=new Twilight(g.display.scene,g.world)
+    this.night??=new Twilight(g.display.scene,g.world)
+    if(!this.boats){
       this.boats=paperBoats()
       this.boats.load(flotilla(g.saveData))
       this.sky=skyLanterns()

@@ -38,7 +38,7 @@
 #ui.largeText .replies button{font-size:clamp(18px,2.8vmin,24px);padding:.47em .64em;background:#153c42;color:white;border-color:var(--gold)}
 #scene .replies button:focus{background:linear-gradient(125deg,#f6cb77,#fff0be 58%,#f1cb80);color:#132f34;border-color:#ffefbe;outline-color:#132f34}
 #interact{position:absolute;bottom:19%;left:50%;transform:translateX(-50%);width:max-content;max-width:62%;z-index:7}
-#interact button{background:linear-gradient(110deg,#19373cee,#24494bef);border:1px solid #ffedb9d4;color:#fff6dc;min-height:46px;gap:.67em;padding:.61em 1.32em;letter-spacing:.055em;box-shadow:var(--shadow);border-radius:35px}
+#interact button{background:#1e4044f4;border:1px solid #ffedb9d4;color:#fff6dc;min-height:46px;gap:.67em;padding:.61em 1.32em;letter-spacing:.055em;border-radius:35px}
 #interact button svg{color:var(--gold)}
 .keycap{font:600 .9em system-ui;display:inline-grid;place-items:center;min-width:1.62em;line-height:1.55;border-radius:5px;color:var(--ink);background:var(--ivory)}
 .touch .keycap{display:none}

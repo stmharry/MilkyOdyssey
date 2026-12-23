@@ -156,7 +156,7 @@ export class FightHUD {
       this.vitals.lastElementChild!.textContent=(f.shield>0?'護盾　':'')+Math.ceil(f.health)+' / '+f.maxHP
     }
     this.count.hidden=f.hits<2||f.comboTimer<=0
-    if(!this.count.hidden)this.count.innerHTML=`<strong>${f.hits}</strong> 連擊`
+    if(!this.count.hidden&&this.count.firstElementChild?.textContent!==String(f.hits))this.count.innerHTML=`<strong>${f.hits}</strong> 連擊`
     if(f.lock?.alive){
       this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56))
     }else this.focus.hidden=true
@@ -190,6 +190,9 @@ export class FightHUD {
     }
     while(n<this.tags.length)this.tags[n++].hidden=true
     this.hint.hidden=!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
-    if(!this.hint.hidden)this.hint.textContent=f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
+    if(!this.hint.hidden){
+      const hint=f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
+      if(this.hint.textContent!==hint)this.hint.textContent=hint
+    }
   }
 }

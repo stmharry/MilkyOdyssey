@@ -150,10 +150,13 @@ export abstract class Locality {
     }
     marker.style.left=x+'%';marker.style.top=y+'%'
     if(this.frameAt<t||marker.classList.contains('edge')!==off||marker.classList.contains('scent')!==!!scent){
+      const changed=marker.classList.contains('edge')!==off
       marker.classList.toggle('scent',!!scent)
       this.frameAt=t+.128
       marker.classList.toggle('edge',off)
-      marker.innerHTML=`<span class="mark">${Math.ceil(d)} m</span>${icon(off?'arrow':'diamond')}`
+      if(changed||!marker.firstElementChild)marker.innerHTML='<span class="mark"></span>'+icon(off?'arrow':'diamond')
+      const label=Math.ceil(d)+' m'
+      if(marker.firstElementChild!.textContent!==label)marker.firstElementChild!.textContent=label
     }
     if(off)marker.querySelector('svg')!.style.transform=`rotate(${theta-Math.PI/2}rad)`
   }
