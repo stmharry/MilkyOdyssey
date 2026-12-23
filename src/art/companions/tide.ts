@@ -57,45 +57,26 @@ function trailFeet(r:Rig) {
   }
 }
 
-const sea=0x108880, night=0x1b3053, jade=0x4bd7b4
+const yolk=0xffcf28, honey=0xf6a017
 
 function breast(r:Rig) {
   const body=r.bind!(0,0)[0]
   r.at(r.head)
   const head=r.bind!(0,0)[0]
-  r.bind=y=>[body,head,smooth(1.126,1.48,y)]
-  // Drape entire loops down the front of the pear. Both detail levels
-  // follow the copper hem, even where it turns under the belly.
-  // height, width, depth, offset, drop at the breast
-  const loops=[
-    [.158,.009,.01,-.05,0],[.183,.218,.24,-.05,0],[.239,.356,.4,-.047,.01],
-    [.335,.47,.515,-.045,.035],[.465,.55,.584,-.04,.079],[.61,.595,.626,-.032,.145],
-    [.759,.604,.644,-.024,.193],[.848,.59,.636,-.018,.21],[.919,.57,.617,-.009,.213],
-    [.987,.54,.591,0,.195],[1.065,.504,.557,.011,.145],[1.14,.469,.51,.025,.079],
-    [1.226,.424,.456,.047,.03],[1.319,.389,.402,.081,0],[1.417,.369,.377,.112,0],
-    [1.523,.368,.386,.125,0],[1.631,.375,.393,.128,0],[1.73,.37,.387,.123,0],
-    [1.829,.339,.356,.116,0],[1.912,.289,.301,.108,0],[1.977,.221,.232,.103,0],
-    [2.021,.135,.144,.1,0],[2.04,.066,.072,.1,0],[2.046,.002,.002,.1,0],
-  ]
-  const back=wash(night,sea,.25,.7), chest=wash(0xc9491d,0xffc446,.555,.67)
-  const cream=new Color(0xffe6a4)
-  r.rings(loops.length-1,28,(v,_,a)=>{
-    const [y,w,d,z,drop]=loops[Math.round(v*(loops.length-1))]
-    const front=(1+cos(a))*.5
-    return [w*sin(a),y-drop*front**4,z+d*cos(a)]
-  },(x,y,_,v)=>back(x,y).lerp(chest(x,y),smooth(5.6,8.5,v*(loops.length-1)))
-    .lerp(cream,smooth(1.235,1.744,y)))
-  for(const s of sides) {
-    r.at(r.body)
-    r.oval([s*.21,.327,-.041],[.173,.162,.18],wash(night,sea,.2,.42))
-  }
   const hackles=r.joint('hackles',[0,1.278,.38],r.body)
-  for(let j=-1;j<=1;j++) {
-    const k=abs(j)
-    plume(r,[.095*j,1.339,.359],[.26*j,1.047,.619-.063*k],
-      [.261*j,.759+.128*k,.637-.091*k],[j*.51,0,1],
-      .138,.039,0xffcb48,k?0xe3741d:0xf58b22)
-  }
+  const down=r.bind!(0,0)[0]
+  // Breathe through the breast itself. Fade out the puff before the
+  // neck turns so there is no collar between the belly and the face.
+  r.bind=y=>y>1.12?[body,head,smooth(1.12,1.49,y)]:
+    [body,down,smooth(.34,.78,y)*smooth(1.12,.82,y)]
+  r.lathe([
+    [.161,.002,.002,-.043],[.194,.254,.273,-.041],[.281,.444,.472,-.037],
+    [.424,.585,.612,-.024],[.601,.666,.698,-.008],[.79,.685,.721,.007],
+    [.974,.658,.684,.023],[1.152,.59,.614,.046],[1.318,.508,.523,.086],
+    [1.49,.45,.459,.125],[1.634,.432,.441,.14],[1.757,.411,.421,.14],
+    [1.875,.353,.36,.13],[1.968,.252,.26,.118],[2.029,.123,.131,.109],
+    [2.043,.002,.002,.105],
+  ],wash(0xffb420,0xffdb39,.19,1.47),32)
   r.motion(({t,step,run,air,glide,talk})=>{
     // Hold the head still over each foot, then jab it forward in one beat.
     const jab=run*(smooth(-.35,.4,-cos(step*2-.35))-.5)
@@ -109,83 +90,69 @@ function breast(r:Rig) {
   })
 }
 
-function wings(r:Rig,s:number) {
+function wings(r:Rig,s:number,cue:Strut) {
   const wing=r.joint('wing.'+s,[s*.365,1.133,0],r.body)
-  r.oval([s*.511,.959,-.025],[.202,.324,.349],wash(0x116572,jade,.71,.54),[.32,0,s*.38],16)
-  // The leading edge stays at the weapon grip. Spread the long primaries
-  // behind it and roll their tips back up on recovery.
+  // A rounded leading edge surrounds the grip. Unfold three long
+  // primaries from under the paddle for flight and for strikes.
+  r.oval([s*.616,.828,.008],[.188,.426,.372],wash(honey,yolk,.46,.62),[.44,0,s*.29],20)
   const wrist=r.joint('primaries.'+s,[s*.556,.942,0],wing)
-  for(let i=0;i<5;i++) {
-    plume(r,[s*.529,1.067,.173-i*.078],[s*(.721-.019*i),.645,.237-i*.135],
-      [s*(.653-.024*i),.218+i*.063,.205-i*.195],[1,0,0],.125,.064,
-      i%2?0x215580:night,i===0?gold:0x2599a2)
-  }
-  r.at(wing)
   for(let i=0;i<3;i++) {
-    plume(r,[s*.554,1.168,.15-i*.143],[s*.788,.93,.203-i*.214],
-      [s*.659,.576+i*.042,.181-i*.237],[1,0,0],.13,.067,sea,i===1?gold:jade)
+    plume(r,[s*.565,1.065,.166-i*.153],[s*.704,.602,.236-i*.249],
+      [s*(.7-.026*i),.141+i*.086,.125-i*.293],[1,0,0],
+      .181,.074,0xffbd23,honey,10)
   }
   r.motion(({t,step,air,run,action,glide,talk,charge,punch})=>{
     const lift=air*(1-glide), beat=t*11, soar=t*3.6+s*.28
     const reach=action*(s*punch<0?.31:1)
     const spread=max(glide,.71*air,reach)
+    const balance=(.19+.09*s)*cue.wobble
     wing.rotation.set(.3*run*s*cos(step)-1.22*reach+.14*lift*sin(beat)-.13*glide,
-      s*(.12*glide+.077*run),s*(.03*sin(t*3)+.19*run+.23*talk+.46*charge+
+      s*(.12*glide+.077*run),s*(.028*sin(t*3)+balance+.19*run+.23*talk+.46*charge+
       max(glide*(1.315+.12*sin(soar)),lift*(.93+.53*sin(beat)),.85*reach)))
     wrist.rotation.set(-.16*run*s*cos(step)+.16*glide,.14*s*glide,
       s*(.23*spread+.34*lift*sin(beat-.98)+.149*glide*sin(soar-1.08)))
-    wrist.scale.set(1,.715+.617*spread,.74+.48*spread)
+    wrist.scale.set(1,.563+.789*spread,.72+.49*spread)
   })
 }
 
-function train(r:Rig) {
+function train(r:Rig,cue:Strut) {
   const fan=r.joint('train',[.107,.847,-.402],r.body)
-  // Spread the hooks as they turn downwards. Overlap their roots with
-  // two shorter coverts that grow out of the dark band on the back.
-  for(let i=0;i<4;i++) {
-    plume(r,[.153,.646,-.34],[1.121+.032*i,2.633-.367*i,-.719-.057*i],
-      [.922+.065*i,1.582-.223*i,-1.449+.064*i],[1,-.2,.24],
-      .148-.006*i,.093,i%2?sea:night,i%2?jade:gold,14)
-  }
-  for(let i=0;i<2;i++) {
-    plume(r,[.052,.53,-.394],[.38+.084*i,.883,-.789],
-      [.584+.167*i,1.385-.286*i,-.838],[.46,.05,-1],.147,.087,0x115165,i?sea:jade)
+  // The outer feather stands highest. Splay the shorter hooks out
+  // sideways so each tip clears the one above in the chase camera.
+  for(let i=0;i<5;i++) {
+    plume(r,[.122,.623,-.297],[1.24+.03*i,2.69-.305*i,-.842-.046*i],
+      [1.037+.057*i,1.706-.236*i,-1.526+.068*i],[1,0,.66],
+      .166-.006*i,.113,0xffbf1d,0xffdb37,16)
   }
   r.motion(({t,run,step,air,glide})=>{
     fan.rotation.set(.044*cos(t*2.68-.96)+.114*run*sin(step*2-1.31)-.27*air-.195*glide,
-      .047*sin(t*2)+.118*run*cos(step-.78)+.227*glide,-.033*cos(t*2))
+      .047*sin(t*2)+.118*run*cos(step-.78)+.227*glide,-.033*cos(t*2)-.101*cue.poise+.158*cue.wobble)
     fan.scale.x=1+.14*glide
   })
 }
 
-type Strut={aside:number,poise:number,lift:number,plant:number}
+type Strut={aside:number,poise:number,lift:number,plant:number,wobble:number}
 
 function stare(r:Rig,s:number,cue:Strut) {
-  const x=s*.212,y=1.645,z=.452
+  const x=s*.226,y=1.694,z=.503
   const lid=r.joint('blink.'+s,[x,y,z])
   const start=r.positions.length
-  // Flat sea-glass discs with deliberately small matte pupils.
-  const rings=[[0,.026],[.58,.022],[.71,.018],[.79,.016],[.86,.012],[1,.006],[1.04,-.04]]
-  r.rings(rings.length-1,16,(v,_,a)=>{
+  // The olive rim stays round even when the pupils dart sideways.
+  const rings=[[0,.031],[.62,.026],[.87,.02],[.98,.012],[1,-.002],[.91,-.044]]
+  r.rings(rings.length-1,20,(v,_,a)=>{
     const [radius,h]=rings[Math.round(v*(rings.length-1))]
-    return [x+.075*radius*sin(a),y+.073*radius*cos(a),z+h]
-  },(_x,_y,_z,v)=>v<.4?0xfffbe1:v<.75?jade:0x12373a)
+    return [x+.097*radius*sin(a),y+.094*radius*cos(a),z+h]
+  },(_x,_y,_z,v)=>v<.5?0xd4e372:v<.7?0xa9be43:0x52631b)
   r.coat(start,'enamel')
   const dark=r.positions.length
   const gaze=r.joint('gaze.'+s,[x,y,z],lid)
-  r.oval([x,y,z+.025],[.029,.031,.009],ink,undefined,12)
-  const brow=r.joint('brow.'+s,[x,y+.062,z],lid)
-  plume(r,[x-.055,y+.046,z+.008],[x,y+.093,z+.01],[x+.055,y+.046,z+.008],
-    [0,0,1],.009,.008,ink,ink,6)
+  r.oval([x,y,z+.029],[.049,.05,.013],ink,undefined,16)
   r.coat(dark,'ink')
-  r.motion(({t,talk,action,glide,charge,glance})=>{
+  r.motion(({t,talk,glide,glance})=>{
     const blink=1-smooth(.035,.144,abs(t%5.18-2.81))
-    const focus=max(action,charge)
-    lid.rotation.set(-.035,s*.596,0,'YXZ')
-    lid.scale.y=(1-.94*blink)*(1-.15*focus+.085*talk)
-    gaze.position.set(.005*s-.019*cue.aside+.013*glance,.005*talk-.012*glide,0)
-    brow.position.y=.062-.023*focus
-    brow.rotation.z=s*.39*focus
+    lid.rotation.set(-.145,s*.56,0,'YXZ')
+    lid.scale.y=1-.94*blink
+    gaze.position.set(-.026*cue.aside+.012*glance,.004*talk-.011*glide,0)
   })
 }
 
@@ -193,33 +160,45 @@ function roosterFace(r:Rig,cue:Strut) {
   for(const s of sides)stare(r,s,cue)
   const soft=r.positions.length
   const cap=r.joint('comb',[0,1.972,.143])
-  const scarlet=wash(0xad0e29,0xff412d,1.948,.386)
-  // Tilt the three lobes in different planes. The narrow side of the
-  // comb is still a scalloped silhouette when seen straight on.
-  r.oval([0,2.017,.086],[.159,.138,.313],scarlet,undefined,12)
-  for(let i=-1;i<=1;i++) {
-    const x=.156*i, z=.092+.176*i, h=2.513-.125*i*i+.013*i
-    r.lathe([[1.946,.005,.009,z,.21*x],[2.042,.113,.147,z,.46*x],
-      [2.165,.129,.161,z-.023,.78*x],[h-.116,.115,.148,z-.084,x-.023],
-      [h-.041,.09,.12,z-.156,x-.065],[h,.003,.005,z-.183,x-.091]],scarlet,12)
-  }
+  // A single scalloped crest across the skull on a diagonal.
+  // Along the ridge, top, bottom, half thickness.
+  const ridge=[
+    [-.475,2.107,2.103,.001],[-.451,2.185,2.004,.064],[-.393,2.24,1.979,.104],
+    [-.309,2.257,1.953,.121],[-.246,2.222,1.936,.127],[-.226,2.357,1.929,.14],
+    [-.206,2.434,1.924,.146],[-.12,2.46,1.916,.154],[-.043,2.427,1.913,.155],
+    [.034,2.351,1.904,.155],[.051,2.453,1.909,.148],[.118,2.489,1.921,.141],
+    [.197,2.466,1.932,.135],[.264,2.39,1.946,.127],[.287,2.295,1.957,.121],
+    [.341,2.333,1.976,.11],[.407,2.306,2.013,.083],[.442,2.25,2.063,.049],
+    [.456,2.168,2.164,.001],
+  ]
+  r.rings(ridge.length-1,16,(v,_,a)=>{
+    const [along,top,bottom,radius]=ridge[Math.round(v*(ridge.length-1))]
+    const side=radius*sin(a),y=bottom+(top-bottom)*(.5-.5*cos(a))
+    const d=along-.21*(y-2)
+    return [.72*d+.694*side,y,.11+.694*d-.72*side]
+  },wash(0xc9121e,0xff3625,1.962,.387))
   r.coat(soft,'shell')
 
-  // A single curved seam in the face. Stretch the inside of the mouth
-  // down from its top edge when the lower bill drops to talk.
+  // A very short bill. The upper half stays level as the lower half
+  // hinges down, exposing a dark line between them.
   const bill=r.positions.length
-  const beak=r.joint('beak',[0,1.578,.469])
-  const wattle=r.joint('wattle',[0,1.583,.513],beak)
-  r.rings(10,8,(v,_,a)=>{
-    const u=2*v-1, radius=max(.001,1-u*u)**.4
-    return [.114*u,1.578+.012*u*u+.012*radius*cos(a),.524-.02*u*u+.017*radius*sin(a)]
+  r.at(r.head)
+  r.oval([0,1.571,.574],[.138,.039,.079],wash(0xee7412,0xffb728,1.55,.054),undefined,16)
+  const beak=r.joint('beak',[0,1.554,.554])
+  r.oval([0,1.532,.575],[.122,.027,.068],0xf28b15,undefined,16)
+  r.coat(bill,'shell')
+  const seam=r.positions.length
+  const wattle=r.joint('wattle',[0,1.557,.626])
+  r.rings(12,8,(v,_,a)=>{
+    const u=2*v-1, radius=max(.001,1-u*u)**.5
+    return [.133*u,1.549+.007*u*u+.01*radius*cos(a),.618-.027*u*u+.036*radius*sin(a)]
   },ink)
-  r.coat(bill,'ink')
+  r.coat(seam,'ink')
   r.motion(({step,run,t,air,talk,action})=>{
-    cap.rotation.x=.053*sin(t*2.68-.56)+run*.21*sin(step*2-.88)-.21*air+.17*cue.plant
-    cap.rotation.z=.116*run*sin(step)+.124*talk+.124*cue.poise
-    beak.rotation.x=.62*talk+.245*action
-    wattle.scale.y=1+2.42*talk+1.2*action
+    cap.rotation.x=.053*sin(t*2.68-.56)+run*.21*sin(step*2-.88)-.21*air+.17*cue.plant-.13*cue.wobble
+    cap.rotation.z=.116*run*sin(step)+.124*talk+.124*cue.poise+.19*cue.wobble
+    beak.rotation.x=.56*talk+.245*action
+    wattle.scale.y=1+2.52*talk+1.1*action
   })
 }
 
@@ -228,7 +207,7 @@ function ceremony(r:Rig) {
   const leg=r.body.parent!.getObjectByName('leg.1')!
   const knee=leg.getObjectByName('knee.1')!
   const foot=knee.getObjectByName('boot.1')!
-  const cue:Strut={aside:0,poise:0,lift:0,plant:0}
+  const cue:Strut={aside:0,poise:0,lift:0,plant:0,wobble:0}
   let start=0,last=0
   r.motion(({t,run,air,action,talk,charge,glide,climb})=>{
     // Ease out of an interrupted step. Start the inspection from scratch
@@ -241,39 +220,47 @@ function ceremony(r:Rig) {
       cue.poise*=release
       cue.lift*=release
       cue.plant*=release
+      cue.wobble*=release
     }else{
       cue.aside=smooth(.71,.806,phase)-smooth(1.81,1.895,phase)
       cue.poise=smooth(.84,1.08,phase)-smooth(1.71,1.98,phase)
       cue.lift=smooth(1.12,1.28,phase)-smooth(1.625,1.737,phase)
+      // The foot sticks. The rest of the bird needs two tries to stop.
+      cue.wobble=smooth(1.71,1.86,phase)-1.46*smooth(1.86,2.03,phase)+.46*smooth(2.03,2.2,phase)
       cue.plant=smooth(1.69,1.77,phase)-smooth(1.77,1.93,phase)
     }
     last=t
-    const {poise,lift,plant}=cue
-    r.body.position.x=-.093*poise
+    const {poise,lift,plant,wobble}=cue
+    r.body.position.x=-.113*poise+.073*wobble
     r.body.position.y-=.042*plant
     r.head.rotation.x+=.121*plant
-    r.body.rotation.z+=.082*poise
-    r.head.rotation.z-=.176*poise
-    leg.position.y+=.112*lift
-    leg.rotation.x-=.68*lift
+    r.body.rotation.z+=.082*poise-.098*wobble
+    r.head.rotation.z-=.176*poise-.134*wobble
+    r.head.rotation.y-=.172*poise
+    // Swing the knee around the pear so the sole clears the breast.
+    leg.position.y+=.087*lift
+    leg.position.z=.181*lift
+    leg.rotation.z+=.561*lift
+    leg.rotation.x-=.89*lift
     knee.rotation.x+=.47*lift
-    foot.rotation.x-=.17*lift
+    foot.rotation.x-=.29*lift
+    foot.rotation.z=-.42*lift
   })
   return cue
 }
 
-/** Copper hackles, sea-green shoulders and a fan of sickle feathers. */
+/** A golden pear, an oversized fan and one very deliberate step. */
 export function roosterArt():Actor {
   const r=new Rig('rooster',.545,1.209)
-  r.feet(.21,.45,0xdf762a,gold,.124,0,'fin')
+  r.feet(.238,.45,0xf39716,gold,.14,0,'fin')
   easeGlide(r)
   const cue=ceremony(r)
   trailFeet(r)
   r.coat(0,'shell')
   const down=r.positions.length
   breast(r)
-  for(const s of sides) wings(r,s)
-  train(r)
+  for(const s of sides) wings(r,s,cue)
+  train(r,cue)
   r.coat(down,'feather')
   roosterFace(r,cue)
   return r.finish(.54)
