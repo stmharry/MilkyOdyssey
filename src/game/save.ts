@@ -18,6 +18,9 @@ export interface Settings {
   guides:boolean
   invert:boolean
   haptics:boolean
+  rightStick:boolean
+  largeActions:boolean
+  largeText:boolean
 }
 export function fresh(now=Date.now()) {
   return {
@@ -28,7 +31,8 @@ export function fresh(now=Date.now()) {
     inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now, reserve:0,
     trials:0, fastest:0, visits:[0],
     times:{} as Record<string,number>,
-    settings:{sound:true,music:.68,effects:.85,quality:-1,sensitivity:1,reduced:false,guides:true,invert:false,haptics:false} as Settings,
+    settings:{sound:true,music:.68,effects:.85,quality:-1,sensitivity:1,reduced:false,guides:true,invert:false,haptics:false,
+      rightStick:false,largeActions:false,largeText:false} as Settings,
   }
 }
 export type Save=ReturnType<typeof fresh>
@@ -79,7 +83,7 @@ export function migrate(input:unknown,now=Date.now()):Save {
   s.lastIncome=num(input.lastIncome,now,0,now)
   const cfg=input.settings
   if(dict(cfg)){
-    for(const field of ['sound','guides','reduced','invert','haptics'] as const)if(typeof cfg[field]==='boolean')s.settings[field]=cfg[field]
+    for(const field of ['sound','guides','reduced','invert','haptics','rightStick','largeActions','largeText'] as const)if(typeof cfg[field]==='boolean')s.settings[field]=cfg[field]
     s.settings.music=num(cfg.music,.68,0,1)
     s.settings.effects=num(cfg.effects,.85,0,1)
     s.settings.quality=Math.round(num(cfg.quality,-1,-1,2))

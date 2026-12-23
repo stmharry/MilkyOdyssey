@@ -1,5 +1,6 @@
 import { chromium, webkit } from 'playwright'
 import { strict as assert } from 'node:assert'
+import { alternate,changeHands,checkHands } from './hand-settings.mjs'
 import { mkdirSync,readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -28,15 +29,17 @@ try{
   const tap=sel=>page.locator(sel).tap()
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
   const photo=name=>page.screenshot({path:resolve(dir,name+'.png'),animations:'disabled'})
-  const play=async()=>{
+  const play=async(setup=false)=>{
     await page.waitForSelector('#load',{state:'detached'})
     assert.ok((await page.locator('.version').innerText()).includes(version))
+    if(alternate&&setup)await changeHands(page)
     await tap('.begin')
     await page.waitForSelector('#hud:visible')
+    if(alternate)await checkHands(page)
     assert.equal(await page.evaluate(()=>typeof window.game?.simulate),'undefined')
   }
   await page.goto(base,{waitUntil:'domcontentloaded'})
-  await play()
+  await play(true)
   const old=await read()
   assert.ok(old.schema>=3)
   assert.deepEqual(old.party,['frog','egg'])
@@ -48,6 +51,14 @@ try{
   await photo('bell')
   await tap('.skip')
   await page.waitForSelector('.replies button:first-child')
+  assert.equal(await page.locator('.skip').count(),0)
+  await page.keyboard.press('Escape')
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  assert.equal(await page.locator('.replies button').count(),2)
+  if(alternate){
+    const size=await page.locator('.transcript').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))
+    assert.ok(size>=20)
+  }
   await photo('choice')
   await tap('.replies button:first-child')
   await page.waitForSelector('.replies',{state:'hidden'})
@@ -71,6 +82,10 @@ try{
   assert.equal(pair.lead,'dog')
   assert.equal(pair.partner,'egg')
   console.log('Rescued and selected pair',pair.lead,pair.partner,pair.bonds)
+  if(alternate){
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+    await ctx.setOffline(true)
+  }
   await page.reload({waitUntil:'domcontentloaded'})
   await play()
   const restored=await read()

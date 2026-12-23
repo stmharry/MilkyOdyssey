@@ -4,7 +4,9 @@ import type { Display } from '../engine/display.ts'
 import type { Settings } from '../game/save.ts'
 import type { Action, Input } from '../engine/input.ts'
 import './style.css'
+import './hands.css'
 import { Navigation } from './navigation.ts'
+import { secondaryTaps } from './release.ts'
 
 export const el=<E extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as E
 export const action=(id:Action&Icon,name:string,key:string)=>`<button type="button" aria-label="${name}" title="${name} · ${key}" class="action" data-action="${id}">${icon(id)}<small>${key}</small></button>`
@@ -12,6 +14,7 @@ export const round=(id:string,name:string,img:Icon)=>`<button type="button" aria
 export const option=(id:string,label:string,im:Icon='diamond',detail='')=>
   `<button class="option" data-do="${id}">${icon(im)}<span>${label}</span>${detail?`<em>${detail}</em>`:icon('arrow')}</button>`
 export const title=(s:string,tag:string)=>`<div class="pageTitle"><small>${tag}</small><h2>${s}</h2></div>`
+const toggle=(s:Settings,id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
 const stamp=`<svg viewBox="0 0 46 54" aria-hidden="true" class="stamp">
 <path fill="#ba422e" d="M3 4L42 1L45 50L1 52Z"/>
 <g fill="none" stroke="#ffecc2" stroke-width="2"><path d="M6 7L39 5L40 46L5 48Z M9 30Q16 17 22 26Q30 17 37 28M9 36Q24 44 37 34 M11 13l3-1 2 5-5 1zM28 13l4-2 2 5-5 1z"/></g>
@@ -65,6 +68,7 @@ export class Shell {
   private reveal=1
   constructor(readonly dom:HTMLElement,readonly handle:(id:string)=>void){
     this.navigation=new Navigation(dom)
+    secondaryTaps(el('hud'))
     dom.addEventListener('click',e=>{
       const btn=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]')
       if(!btn||btn.disabled)return
@@ -112,16 +116,16 @@ export class Shell {
     const {count,fps,p95,width,height,quality,capped}=snapshot
     const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms${capped?'<br>自動調節　·　目標 30 fps':''}</output>`:''
     const range=(id:keyof Settings,name:string,cap=1,min=0)=>`<label class="row">${name}<input type="range" data-pref="${id}" min="${min}" max="${cap}" step=".05" value="${s[id]}"></label>`
-    const toggle=(id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
     this.panel('settings','遊戲設定','風與聲',`
       <label class="row">畫面品質<select data-pref="quality">${levels.map((v,i)=>`<option value="${i-1}" ${s.quality===i-1?'selected':''}>${v}</option>`).join('')}</select></label>
       ${stats}
       ${range('sensitivity','鏡頭靈敏度',2.25,.35)}
-      ${toggle('invert','反轉鏡頭垂直方向')}
-      ${toggle('reduced','減少鏡頭晃動')}
-      ${toggle('guides','操作提示')}
-      ${toggle('haptics','戰鬥震動（支援的裝置）')}
-      ${toggle('sound','開啟音效與音樂')}
+      ${toggle(s,'invert','反轉鏡頭垂直方向')}
+      ${option('hands','觸控與字幕','compass',s.rightStick?'右手移動':'左手移動')}
+      ${toggle(s,'reduced','減少鏡頭晃動')}
+      ${toggle(s,'guides','操作提示')}
+      ${toggle(s,'haptics','戰鬥震動（支援的裝置）')}
+      ${toggle(s,'sound','開啟音效與音樂')}
       ${range('music','音樂音量')}${range('effects','音效音量')}
       ${option('backups','旅程備份與轉移','save')}
       ${offline}
@@ -129,9 +133,28 @@ export class Shell {
       ${option('changes','版本紀錄','scroll')}
     `,this.mode==='title'?'close':'menu')
   }
-  controls() {
+  layout(s:Settings){
+    for(const key of ['rightStick','largeActions','largeText'] as const)this.dom.classList.toggle(key,s[key])
+  }
+  hands(s:Settings) {
+    this.panel('hands','觸控與字幕','遊戲設定',`
+      <div class="handPreview" aria-hidden="true">
+        <div class="handMove"><i></i>移動</div>
+        <svg viewBox="0 0 180 68" aria-hidden="true">
+          <path d="M2 50Q37 51 56 33L70 24L82 31L100 11Q132 49 178 49M21 55H157M39 60H92M102 60H133M69 65H108"/>
+          <path d="M58 33L69 30L75 35L83 32M82 31L91 28L97 32L105 24L116 28"/>
+          <circle cx="57" cy="16" r="9"/>
+        </svg>
+        <div class="handFight"><i>${icon('attack')}${icon('jump')}${icon('dodge')}</i>環視與動作</div>
+      </div>
+      ${toggle(s,'rightStick','右手移動，左手出招')}
+      ${toggle(s,'largeActions','放大動作按鈕')}
+      ${toggle(s,'largeText','放大劇情字幕與選項')}
+      <div class="lineSample"><strong>奶蛋</strong><span>我有等你。早餐沒有。</span></div>`,'settings')
+  }
+  controls(s:Settings) {
     this.panel('controls','操作說明','上路之前',`<article>
-      <h3>觸控</h3><p>按住畫面左側並滑動來移動。拖曳右側空白處環視。按住跳躍或拳頭時，也可以用同一根手指拖曳轉動鏡頭。右上方的羅盤能把鏡頭轉回背後。</p>
+      <h3>觸控</h3><p>按住畫面${s.rightStick?'右':'左'}側並滑動來移動。拖曳${s.rightStick?'左':'右'}側空白處環視。按住跳躍或拳頭時，也可以用同一根手指拖曳轉動鏡頭。右上方的羅盤能把鏡頭轉回背後。可在遊戲設定的「觸控與字幕」交換左右手或放大按鈕。</p>
       <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。長按蓄力，拖曳瞄準。光環越過刻度時鬆手可打出重拳，集滿再鬆手威力最大。跳起出拳可向地面重擊。</p><p>戰鬥時可鎖定敵人。紅光落下前閃避可短暫放慢時間。打空敵人生命條下的金條，靠近出拳使出終結技。</p>
       <p>${icon('partner')} 同伴支援。打開旅伴圖鑑，切換領隊與同行夥伴。左上方出現邀約時，點一下就能請那位夥伴同行。一起走路、收集晨露、戰鬥可培養羈絆。</p>
       <p>攻擊命中、格擋、瞬隙會累積默契。支援鍵外圈滿了，在敵人身旁點亮起的 ${icon('fusion')} 使出合鳴技。夥伴不同，招式也會變化。</p>

@@ -117,7 +117,8 @@ function desert(r:Expedition):Story{
     m.reset(p,yaw);g.camera.reset(heading(p,flags[2].root.position)-Math.PI)
     running=true;index=ticks=0
     powers.roll(yaw,0,9.5)
-    f.signal('穿過三道旗門　·　左側控制轉向',1.2)
+    const steer=g.input.gamepad?'左搖桿轉向':g.input.touch?(g.input.rightStick?'右側控制轉向':'左側控制轉向'):'A、D 轉向'
+    f.signal('穿過三道旗門　·　'+steer,1.2)
     r.refresh();g.status()
   }
   const offer=()=>{

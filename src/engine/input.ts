@@ -29,6 +29,7 @@ export class Input {
   active=false
   menuKey?:(e:KeyboardEvent)=>void
   gamepad=false
+  rightStick=false
   touch=matchMedia('(pointer:coarse)').matches
   readonly haptics=new Haptics(navigator)
   private down=new Set<string>()
@@ -67,7 +68,10 @@ export class Input {
       if(e.pointerType==='mouse'&&e.button===0&&!key && document.pointerLockElement===area){
         this.button('attack','mouse',true);return
       }
-      const moving=e.pointerType!=='mouse'&&e.clientX<area.clientWidth*.405&&!key
+      // Classify only at press time. Crossing the middle of the screen
+      // must keep the original finger in charge of its stick or camera.
+      const reach=this.rightStick?area.clientWidth-e.clientX:e.clientX
+      const moving=e.pointerType!=='mouse'&&!key&&reach<area.clientWidth*.405
       const kind=key?'key':moving?'move':'look'
       if(kind!=='key'&&[...this.pointers.values()].some(p=>p.kind===kind))return
       e.preventDefault()

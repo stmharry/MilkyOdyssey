@@ -26,7 +26,7 @@ blockquote{margin:.65em 0;padding:.57em 1em;border-left:2px solid var(--gold);co
 .portraits{flex-wrap:wrap;gap:.52em;margin:1em 0}
 .portraits button{flex:1 0 6em;min-height:38px}
 .portraits button.current{color:white;border-color:#ffce5c;background:#ffdd9630}
-.action[data-action=partner]{right:2.335em;bottom:1.49em;background-color:#1a6672a3}
+.action[data-action=partner]{--reach:2.335em;bottom:1.49em;background-color:#1a6672a3}
 .action[data-action=partner]:before{position:absolute;content:attr(data-label);font-size:.24em;bottom:-.42em;text-shadow:0 1px 4px #042139;background:#183743dc;padding:.08em .48em;border-radius:20px;white-space:nowrap}
 #mate{gap:.55em;position:absolute;left:var(--left);bottom:var(--bottom);min-height:39px;color:var(--gold);background:#122d34bd;border:1px solid #f8e2a861;border-radius:35px;padding:.5em 1.1em;font-size:.9em}
 #mate i{font-style:normal;color:white}
@@ -46,7 +46,7 @@ blockquote{margin:.65em 0;padding:.57em 1em;border-left:2px solid var(--gold);co
 }
 .action[data-action=partner] .resonance{pointer-events:none;position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffe59a var(--bond,0%),transparent 0%);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))}
 .action[data-action=partner].full{box-shadow:0 0 12px #ffe580d7}
-.action[data-action=fusion]{right:1.101em;bottom:2.01em;background:radial-gradient(circle at 28% 22%,#ffffcd,#ffce75 47%,#d67e28);color:#622d12;border:2px solid #fff4c5;box-shadow:0 0 .31em #f4ad47ac;animation:appear .24s}
+.action[data-action=fusion]{--reach:1.101em;bottom:2.01em;background:radial-gradient(circle at 28% 22%,#ffffcd,#ffce75 47%,#d67e28);color:#622d12;border:2px solid #fff4c5;box-shadow:0 0 .31em #f4ad47ac;animation:appear .24s}
 .action[data-action=fusion] svg{width:64%;height:64%;filter:none}
 #together{position:absolute;right:var(--right);bottom:var(--bottom);border:1px solid #ffd064ab;border-radius:20px;color:#ffd891;background:#17353eec;padding:.55em 1em;text-shadow:var(--shadow);font-size:.97em}
 .touch #together{display:none}

@@ -11,7 +11,13 @@ const from=read('dist/build.json'),to=read('package.json')
 assert.notEqual(from.version,to.version,'Start with a previous release in dist')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,headless:true,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
-const key='milky-odyssey:journey'
+const rootKey='milky-odyssey:journey'
+const [major,minor,patch]=from.version.split('.').map(Number)
+const copies=major>0||minor>=8
+const copy=copies&&process.env.PROFILE_COPY!=='0'?'0123456789abcdef01234567':''
+const marker=copy+':fedcba9876543210fedcba98'
+const key=copy?rootKey+':copy:'+copy:rootKey
+const original=JSON.stringify({schema:6,started:true,coins:39,found:['photo/0'],settings:{sound:false}})
 try{
   const ctx=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:812,height:375},deviceScaleFactor:1})
   const page=await ctx.newPage(),errors=[]
@@ -109,12 +115,21 @@ try{
   if(sourceMinor>7||sourceMinor===7&&sourcePatch>=8){
     Object.assign(record.times,{echo3:16640,perfect3:18180})
   }
-  await page.addInitScript(({key,record})=>{
+  if(major>0||minor>8||minor===8&&patch>=1){
+    Object.assign(record.settings,{rightStick:true,largeActions:true,largeText:true})
+  }
+  const archived=JSON.stringify({...record,run:2,coins:15,flags:['met']})
+  await page.addInitScript(({key,record,rootKey,copy,original,archived,marker})=>{
     if(!sessionStorage.getItem('seeded')){
       localStorage.setItem(key,JSON.stringify(record))
+      if(copy){
+        localStorage.setItem(rootKey,original)
+        localStorage.setItem(key+':run:2',archived)
+        localStorage.setItem(rootKey+':selected',marker)
+      }
       sessionStorage.setItem('seeded','1')
     }
-  },{key,record})
+  },{key,record,rootKey,copy,original,archived,marker})
   async function loaded(version){
     console.log('Launching',version,await page.evaluate(()=>document.querySelector('script[type=module]')?.src))
     try{ await page.waitForSelector('#load',{state:'detached'}) }
@@ -128,6 +143,11 @@ try{
     }
     const label=await page.locator('.version').innerText()
     assert.ok(label.includes(version),label)
+    if(copy){
+      assert.ok((await page.locator('.activeCopy').innerText()).includes(copy.slice(0,5).toUpperCase()))
+      const keys=[rootKey,rootKey+':selected',key+':run:2']
+      assert.deepEqual(await page.evaluate(names=>names.map(name=>localStorage.getItem(name)),keys),[original,marker,archived])
+    }
     assert.ok((await page.locator('.begin').textContent()).includes('繼續'))
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
   }
@@ -143,15 +163,31 @@ try{
   await page.goto('http://localhost:4182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
   await loaded(from.version)
   await resume()
+  const album=()=>page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{
+      const open=indexedDB.open('milky-odyssey:postcards',1)
+      open.onsuccess=()=>resolve(open.result)
+      open.onerror=()=>reject(open.error)
+    })
+    const tx=db.transaction('prints')
+    const keys=tx.objectStore('prints').getAllKeys(),values=tx.objectStore('prints').getAll()
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=reject})
+    db.close()
+    return keys.result.map((k,i)=>[k,[...new Uint8Array(values.result[i])]])
+  })
+  let photos
   if(postcards){
     // A committed postcard uses IndexedDB, independent of the journey and
     // of the installer's CacheStorage rotation. Exercise its real reader.
-    await page.evaluate(async()=>{
+    await page.evaluate(async copy=>{
       const c=document.createElement('canvas')
       c.width=127;c.height=73
       const ctx=c.getContext('2d')
       ctx.fillStyle='#f1bb60';ctx.fillRect(0,0,c.width,c.height)
       const data=await (await new Promise(resolve=>c.toBlob(resolve,'image/jpeg'))).arrayBuffer()
+      c.width=49
+      ctx.fillStyle='#245864';ctx.fillRect(0,0,c.width,c.height)
+      const old=await (await new Promise(resolve=>c.toBlob(resolve,'image/jpeg'))).arrayBuffer()
       await new Promise((resolve,reject)=>{
         const open=indexedDB.open('milky-odyssey:postcards',1)
         open.onupgradeneeded=()=>open.result.createObjectStore('prints')
@@ -159,15 +195,18 @@ try{
         open.onsuccess=()=>{
           const db=open.result
           const tx=db.transaction('prints','readwrite')
-          tx.objectStore('prints').add(data,0)
+          tx.objectStore('prints').add(data,copy?[copy,0]:0)
+          if(copy)tx.objectStore('prints').add(old,0)
           tx.oncomplete=resolve
           tx.onabort=()=>reject(tx.error)
           db.close()
         }
       })
-    })
+    },copy)
+    photos=await album()
+    assert.deepEqual(photos.map(it=>it[0]),copy?[0,[copy,0]]:[0])
   }
-  console.log('Resumed previous release',from.id)
+  console.log('Resumed previous release',from.id,copy?'transferred copy':'original profile')
   execFileSync('npm',['run','build'],{stdio:'inherit'})
   const next=read('dist/build.json')
   await page.reload({waitUntil:'domcontentloaded'})
@@ -224,7 +263,8 @@ try{
     await page.locator('[data-do=postbox]').tap()
     await page.waitForFunction(()=>document.querySelector('#proof0 img')?.naturalWidth===127)
     assert.equal(await page.locator('#proof0 img').evaluate(el=>el.naturalHeight),73)
-    console.log('Postmark and IndexedDB print opened offline')
+    assert.deepEqual(await album(),photos,'Offline album bytes changed')
+    console.log(copy?'Original profile, selected copy, second journey and both prints retained':'Postmark and IndexedDB print opened offline')
   }
   assert.deepEqual(errors,[])
   console.log('Production upgrade and offline resume passed',from.version,'→',next.id,record.at,record.coins,record.flags)

@@ -31,6 +31,26 @@ test('versioning, backup recovery, and guard against a downgrade',()=>{
   assert.deepEqual(migrate({...fresh(),at:{x:NaN,z:Infinity},party:['made-up']}).party,['frog'])
   assert.equal(migrate({schema:1,coins:-1}).coins,0)
 })
+test('legacy journeys keep left-side movement and opt in per preference',()=>{
+  const schema=6
+  for(const settings of [undefined,{rightStick:1,largeText:'on',largeActions:null}]){
+    const before=migrate({schema,settings})
+    assert.equal(before.settings.rightStick,false)
+    assert.equal(before.settings.largeActions,false)
+    assert.equal(before.settings.largeText,false)
+  }
+  const db=store(),journey=new Journal(db)
+  const prefs={rightStick:true,largeText:true,largeActions:true}
+  Object.assign(journey.data.settings,prefs)
+  journey.data.flags=['chapter6','r6/meal']
+  assert.ok(journey.write()&&journey.turnPage(2,true))
+  const next=new Journal(db)
+  assert.deepEqual(next.data.settings,{...fresh().settings,...prefs})
+  next.data.settings.largeText=false
+  assert.ok(next.turnPage(1))
+  assert.deepEqual(new Journal(db).data.settings,{...fresh().settings,...prefs,largeText:false})
+})
+
 test('rigged heroes have normalized weights, finite poses, and distinct hands',()=>{
   for(const pink of [false,true]){
     const hero=new Hero(pink)

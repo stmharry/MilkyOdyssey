@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { alternate,changeHands,checkHands,capture } from './hand-settings.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const url = process.argv[2] || 'http://localhost:4182/MilkyOdyssey/'
@@ -43,17 +44,23 @@ try{
   const cache=await page.evaluate(async()=>[...(await caches.keys())].filter(k=>k.includes('milky-odyssey')))
   assert.ok(cache.some(k=>k.includes(version)))
   log('cache',cache)
+  if(alternate)await changeHands(page)
   await page.locator('.begin').tap()
   await page.waitForSelector('#hud')
   const before=await save()
-  const left=pos(153,261,1),right=pos(517,128,2)
+  if(alternate){
+    await checkHands(page)
+    await page.waitForFunction(()=>document.querySelector('#guide')?.textContent.includes('右側移動'))
+    await capture(page,'hill')
+  }
+  const stick=pos(alternate?659:153,261,1),look=pos(alternate?295:517,128,2)
   const jumpRect=await page.locator('[data-action=jump]').boundingBox()
   const jump=pos(jumpRect.x+jumpRect.width/2,jumpRect.y+jumpRect.height/2,3)
-  await touch('touchStart',[left])
-  await touch('touchMove',[{...left,y:194}])
-  await touch('touchStart',[{...left,y:194},right])
-  await touch('touchMove',[{...left,y:194},{...right,x:572,y:116}])
-  await touch('touchStart',[{...left,y:194},{...right,x:572,y:116},jump])
+  await touch('touchStart',[stick])
+  await touch('touchMove',[{...stick,y:194}])
+  await touch('touchStart',[{...stick,y:194},look])
+  await touch('touchMove',[{...stick,y:194},{...look,x:look.x+55,y:116}])
+  await touch('touchStart',[{...stick,y:194},{...look,x:look.x+55,y:116},jump])
   await page.waitForFunction(()=>!!document.querySelector('#stick.moving')&&document.querySelector('[data-action=jump]').classList.contains('pressed'))
   await page.evaluate(()=>new Promise(resolve=>{let n=0;function tick(){if(++n===5)resolve(true);else requestAnimationFrame(tick)};tick()}))
   await touch('touchEnd',[])
@@ -80,6 +87,7 @@ try{
   assert.deepEqual((await save()).at,after.at)
   await page.locator('.begin').tap()
   await page.waitForSelector('#hud')
+  if(alternate)await checkHands(page)
   await page.keyboard.down('KeyW')
   await page.keyboard.press('Space')
   await page.keyboard.press('KeyJ')

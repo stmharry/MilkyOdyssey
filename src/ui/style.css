@@ -58,21 +58,41 @@ h1,h2,h3,h4,p{margin:0}
 .place{display:flex;align-items:center;gap:.56em;padding:.38em 1.3em .38em .62em;min-height:var(--round);color:var(--ivory);font:600 clamp(15px,2.58vmin,20px)/1.35 var(--serif);text-shadow:var(--shadow);background:linear-gradient(90deg,#172e35a8 0%,#172e3580 71%,transparent 100%);width:max-content;max-width:100%;border-radius:4px 0 0 4px;letter-spacing:.078em}
 .place svg{color:var(--gold);width:1.12em}
 .place small{font:500 .81em system-ui,Text,sans-serif;letter-spacing:.04em;color:#ffeaaf}
+#hud{
+  --stickSize:clamp(98px,22vmin,145px);
+  --normalButton:clamp(49px,11.95vmin,78px);
+  --buttonSize:var(--normalButton);
+  --walkSpace:calc(1.2 * var(--stickSize) + 10px);
+  --actSpace:calc(3.385 * var(--buttonSize) + 10px);
+  --clearLeft:calc(var(--left) + var(--walkSpace));
+  --clearRight:calc(var(--right) + var(--actSpace));
+}
+.largeActions #hud{
+  /* Leave room for the resting movement stick on small portrait phones. */
+  --buttonSize:clamp(var(--normalButton),calc((100vw - var(--left) - var(--right) - var(--walkSpace) - 4px) / 3.385),calc(1.2 * var(--normalButton)));
+}
+.rightStick #hud{
+  --clearLeft:calc(var(--left) + var(--actSpace));
+  --clearRight:calc(var(--right) + var(--walkSpace));
+}
 #stick,#actions{display:none;position:absolute}
 .touch #stick,.touch #actions{display:block}
-#stick{--size:clamp(98px,22vmin,145px);width:var(--size);height:var(--size);left:calc(var(--left) + var(--size)*.7);top:calc(100% - var(--bottom) - var(--size)*.67);transform:translate(-50%,-50%);display:none;pointer-events:none;border-radius:50%;border:1.5px solid #fff8e7ad;background:radial-gradient(#21393208 20%,#20343440 68%,#fff4d84d);box-shadow:0 1px 7px #16272333;opacity:.8}
+#stick{--size:var(--stickSize);width:var(--size);height:var(--size);left:calc(var(--left) + var(--size)*.7);top:calc(100% - var(--bottom) - var(--size)*.67);transform:translate(-50%,-50%);display:none;pointer-events:none;border-radius:50%;border:1.5px solid #fff8e7ad;background:radial-gradient(#21393208 20%,#20343440 68%,#fff4d84d);box-shadow:0 1px 7px #16272333;opacity:.8}
 #stick:after,#stick:before{content:"";position:absolute;left:50%;top:50%;width:104%;height:12%;transform:translate(-50%,-50%);border-inline:3px solid #ffeabaab}
 #stick:after{transform:translate(-50%,-50%) rotate(90deg)}
 #stick b{position:absolute;inset:29%;border-radius:50%;border:1px solid #fffde8bd;background:radial-gradient(ellipse at 40% 10%,#fff8dcbd,#fff4bd66);box-shadow:0 2px 8px #14212a47}
+.rightStick #stick{left:calc(100% - var(--right) - var(--size) * .7)}
 #stick.moving{opacity:1}
-#actions{font-size:clamp(49px,11.95vmin,78px);right:var(--right);bottom:var(--bottom);width:4.26em;height:3.02em;pointer-events:none}
-.action{position:absolute;pointer-events:auto;touch-action:none;bottom:0;right:0;border-radius:50%;width:1em;height:1em;color:#fff8e0;background:linear-gradient(145deg,#2345478c,#10272f9e);border:1.3px solid #fff4c7b0;box-shadow:inset 0 0 0 3px #f9e9b51a,0 2px 6px #12282942}
+#actions{font-size:var(--buttonSize);right:var(--right);bottom:var(--bottom);width:3.385em;height:3.02em;pointer-events:none}
+.rightStick #actions{left:var(--left);right:auto}
+.rightStick .action{left:var(--reach,0px);right:auto}
+.action{position:absolute;pointer-events:auto;touch-action:none;bottom:0;right:var(--reach,0px);border-radius:50%;width:1em;height:1em;color:#fff8e0;background:linear-gradient(145deg,#2345478c,#10272f9e);border:1.3px solid #fff4c7b0;box-shadow:inset 0 0 0 3px #f9e9b51a,0 2px 6px #12282942}
 .action svg{width:50%;height:50%;filter:drop-shadow(0 1px 3px #14201f58)}
 .action small{display:none}
 .action.pressed{background:#ffdc8cd1;transform:scale(.91);color:#284347}
-[data-action=attack]{right:.94em;bottom:.53em;width:1.3em;height:1.3em;border-width:2px;background:radial-gradient(ellipse at 70% 80%,#72613f95,#2e3f37ad)}
-[data-action=jump]{right:0;bottom:1.53em}
-[data-action=dodge]{right:0;bottom:.1em}
+[data-action=attack]{--reach:.94em;bottom:.53em;width:1.3em;height:1.3em;border-width:2px;background:radial-gradient(ellipse at 70% 80%,#72613f95,#2e3f37ad)}
+[data-action=jump]{bottom:1.53em}
+[data-action=dodge]{bottom:.1em}
 #guide{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#11272fcc 12%,#11272fcc 88%,transparent);padding:.57em 2.9em;font-size:clamp(12px,2.19vmin,15px);line-height:1.65;letter-spacing:.035em;text-align:center;pointer-events:none;max-width:80vw;width:max-content;text-shadow:var(--shadow);transition:opacity .4s}
 #guide:empty{display:none}
 .touch #guide{bottom:auto;top:calc(var(--top) + var(--round) + 13px);max-width:65vw}
@@ -97,7 +117,26 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 .option svg{color:#efcf95}
 .option svg:last-child{opacity:.53;width:1.08em}
 .row input{accent-color:var(--gold);margin:0}
-.row input[type=checkbox]{width:21px;height:21px}
+.row input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;flex:none;position:relative;
+  width:44px;height:25px;border-radius:15px;border:1px solid #acc6c18c;
+  background:#0b2129;box-shadow:inset 0 2px 3px #0613187a
+}
+.row input[type=checkbox]:before{
+  content:'';position:absolute;top:3px;left:3px;width:17px;height:17px;
+  border-radius:50%;background:linear-gradient(135deg,#eff4e9,#8db1ad);
+  box-shadow:0 1px 4px #0a161ab0;transition:transform .14s ease
+}
+.row input[type=checkbox]:checked{border-color:#ffe09a;background:#307064}
+.row input[type=checkbox]:checked:before{transform:translateX(19px);background:linear-gradient(125deg,#fff5cf,#f6c578 84%)}
+.row input[type=checkbox]:checked:after{
+  content:'';position:absolute;left:7px;top:6px;width:5px;height:9px;
+  border-bottom:2px solid #ffe4a8;border-right:2px solid #ffe4a8;transform:rotate(45deg)
+}
+@media (forced-colors:active){
+  .row input[type=checkbox]{appearance:auto}
+  .row input[type=checkbox]:before,.row input[type=checkbox]:checked:after{display:none}
+}
 .row select{background:#142e34;border:1px solid #efd69963;border-radius:5px;padding:.25em .8em}
 #content input[type=range]{max-width:46%;height:29px;touch-action:none}
 @media(hover:hover){
@@ -111,7 +150,7 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   .toolbar{gap:7px}
   #portrait{display:block;position:absolute;bottom:calc(var(--bottom) + 39px);left:0;right:0;text-align:center;font-size:13px;letter-spacing:.07em;text-shadow:var(--shadow)}
   .version{min-height:26px;font-size:11px}
-  #actions{font-size:clamp(45px,12vmin,64px)}
+  #hud{--normalButton:clamp(45px,12vmin,64px)}
   #guide{max-width:90vw}
   .place{font-size:14px}
 }
@@ -125,6 +164,9 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 }
 @keyframes present{from{opacity:0;filter:blur(5px);translate:0 10px}}
 @keyframes appear{from{opacity:0}}
+@media(orientation:landscape) and (max-height:360px){
+  .brand{top:calc(48% - .55 * env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .cartography{display:flex;align-items:center;gap:1em}
 .cartography svg{width:59%;height:auto;max-height:60dvh}
@@ -190,11 +232,20 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 #hud .toolbar,#hud #actions{opacity:calc(.54 + var(--dawn,1)*.46)}
 @media (orientation:landscape){
   #hud:not(.battle) #interact{bottom:max(var(--bottom),5.4dvh);max-width:42vw}
-  .touch #hud:not(.battle) #interact{left:53%}
+  .touch #hud #interact,.touch #hud #guide{
+    left:var(--clearLeft);right:var(--clearRight);transform:none;margin-inline:auto;
+    max-width:calc(100% - var(--clearLeft) - var(--clearRight));
+  }
+  .touch #hud #interact button{max-width:100%;line-height:1.38}
+  .touch #hud #guide{white-space:normal}
 }
 @media(max-width:690px) and (orientation:landscape){
-  .touch #hud:not(.battle) #interact{left:49%;max-width:36vw}
   .touch #interact button{font-size:13px;padding:.48em .85em}
+}
+@media(orientation:portrait){
+  .touch #hud #interact,.touch #hud #guide{
+    bottom:max(31%,calc(var(--bottom) + 3.1 * var(--buttonSize) + 10px));
+  }
 }
 @media(max-width:410px) and (orientation:portrait){
   #hud .toolbar [data-do=lock]{position:absolute;right:0;top:calc(100% + 9px)}

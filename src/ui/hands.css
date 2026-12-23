@@ -1,0 +1,32 @@
+/* The compact drawing is a preview of the two thumb zones. Only their
+   positions change. All text and glyphs read in their original direction. */
+.handPreview{
+  color:#efd49c;display:grid;align-items:center;grid-template-columns:1fr minmax(48px,1.9fr) 1fr;
+  padding:.48em .8em;border:1px solid #ecd08d59;border-radius:.52em;
+  background:radial-gradient(ellipse at 50% 80%,#997c4a38,transparent 61%),#0b232b91;
+}
+.handPreview>svg{height:clamp(47px,14vmin,80px);width:100%;stroke:currentColor;fill:none;stroke-width:1.6;opacity:.68;grid-column:2;grid-row:1}
+.handPreview>div{grid-row:1;display:grid;justify-items:center;align-content:center;gap:.29em;white-space:nowrap;font-size:clamp(12px,2.24vmin,15px);letter-spacing:.07em}
+.handPreview i{position:relative;display:grid;place-items:center;height:3em}
+.handMove{color:#b5f1e1;grid-column:1}
+.handMove i:before,.handMove i:after{content:'';position:absolute;border-radius:50%;border:1px solid currentColor;width:2.6em;height:2.6em}
+.handMove i:after{width:1.25em;height:1.25em;background:#b5f1e159}
+.handFight{grid-column:3}
+.handFight i{width:3.3em}
+.handFight svg{position:absolute;width:1.25em;height:1.25em;padding:.16em;border-radius:50%;border:1px solid currentColor;right:0;top:0}
+.handFight svg:first-child{width:1.86em;height:1.86em;left:0;top:.6em}
+.handFight svg:last-child{top:auto;bottom:0}
+.rightStick .handMove{grid-column:3}
+.rightStick .handFight{grid-column:1}
+.rightStick .handFight svg{right:auto;left:0}
+.rightStick .handFight svg:first-child{left:auto;right:0}
+.largeActions .handFight i{scale:1.16}
+.lineSample{min-height:52px;display:grid;grid-template-columns:max-content auto;align-items:center;justify-content:center;gap:.7em;margin-top:7px;padding:6px 11px;text-align:center;color:#fff9ea;background:#10242d8c;font-size:16px;border-radius:.4em}
+.lineSample strong{color:var(--gold);font-family:var(--serif)}
+.largeText .lineSample{font-size:20px;background:#071920;color:#fff}
+@media (max-height:360px){
+  [data-page=hands] .panel{padding:10px 13px}
+  [data-page=hands] #head{margin-bottom:3px}
+  .handPreview{padding-block:.19em}
+  .lineSample{min-height:40px;margin-top:4px;padding:3px 7px}
+}

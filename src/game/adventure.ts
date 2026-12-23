@@ -183,6 +183,8 @@ export class Adventure {
   get place(){return regions[this.here]}
   configure() {
     const cfg=this.saveData.settings
+    this.input.rightStick=cfg.rightStick
+    this.ui.layout(cfg)
     this.input.haptics.enabled=cfg.haptics
     this.audio.setVolume(cfg.sound?.87:0,cfg.music,cfg.effects)
     this.ui.syncVolume(cfg.sound)
@@ -288,7 +290,8 @@ export class Adventure {
         this.ui.settings(this.saveData.settings,this.display.snapshot(),this.travel.offline.markup())
         void this.travel.offline.refresh()
         break
-      case 'controls':this.ui.controls();break
+      case 'hands':this.ui.hands(this.saveData.settings);break
+      case 'controls':this.ui.controls(this.saveData.settings);break
       case 'changes':this.ui.changes();break
       case 'menu':case 'map':this.pause(id);break
       case 'center':this.camera.reset(this.motor.facing-Math.PI);break
@@ -351,7 +354,7 @@ export class Adventure {
     let hint=''
     if(this.saveData.settings.guides){
       if(this.played<7)hint=input.gamepad?'左搖桿移動　右搖桿環視　A 跳躍　B 閃避':
-        input.touch?'左側移動　·　右側環視':'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
+        input.touch?(input.rightStick?'右側移動　·　左側環視':'左側移動　·　右側環視'):'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
       else if(this.played<12&&!this.dew.count)hint='沿著金光，尋找晨露。'
       if(this.village.active||this.book.has('met')||this.fight.activeFight)hint=''
     }

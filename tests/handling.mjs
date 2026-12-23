@@ -1,10 +1,13 @@
 import { withGame } from './harness.mjs'
 import { strict as assert } from 'node:assert'
+import { alternate,changeHands,checkHands } from './hand-settings.mjs'
 
 // Use actual browser touch identifiers and pointer capture. The fixed-step
 // clock strips host compositor delays out of the charge and recovery windows.
 await withGame(async(page,shot,context)=>{
+  if(alternate)await changeHands(page)
   await page.locator('.begin').tap()
+  if(alternate)await checkHands(page)
   const cdp=await context.newCDPSession(page)
   const send=async(type,...touchPoints)=>{
     await cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -40,10 +43,11 @@ await withGame(async(page,shot,context)=>{
       }finally{g.display.sample=before;window.requestAnimationFrame=raf;g.draw=draw}
     }
   })
-  const left=touch(103,281,1),walk={...left,y:226},attack=await button('attack',2)
+  const side=alternate?-1:1
+  const thumb=touch(alternate?741:103,281,1),walk={...thumb,y:226},attack=await button('attack',2)
   const jump=await button('jump',2)
   const first=await tick(5)
-  await send('touchStart',left)
+  await send('touchStart',thumb)
   await send('touchMove',walk)
   await send('touchStart',walk,attack)
   const early=await tick(11)
@@ -52,11 +56,11 @@ await withGame(async(page,shot,context)=>{
   const charged=await tick(21)
   assert.ok(charged.z<first.z-.4&&charged.charge>.396&&charged.hold)
   assert.equal(charged.yaw,first.yaw,'resting finger moved camera')
-  const slide={...attack,x:attack.x-116,y:attack.y-31}
+  const slide={...attack,x:attack.x-116*side,y:attack.y-31}
   await send('touchMove',walk,slide)
   const aiming=await tick(14)
-  console.log('Left stick + charge swipe',aiming)
-  assert.ok(aiming.yaw>.5&&aiming.pitch<first.pitch-.04,'hold a punch and move the same thumb to aim')
+  console.log('Move and aim a charged punch',aiming)
+  assert.ok(aiming.yaw*side>.5&&aiming.pitch<first.pitch-.04,'hold a punch and move the same thumb to aim')
   assert.ok(aiming.hold&&aiming.stick&&aiming.pressed===1)
   assert.equal(await page.locator('#windup.ready').isVisible(),true)
   const arc=await page.locator('#windup svg').boundingBox()
@@ -81,9 +85,9 @@ await withGame(async(page,shot,context)=>{
   assert.ok(!cancel.hold&&!cancel.pressed&&!cancel.charge&&!cancel.move)
   await send('touchStart',jump)
   await tick(8)
-  await send('touchMove',{...jump,x:jump.x-72})
+  await send('touchMove',{...jump,x:jump.x-72*side})
   const air=await tick(4)
-  assert.ok(air.air&&air.yaw>release.yaw+.26)
+  assert.ok(air.air&&(air.yaw-release.yaw)*side>.26)
   await send('touchEnd')
   await tick(57)
   await page.keyboard.down('KeyJ')

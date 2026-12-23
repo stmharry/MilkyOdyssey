@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 帶著家走 · v0.8.0
+## 左右開弓 · v0.8.1
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -29,6 +29,8 @@
 在旅途手札打開風景郵局，點選已到過的地區讀取尋景提示。找到三腳架後，用手指拖曳或方向鍵轉動，讓星光落進取景框。雙指或滾輪縮放，空白鍵或手把 A 拍照。隨手拍也能定格跳躍與戰鬥，按 Q 或手把 Y 切換人像景深。相片只留在這個瀏覽器，換機前記得下載。
 
 完成一章後，回到當地守護者的封印，選擇回聲試煉。紫金色的第二道光會在紅光之後落下，破勢能打斷它。初次通過會添一枚風鈴。打開手札中的「七音風鈴」，或走到風起坡西邊的鈴架，點按、滑奏或按 1 到 7。七地全勝後可聽〈白河〉。
+
+在「遊戲設定」→「觸控與字幕」可以切換成右手移動、左手出招，也能放大動作按鈕及劇情字幕。下表是初始配置。遇到對話選項時，輕點回答，或用方向鍵選好再確認。
 
 | 操作 | 手機 | 鍵鼠 | 標準手把 |
 |---|---|---|---|
@@ -74,7 +76,7 @@ Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatab
 
 Run `node tests/portable.mjs` against the production preview to check two separate browser profiles. The test installs an offline copy, downloads JSON files, previews a transfer, checks seven postcard images, opens a second run, restores the original and deletes only the imported test copy. Use `LOGIC_ONLY=1 node tests/parcel-failure.mjs` on the development port to exercise blocked storage and a late quota failure.
 
-For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
+For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active. From v0.8.0 the test also uses an imported copy and verifies that the original journey and its photograph stay intact. Set `PROFILE_COPY=0` to test a primary save alone.
 
 Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`. Run `node tests/porch.mjs` for the lantern interaction and journal after an offline reload.
 
@@ -85,6 +87,8 @@ To check a complete journey in one tab, run `CHECKPOINTS=./test-results/journey 
 Run `CHECKPOINTS=./test-results/journey node tests/concert.mjs` after the complete journey to revisit all seven shrines on foot, decline and accept challenges, test each rematch, then return to the village and play the bells. Use `CHECKPOINTS=./test-results/journey node tests/carillon.mjs` against a production preview for the saved station, touch input, score and offline restart. Use the same checkpoint directory with `node tests/residents.mjs` to verify the camera at the instrument with nearby villagers present. To render the score alone, use `BELLS_ONLY=1 AUDIO_DIR=./test-results/bells node tests/sound.mjs`.
 
 The scenic route starts at the village after returning home. Run `CHECKPOINTS=./test-results/journey node tests/mail.mjs` after `voyage.mjs` to reach all seven tripods on foot, frame the landmarks by touch, collect one reward per site and reload the album. `node tests/finder.mjs` freezes a jump midair, rotates and zooms with browser input, downloads the photo and resumes. `node tests/prints.mjs` checks blocked IndexedDB. `node tests/shutter.mjs` uses only the production UI, checking the JPEG, choosing whether to replace a picture and reopening offline. Set `WEBKIT_BIN` for the WebKit run.
+
+For optional control layouts, use `HANDS=1 LOGIC_ONLY=1 node tests/layout.mjs` to check both stick sides and action sizes, including asymmetric insets. Run `LOGIC_ONLY=1 node tests/stride.mjs` for a second finger on a moving HUD, and `LOGIC_ONLY=1 node tests/captions.mjs` for large subtitles and decision points. Set `RIGHT_STICK=1` with `handling.mjs`, `browser.mjs` or `homecoming.mjs` to change the layout from the title before playing.
 
 Run `node tests/handling.mjs` to drive two simultaneous touch identifiers, hold, drag, cancellation, pause and mouse release through the browser. After the journey test, `CHECKPOINTS=./test-results/journey SHOTS=./test-results/traces node tests/traces.mjs` checks both bare hands and equipped weapons, then crosses wood, snow and sand. `STEPS_ONLY=1 AUDIO_DIR=./test-results/steps node tests/sound.mjs` renders all seven material contacts into one stereo sample. Physical vibration still requires a supported device.
 
