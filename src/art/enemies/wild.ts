@@ -64,18 +64,20 @@ export function owl(r:Rig) {
       b.oval([s*.165,.169,.159],[.602,.505,.449],moss)
       bud(b,[s*.285,.248,.561],.263)
     })
-    r.moves.push(({t,breath,charge,strike,stun,fury,run})=>{
-      wing.rotation.set(-.225*breath-.897*strike-.284*run,s*(.143-.503*strike),
-        s*(.08+.097*sin(t*3)+.819*charge+.499*fury-.32*stun))
+    r.moves.push(({t,breath,gather,charge,strike,follow,stun,fury,run})=>{
+      wing.rotation.set(-.225*breath-1.12*strike-.284*run+.31*follow,s*(.143-.503*strike),
+        s*(.08+.097*sin(t*3)-.21*gather+1.12*charge+.55*fury*(1-stun)-.27*stun+.23*follow))
+      wing.scale.x = 1+.24*fury
       tree.rotation.z = -s*(.08*breath+.418*fury)
       tree.scale.y = .823+.24*fury
     })
   }
-  r.moves.push(({t,breath,step,charge,strike,stun})=>{
-    chest.position.y = 2.04+.067*breath+.2*Math.abs(step)+.391*charge
+  r.moves.push(({t,breath,step,gather,charge,strike,follow,stun})=>{
+    chest.position.y = 2.04+.067*breath+.2*Math.abs(step)+.48*charge+.17*follow
     chest.position.z = .856*strike
     chest.rotation.x = .23*strike-.128*charge
-    head.rotation.set(.193*stun-.173*charge,-.277*step,.186*sin(t*1.98)-.432*charge)
+    head.position.y = 1.223-.26*gather-.27*stun
+    head.rotation.set(.28*stun-.173*charge,-.277*step,.186*sin(t*1.98)-.432*charge+.33*stun)
   })
 }
 
@@ -104,9 +106,9 @@ export function scorpion(r:Rig) {
         b.rock([s*.963,.15,j*.213],[.293,.29,.318],gold)
         b.oval([s*.673,.077,j*.161],[.467,.246,.254],sand,[0,0,s*.514])
       })
-      r.moves.push(({step,strike})=>{
+      r.moves.push(({step,strike,stun})=>{
         const walk = step*s*(j===0?-1:1)
-        foot.position.y = .276*Math.max(walk,0)+.13*strike
+        foot.position.y = .276*Math.max(walk,0)+.13*strike+.11*stun
         foot.rotation.y = .296*s*walk
       })
     }
@@ -121,9 +123,10 @@ export function scorpion(r:Rig) {
     const claw = r.part(arm,[s*.561,0,1.256],b=>{
       stroke(b,[[0,0,0,.246],[-s*.158,.013,.43,.167],[-s*.034,0,.924,0]],clay,gold,1,12)
     })
-    r.moves.push(({t,charge,strike,step,fury})=>{
-      arm.rotation.set(-.122-.126*step*s-.877*charge+.141*strike,s*(.114+.298*charge-.382*strike),s*.245*fury)
-      claw.rotation.y = s*(.136*sin(t*5)-.635*charge+.322*strike)
+    r.moves.push(({t,gather,charge,strike,follow,stun,step,fury})=>{
+      arm.rotation.set(-.122-.126*step*s-.92*charge+.141*strike+.29*stun,
+        s*(.114+.13*fury-.21*gather+.39*charge-.382*strike+.27*follow+.32*stun),s*.245*fury)
+      claw.rotation.y = s*(.136*sin(t*5)-.635*charge+.322*strike-.43*stun)
     })
   }
   const tail = r.part(body,[0,.283,-1.201],b=>{
@@ -147,12 +150,13 @@ export function scorpion(r:Rig) {
       b.pillar([.76*sin(a),.76*cos(a),0],.188,.005,i%2?.41:.716,gold,6,[0,0,-a])
     }
   },true)
-  r.moves.push(({t,breath,step,charge,strike,fury,stun})=>{
+  r.moves.push(({t,breath,step,charge,strike,follow,fury,stun})=>{
     body.position.y = 1.282+.04*breath-.131*strike
     body.position.z = .839*strike-.211*charge
     body.rotation.y = .06*step
-    tail.rotation.set(-.386*charge+.604*strike+.053*breath,.063*step,.172*sin(t*2)+.384*stun)
-    sun.scale.setScalar(.22+.818*fury+.18*charge)
+    tail.rotation.set(-.386*charge+.61*strike+.27*follow+.053*breath,.063*step,
+      .172*sin(t*2)+.66*stun-.26*fury*(1-stun))
+    sun.scale.setScalar((.22+.89*fury+.18*charge)*(1-.92*stun))
     sun.rotation.z = t*1.793
   })
 }

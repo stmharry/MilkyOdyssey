@@ -46,17 +46,18 @@ export function jellyfish(r:Rig) {
       b.pillar([x*.297,-1.817,z*.297],.151,.129,.106,gold)
       for(let i=0;i<3;i++) b.rock([x*.183,-.426-i*.21,z*.183],[.196,.069,.194],i===1?jade:gold)
     })
-    r.moves.push(({t,fury,charge,strike,stun})=>{
-      const wave = .19+.124*sin(t*3+j)+.353*fury+.623*charge-.219*stun
-      tentacle.rotation.set(-z*wave-.981*strike,0,x*wave)
-      tentacle.scale.y = .934+.131*cos(t*3+j)+.297*strike
+    r.moves.push(({t,fury,gather,charge,strike,follow,stun})=>{
+      const wave = .19+.124*sin(t*3+j)+.47*fury*(1-stun)-.25*gather+.72*charge-.219*stun
+      tentacle.rotation.set(-z*wave-.981*strike-.35*follow,0,x*wave)
+      tentacle.scale.y = .934+.131*cos(t*3+j)+.17*strike-.06*follow-.11*stun
     })
   }
-  r.moves.push(({t,breath,step,charge,strike,fury,stun})=>{
-    head.position.y = 2.854+.158*breath+.307*charge-.33*strike-.246*stun
-    head.rotation.set(.142*strike,.13*step,.066*sin(t*1.83))
-    head.scale.y = 1+.045*breath-.125*charge
-    shrine.position.y = 1.197+.385*fury+.162*charge
+  r.moves.push(({t,breath,step,gather,charge,strike,follow,fury,stun})=>{
+    head.position.y = 2.854+.158*breath-.16*gather+.39*charge-.25*strike-.29*stun
+    head.rotation.set(.142*strike,.13*step,.066*sin(t*1.83)-.14*stun)
+    head.scale.x = 1+.14*charge-.11*strike+.09*fury
+    head.scale.y = 1+.045*breath-.18*charge+.08*follow
+    shrine.position.y = 1.197+.385*fury+.21*charge+.25*strike-.18*follow
     shrine.rotation.y = .148*sin(t*3)+1.02*sin(t*.84)*fury
   })
 }
@@ -86,7 +87,7 @@ export function orchid(r:Rig) {
     }
     hoop(b,[0,.369,1.004],.536,.106,gold)
   })
-  r.core(head,[0,-.937,.758],.316)
+  r.core(head,[0,-.937,.885],.316)
   const eye = r.part(head,[0,.369,1.021],b=>{
     b.oval([0,0,0],[.52,.529,.231],0xf5eb8e,undefined,18)
     b.oval([0,0,.153],[.311,.423,.162],pink)
@@ -104,10 +105,13 @@ export function orchid(r:Rig) {
       b.rock([0,1.167,.107],[.129,.235,.074],i%2?jade:rot)
     })
     petal.rotation.order = 'ZXY'
-    r.moves.push(({t,charge,strike,fury,stun})=>{
-      petal.rotation.set(-.417+.195*(i%2)+.12*sin(t*3+i)+.838*charge-.337*strike+.633*fury-.431*stun,
-        .275*fury,-a+.138*sin(t*2))
-      petal.scale.y = .879+.176*fury
+    r.moves.push(({t,gather,charge,strike,follow,fury,stun})=>{
+      // Alternate petals cup the eye while the outer whorl opens.
+      // Keep the bottom petal clear of the gem and ground.
+      const curl = i%2 ? .32*fury-.17*follow : -.34*fury+.22*follow
+      petal.rotation.set(-.417+.195*(i%2)+.12*sin(t*3+i)-.29*gather+(i===5?.42:1.04)*charge-.337*strike
+        +.39*fury+curl-.56*stun,.275*fury,-a+.138*sin(t*2))
+      petal.scale.y = .879+(i===5?.16:.31)*fury-.21*stun
     })
   }
   for(const s of sides) {
@@ -120,14 +124,15 @@ export function orchid(r:Rig) {
           [.167,.251,.146],j%2?gold:pink,[0,0,s*a])
       }
     })
-    r.moves.push(({t,charge,strike})=>{
-      whip.rotation.set(.369*sin(t*2)+.749*strike,-s*.974*strike,s*(.149*sin(t*4)+.739*charge))
+    r.moves.push(({t,charge,strike,follow,stun})=>{
+      whip.rotation.set(.369*sin(t*2)*(1-strike)+.66*strike,-s*(.974*strike+.42*follow),
+        s*(.149*sin(t*4)+.92*charge+.18*strike-.25*stun))
     })
   }
   r.moves.push(({t,step,breath,charge,strike,fury,stun})=>{
     head.position.y = 2.892+.084*breath-.332*charge-.48*strike-.431*stun
     head.position.z = -.42*charge+1.496*strike
-    head.rotation.set(-.328*charge+.394*strike,.163*step,.148*sin(t*2)+.496*fury*sin(t*3))
+    head.rotation.set(-.328*charge+.394*strike,.163*step,.148*sin(t*2)+.496*fury*sin(t*3)*(1-stun)-.44*stun)
     stalk.rotation.x = .109*strike
     stalk.position.y = .223+.091*strike
     eye.scale.y = 1-.685*charge-.808*stun
@@ -178,11 +183,12 @@ export function clock(r:Rig) {
         b.rock([1.909*cos(t),1.909*sin(t),.369],[.138,.138,.101],i%2?jade:gold)
       }
     })
-    r.moves.push(({t,charge,strike,stun,fury})=>{
-      const rot = a+.084*sin(t+j)+fury*.914*sin(t*1.3)+charge*.259
-      const radius = .053+.374*fury+.366*charge-.146*strike
+    r.moves.push(({t,charge,strike,follow,stun,fury})=>{
+      // Wind backwards, ratchet through one tooth, then settle.
+      const rot = a+.084*sin(t+j)+fury*.914*sin(t*1.3)*(1-stun)-charge*.39+strike*.52
+      const radius = .053+(.46*fury+.43*charge+.15*follow)*(1-stun)-.09*strike
       shard.position.set(radius*cos(rot+.442),radius*sin(rot+.442),(.058+.381*fury)*sin(t*3+j))
-      shard.rotation.set(.153*stun,.257*fury*cos(j+t),rot)
+      shard.rotation.set(.153*stun,.31*fury*cos(j+t),rot)
     })
   }
   for(const s of sides) {
@@ -202,18 +208,21 @@ export function clock(r:Rig) {
       b.oval([-s*.388,-.026,.343],[.204,.299,.21],bronze,[0,0,s*.4])
       bud(b,[0,.169,.476],.173)
     })
-    r.moves.push(({t,charge,strike,stun,fury})=>{
-      hand.rotation.z = s*(1.237+.138*sin(t*(s>0?1.6:1))+.489*charge+2.85*strike+fury*2.366*sin(t*2))
-      fist.position.y = -1.269+.195*sin(t*3+s)+1.054*charge-.522*stun
-      fist.position.z = .66+2.256*strike
-      fist.position.x = s*(1.984+.409*fury-.972*strike)
-      fist.rotation.set(-.312-1.583*charge-.829*strike,0,s*(.183+.282*charge))
+    r.moves.push(({t,gather,charge,strike,follow,stun,fury})=>{
+      // Hands lock near twelve before the fists come down.
+      const tick = .138*sin(t*(s>0?1.6:1))+fury*1.52*sin(t*2)
+      hand.rotation.z = s*(1.237+tick*(1-charge)*(1-stun)-1.08*charge+1.71*strike+.82*follow+1.56*stun)
+      fist.position.y = -1.269+.195*sin(t*3+s)-.24*gather+(1.58+.23*s)*charge-.35*strike-.44*stun
+      fist.position.z = .66+2.256*strike+.43*follow
+      fist.position.x = s*(1.984+.48*fury+.42*charge-.972*strike)
+      fist.rotation.set(-.312-1.583*charge-.829*strike+.43*stun,0,s*(.183+.42*charge-.37*stun))
     })
   }
-  r.moves.push(({t,breath,step,charge,strike,stun})=>{
-    dial.position.y = 3.158+.117*breath+.341*charge-.366*stun
-    dial.position.z = -.334*charge+.687*strike
-    dial.rotation.set(-.21*charge+.233*strike,.089*step,.078*sin(t*2))
-    pendulum.rotation.z = .624*sin(t*3.8)*(1-stun)
+  r.moves.push(({t,breath,step,gather,charge,strike,follow,stun})=>{
+    dial.position.y = 3.158+.117*breath-.1*gather+.46*charge-.25*stun
+    dial.position.z = -.42*charge+.687*strike
+    dial.rotation.set(-.21*charge+.233*strike,.089*step,.078*sin(t*2)-.19*stun)
+    pendulum.rotation.z = .624*sin(t*3.8)*(1-stun)*(1-charge)+.92*charge-.71*follow
+    pendulum.scale.y = 1-.18*stun
   })
 }

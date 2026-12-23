@@ -56,12 +56,12 @@ export function scout(r:Rig, region:number) {
     for (const s of sides) stroke(b,[[s*.24,.335,.06,.09],[s*.31,.244,-.45,.095],
       [s*.46,.52,-.81,.01]],scarf,gold,.5)
   })
-  r.moves.push(({t,breath,step,charge,strike,stun,run})=>{
-    trunk.position.y = .79+.026*breath+.116*Math.abs(step)-.185*charge
-    trunk.position.z = .45*strike-.14*charge
-    trunk.rotation.set(.18*run+.23*charge+.38*strike,.19*step,-.08*step)
-    head.rotation.set(-.15*run+.32*stun,-.24*step,.08*sin(t*2)-.21*charge)
-    tail.rotation.set(-.25*run-.64*charge+.38*strike,.34*sin(t*5)+.36*step,0)
+  r.moves.push(({t,breath,step,gather,charge,strike,follow,stun,run})=>{
+    trunk.position.y = .79+.026*breath+.116*Math.abs(step)+.09*gather-.21*charge+.14*strike-.13*follow
+    trunk.position.z = .51*strike-.19*charge
+    trunk.rotation.set(.18*run+.28*charge+.49*strike,.19*step,-.08*step-.19*stun)
+    head.rotation.set(-.15*run+.38*stun-.22*charge,-.24*step,.08*sin(t*2)-.21*charge)
+    tail.rotation.set(-.25*run-.64*charge+.46*strike-.37*follow-.53*stun,.34*sin(t*5)+.36*step,0)
   })
 }
 
@@ -101,15 +101,16 @@ export function brute(r:Rig, region:number) {
       bud(b,[0,-.672,.536],.147)
       for(let j=-1;j<2;j++) b.oval([.189*j,-.955,.439],[.112,.184,.121],ink,undefined,8)
     })
-    r.moves.push(({charge,strike,step,stun})=>{
-      arm.rotation.set(-.23-.31*s*step-2.28*charge-1.16*strike+.22*stun,0,s*(.151+.31*charge))
-      arm.position.z = .39*strike
+    r.moves.push(({charge,strike,follow,step,stun})=>{
+      arm.rotation.set(-.23-.31*s*step-2.38*charge-1.16*strike+.39*follow+.22*stun,
+        0,s*(.151+.41*charge+.29*stun))
+      arm.position.z = .47*strike+.17*follow
     })
   }
-  r.moves.push(({breath,step,charge,strike,stun})=>{
-    body.position.y = 1.16+.038*breath+.063*Math.abs(step)+.076*charge-.168*strike
-    body.rotation.set(-.17*charge+.32*strike,.138*step,-.104*step)
-    head.rotation.x = -.21*charge+.32*stun
+  r.moves.push(({breath,step,gather,charge,strike,follow,stun})=>{
+    body.position.y = 1.16+.038*breath+.063*Math.abs(step)-.14*gather+.14*charge-.18*strike-.09*follow
+    body.rotation.set(-.21*charge+.32*strike,.138*step,-.104*step)
+    head.rotation.set(-.21*charge+.41*stun,0,-.26*stun)
   })
 }
 
@@ -149,22 +150,23 @@ export function caster(r:Rig, region:number) {
       b.oval([s*.21,-.149,.31],[.123,.119,.123],gold)
       hoop(b,[s*.21,-.149,.31],.187,.027,jade)
     })
-    r.moves.push(({t,charge,strike,stun})=>{
-      wing.rotation.y = s*(.5+.46*cos(t*10)-.45*charge+.68*strike)
-      wing.rotation.z = s*(.35*charge-.54*stun)
-      hand.rotation.x = -1.35*charge-.39*strike+.22*sin(t*4)
-      hand.position.x = s*(.359-.38*charge-.271*strike)
+    r.moves.push(({t,gather,charge,strike,follow,stun})=>{
+      wing.rotation.y = s*(.5+.46*cos(t*10)*(1-charge)*(1-stun)+.45*gather-.45*charge+.92*strike)
+      wing.rotation.z = s*(.47*charge-.35*follow-.49*stun)
+      hand.rotation.x = -1.35*charge-.39*strike+.22*sin(t*4)+.63*stun
+      hand.position.x = s*(.359-.38*charge+.21*strike)
     })
   }
   const spark = r.part(cloak,[0,.08,.91],b=>{
     b.rock([0,0,0],[.26,.26,.26],mint,undefined,1)
     hoop(b,[0,0,0],.333,.032,gold)
   },true)
-  r.moves.push(({t,breath,step,run,charge,strike,stun})=>{
-    cloak.position.y = 1.28+.105*breath+.19*charge-.302*stun
-    cloak.rotation.set(.153*run-.22*charge+.32*strike,.09*step,.074*sin(t*3))
-    spark.scale.setScalar(.002+.98*charge)
+  r.moves.push(({t,breath,step,run,gather,charge,strike,follow,stun})=>{
+    cloak.position.y = 1.28+.105*breath-.15*gather+.31*charge-.17*follow-.13*stun
+    cloak.rotation.set(.153*run-.22*charge+.32*strike,.09*step,.074*sin(t*3)+.13*stun)
+    spark.scale.setScalar(.002+.98*charge+.37*strike)
     spark.rotation.y = t*7
+    spark.position.y = .08+.23*charge
     spark.position.z = .91+strike
   })
 }

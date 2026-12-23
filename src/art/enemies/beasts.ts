@@ -17,11 +17,15 @@ function paws(r:Rig, coat:number, hoof=false) {
         for(let j=-1;j<=1;j++) b.oval([.281*j,-1.418,.537-.074*j*j],[.152,.19,.317],ivory)
       }
     })
-    r.moves.push(({step,charge,strike})=>{
-      const phase = step*s*front, reach = front>0 ? strike : 0
-      foot.position.y = 1.62+.41*Math.max(0,phase)+(front>0?.77*charge+.16*reach:0)
-      foot.position.z = front*.81+.44*phase+.17*charge+.96*reach
-      foot.rotation.x = -.125*phase-(front>0?.57*charge+.19*reach:0)
+    r.moves.push(({step,charge,strike,follow})=>{
+      const phase = step*s*front
+      // The yak braces to drive its horns forward. Only the bell beast rears.
+      const lift = front>0 && !hoof ? charge : 0
+      const reach = front>0 ? strike : 0
+      foot.position.y = 1.62+.41*Math.max(0,phase)+.87*lift
+      foot.position.z = front*.81+.44*phase+.17*lift+.81*reach
+      foot.position.x = s*(front>0?1.06+.17*charge+.11*follow:.93)
+      foot.rotation.x = -.125*phase-.59*lift
     })
   }
 }
@@ -101,19 +105,21 @@ export function bellBeast(r:Rig) {
       stroke(b,[[-s*.55,-.504,.872,.067],[s*.274,-.586,.778,.054],
         [s*.754,-.291,.662,.039],[s*.66,-.094,.621,.021],[s*.537,-.167,.62,.009]],gold,ivory)
     })
-    r.moves.push(({t,fury,charge,strike})=>{
-      fin.rotation.z = s*(.094*sin(t*4)+.29*charge-.26*strike)
-      fin.scale.x = .74+fury*.75
+    r.moves.push(({t,fury,charge,strike,stun})=>{
+      fin.rotation.z = s*(.094*sin(t*4)+.46*charge-.26*strike-.68*stun)
+      fin.scale.x = .74+fury*.88
       fin.scale.y = .79+fury*.52
     })
   }
-  r.moves.push(({t,step,breath,charge,strike,stun,fury})=>{
-    back.position.set(0,1.914+.065*breath+.117*Math.abs(step)+.255*charge-.29*strike,-.18+.67*strike-.26*charge)
-    back.rotation.set(-.176*charge+.203*strike,.086*step,-.076*step)
-    bell.rotation.set(.062*breath+.285*charge-.46*strike+.2*stun,.04*sin(t*2),.137*step+.178*fury*sin(t*5))
-    bell.position.y = .71+.229*fury
-    face.rotation.set(-.093*stun-.295*charge-.095*strike,-.113*step,.048*breath)
-    jaw.rotation.x = .05+.062*breath+.5*charge+.21*strike+.29*stun
+  r.moves.push(({t,step,breath,gather,charge,strike,follow,stun,fury})=>{
+    back.position.set(0,1.914+.065*breath+.117*Math.abs(step)-.21*gather+.38*charge-.29*strike-.22*stun,
+      -.18+.67*strike-.32*charge)
+    back.rotation.set(-.24*charge+.203*strike,.086*step,-.076*step)
+    bell.rotation.set(.062*breath+.285*charge-.54*strike+.41*follow+.2*stun,
+      .04*sin(t*2),.137*step+.178*fury*sin(t*5)-.25*stun)
+    bell.position.y = .71+.229*fury+.14*follow
+    face.rotation.set(-.093*stun-.295*charge-.095*strike,-.113*step,.048*breath+.23*stun)
+    jaw.rotation.x = .05+.062*breath+.56*charge+.21*strike+.12*stun
   })
 }
 
@@ -164,16 +170,16 @@ export function yak(r:Rig) {
       hoop(b,[s*.631,-.368,-.214],.21,.052,gold)
       b.rock([s*.631,-.657,-.209],[.136,.227,.165],jade)
     })
-    r.moves.push(({fury,charge,stun})=>{
-      horn.rotation.set(.74*charge-.37*fury,0,s*(.145*fury-.29*stun))
-      horn.scale.setScalar(1+.197*fury)
+    r.moves.push(({fury,charge,follow,stun})=>{
+      horn.rotation.set(.74*charge-.37*fury+.24*follow,0,-s*(.24*fury+.32*stun))
+      horn.scale.setScalar(1+.22*fury)
     })
   }
-  r.moves.push(({breath,step,charge,strike,stun,fury})=>{
-    back.position.y = 2.12+.089*breath+.121*Math.abs(step)-.217*charge+.096*strike
+  r.moves.push(({breath,step,gather,charge,strike,follow,stun,fury})=>{
+    back.position.y = 2.12+.089*breath+.121*Math.abs(step)+.14*gather-.27*charge+.17*strike-.24*stun
     back.position.z = -.25-.33*charge+.86*strike
     back.rotation.set(.123*charge-.151*strike,.113*step,.058*step)
-    face.rotation.set(.557*charge-.294*strike+.227*stun,-.15*step,.059*breath)
+    face.rotation.set(.557*charge-.37*strike+.22*follow+.29*stun,-.15*step,.059*breath-.22*stun)
     peak.scale.y = .829+.411*fury+.128*charge
     peak.position.y = 1.164+.149*fury
   })

@@ -10,7 +10,7 @@ export class Warning {
   private rows=9
   private sides=48
   private progress={value:0}
-  private side={value:0}
+  private borders={value:0}
   constructor(){
     const geometry=new T.BufferGeometry(),uv:number[]=[],idx:number[]=[]
     const columns=this.sides+1
@@ -23,7 +23,7 @@ export class Warning {
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setIndex(idx)
     const mat=new T.ShaderMaterial({
-      uniforms:{warn:this.progress,borders:this.side},
+      uniforms:{warn:this.progress,borders:this.borders},
       transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
       vertexShader:`varying vec2 local;
         void main(){local=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -31,15 +31,26 @@ export class Warning {
         varying vec2 local;
         uniform float warn,borders;
         void main(){
-          float d=min(local.y,1.-local.y);
-          if(borders>.5)d=min(min(local.x,1.-local.x),d);
-          float rim=1.-smoothstep(.005,.024,d);
-          float stripe=1.-smoothstep(.013,.036,abs(local.y-warn));
-          float warnLight=smoothstep(.69,1.,warn);
-          vec3 warm=mix(vec3(.98,.24,.13),vec3(1.,.69,.19),stripe);
-          warm=mix(warm,vec3(1.,.95,.69),rim*.95+warnLight*.19);
-          float alpha=.19+.36*warnLight+.595*rim+.45*stripe;
-          gl_FragColor=vec4(warm,alpha);
+          // Measure the inset in screen pixels. A bright lip with a dark
+          // inner edge stays distinct on both gold inlay and dark ground.
+          vec2 px=clamp(fwidth(local),vec2(.002),vec2(.04));
+          vec2 edge=min(local,1.-local)/px;
+          float d=borders>.5?min(edge.x,edge.y):edge.y;
+          float rim=1.-smoothstep(1.,2.25,d);
+          float keyline=1.-smoothstep(2.5,4.,d);
+          // Bend only the moving front into an arrow on lanes. The
+          // silhouette and both endpoints of the sweep stay fixed.
+          float bend=borders>1.5?.29*warn*(1.-warn)*abs(2.*local.x-1.):0.;
+          float front=(local.y+bend-warn)/px.y;
+          float stripe=1.-smoothstep(1.,2.8,abs(front));
+          float swept=1.-smoothstep(-1.,1.,front);
+          float imminent=smoothstep(.72,.98,warn);
+          vec3 warm=mix(vec3(.91,.075,.095),vec3(1.,.21,.08),swept);
+          warm=mix(warm,vec3(1.,.71,.22),stripe);
+          warm=mix(warm,vec3(.55,.035,.06),keyline);
+          warm=mix(warm,vec3(1.,.84,.54),rim);
+          float fill=.29+.09*swept+.16*imminent;
+          gl_FragColor=vec4(warm,max(fill+.38*stripe,.76*keyline+.21*rim));
         }`,
     })
     mat.forceSinglePass=true
@@ -52,7 +63,7 @@ export class Warning {
     const {strike:s,yaw,origin:o}=zone
     const position=this.mesh.geometry.attributes.position
     const lane=s.shape==='lane',cone=s.shape==='cone'
-    this.side.value=+(lane||cone)
+    this.borders.value=lane?2:cone?1:0
     this.progress.value=0
     const a=Math.cos(yaw),b=Math.sin(yaw)
     for(let j=0;j<=this.rows;j++)for(let i=0;i<=this.sides;i++){
