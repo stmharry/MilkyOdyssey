@@ -26,12 +26,39 @@ function undress(role:Role,mesh:T.SkinnedMesh) {
     if(ranges.some(([lo,hi])=>a>=lo&&a<hi))continue
     keep.push(a,b,c)
   }
-  if(role==='dog')g.getAttribute('mark').array.fill(1)
+  if(role==='dog'&&g.hasAttribute('mark'))g.getAttribute('mark').array.fill(1)
   g.setIndex(keep)
   g.setDrawRange(0,keep.length)
   return (stop-keep.length)/3
 }
-export function studio(clean=false){
+// Keep appendages in their own cell. A fish tail sweeps sideways as the
+// root turns. A static bounding sphere gives a poor estimate of its extent.
+// Measure the current skin including only the indices actually drawn.
+function fitStudy(root:T.Object3D,c:T.PerspectiveCamera,w=width,h=height,match=false){
+  root.updateMatrixWorld()
+  c.updateMatrixWorld()
+  let left=1,right=-1,up=-1,down=1
+  const p=new T.Vector3()
+  root.traverseVisible(o=>{
+    if(!(o instanceof T.Mesh))return
+    const geo:T.BufferGeometry=o.geometry
+    const {start,count}=geo.drawRange
+    const ids=geo.index?.array.subarray(start,start+count)
+    const include=(i:number)=>{
+      o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).project(c)
+      left=Math.min(left,p.x);right=Math.max(right,p.x)
+      down=Math.min(down,p.y);up=Math.max(up,p.y)
+    }
+    if(ids)for(const i of new Set(ids))include(i)
+    else for(let i=0;i<geo.attributes.position.count;i++)include(i)
+  })
+  const span=Math.max(right-left,up-down)
+  const zoom=match?1.88/span:Math.min(1,1.86/span)
+  const shift=(min:number,max:number)=>match||max*zoom>.93||min*zoom<-.93?(min+max)*zoom*.5:0
+  c.zoom=zoom
+  c.setViewOffset(w,h,w*shift(left,right)*.5,-h*shift(down,up)*.5,w,h)
+}
+export function studio(clean=false,compact=false){
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false})
   renderer.outputColorSpace=T.SRGBColorSpace
   renderer.setSize(width*4,height*2)
@@ -49,6 +76,7 @@ export function studio(clean=false){
   renderer.setScissorTest(true)
   return function sheet(role:Role) {
     const model=actor(role)
+    model.detail?.(compact)
     const name=names[role]
     scene.add(model.root)
     let vertices=0,triangles=0,bones=0,removed=0
@@ -65,6 +93,10 @@ export function studio(clean=false){
     renderer.info.reset()
     function pose(index:number,angle:number,action:Pose={},steps=0,distance=4.37,tilt=.105){
       for(let i=0;i<steps;i++)model.animate(1/60,action)
+      if(!index){
+        const lid=model.root.getObjectByName('blink.1'),other=model.root.getObjectByName('blink.-1')
+        if(lid&&other)for(let n=0;n<11&&Math.max(lid.scale.y,other.scale.y)<.78;n++)model.animate(1/60,action)
+      }
       // Leave room above swept ears and around the timepiece. The last
       // cell always retains the fixed physical chase-camera scale.
       if(role==='rabbit'&&index<6)distance*=1.122
@@ -75,9 +107,12 @@ export function studio(clean=false){
       renderer.setScissor(x,y,width,height)
       renderer.setClearColor(index%2?0x496166:0x374f56)
       renderer.clear()
+      camera.zoom=1
+      camera.clearViewOffset()
       camera.position.set(0,1.152+tilt*distance,distance)
       camera.lookAt(0,1.152,0)
       model.root.rotation.y=angle
+      if(index!==7)fitStudy(model.root,camera)
       renderer.render(scene,camera)
     }
     pose(0,0,{},26)
@@ -109,16 +144,31 @@ export function studyCamera() {
   const key=new T.DirectionalLight(0xfffbec,1.03)
   key.position.set(-4,7,9)
   scene.add(sun,sky,key)
-  return function frame(id:'frog'|'powder',view:string){
-    const a=new Hero(id==='powder')
+  return function frame(id:Role,view:string,compact=false){
+    const a=actor(id)
+    a.detail?.(compact)
     scene.add(a.root)
     const pose:Pose={stance:view==='think'?'ponder':id==='powder'?'proud':'walk'}
     for(let i=0;i<54;i++)a.animate(1/60,pose)
     a.root.rotation.y=view==='front'?0:view==='profile'?-Math.PI/2:view==='back'?Math.PI:view==='think'?-.54:id==='powder'?-.621:-.926
     c.position.set(0,view==='back'?1.93:id==='powder'?1.82:1.52,7.94)
     c.lookAt(0,1.148,0)
+    c.zoom=1
+    c.clearViewOffset()
+    const pair=id==='egg'||id==='dog'
+    if(pair){
+      const w=id==='dog'?424:420,h=id==='dog'?472:384
+      r.setSize(w,h)
+      r.setClearColor(0xfffefd,1)
+      a.root.rotation.y=id==='egg'?0:-.734
+      c.position.set(0,1.394,9.87)
+      c.lookAt(0,1,0)
+      c.aspect=w/h
+      c.updateProjectionMatrix()
+      fitStudy(a.root,c,w,h,true)
+    }
     r.render(scene,c)
-    scene.remove(a.root)
+    disposeTree(a.root)
     return r.domElement.toDataURL('image/png').split(',')[1]
   }
 }
