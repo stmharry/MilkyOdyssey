@@ -20,6 +20,7 @@ import { el } from '../ui/shell.ts'
 
 export type Goal=[label:string,id?:string,invite?:Role]
 export interface Story {
+  arrival?:()=>import('./director.ts').Stage
   objective():Goal|undefined
   coda?:()=>Goal|undefined
   step?:(dt:number)=>void
@@ -130,6 +131,7 @@ export class Expedition extends Locality {
   update(){this.refresh();this.g.status();this.g.save()}
   arrive(){
     const door=this.get(this.ch.start)
+    this.g.director.stage=this.story.arrival?.()
     this.g.director.begin(door.root,this.ch.intro,()=>this.update(),1.4)
   }
   private offer(){

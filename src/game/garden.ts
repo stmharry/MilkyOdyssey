@@ -81,7 +81,7 @@ export class Garden {
       if(!this.sound)g.audio.ring(this.pour)
       this.pour=-1
       this.water.root.visible=false
-      g.ui.toast(ending?'七碗花都開了　·　去聽竹筒的聲音':'花開了　·　村莊每五分鐘多一枚蛙幣',3600)
+      g.ui.toast(ending?'七碗花都開了　·　去聽竹筒唱歌':'開花了　·　村莊每五分鐘多賺一枚蛙幣',3600)
     }
     if(this.chorus!==-1)this.g.book.find('garden/eighth')
     this.chorus=-1
@@ -102,13 +102,13 @@ export class Garden {
       g.audio.ring(i)
     }else if(!ripe(s,i)){
       const count=this.dew[i]
-      const text=s.visits.includes(i)?'在'+regions[i]+'收集八枚晨露。碗邊已經亮起了'+count+'顆。':
-        '舊飯碗上刻著「'+regions[i]+'」。要等那裡的八枚晨露，一起醒來。'
+      const text=s.visits.includes(i)?'到'+regions[i]+'找八枚晨露。碗邊已經亮了'+count+'顆。':
+        '碗上刻著「'+regions[i]+'」。去那裡收集八枚晨露。旁邊還刻了「別加湯」。'
       message=tell(name+'　·　'+count+' / 8',text)
     }else{
-      message=tell(name+'　·　'+regions[i],'八枚晨露在碗邊打轉。奶蛋的小字寫著「吃飽，就會開花」。')
+      message=tell(name+'　·　'+regions[i],'八枚晨露齊了。奶蛋寫著「倒進碗裡」。底下補了一行「有土那碗」。')
       message.choices=[
-        {label:'把晨露倒進碗裡',onChoose:()=>{
+        {label:'把晨露倒進土裡',onChoose:()=>{
           if(!water(s,i))return
           this.pour=i;this.start=g.elapsed;this.sound=false
           focus.add(this.water.root)
@@ -119,7 +119,7 @@ export class Garden {
           // following close-up. Reopening the note never pays twice.
           g.save()
         },reply:[tell(name+'　·　碗底的字',note,.113)]},
-        {label:'等大家來了再澆',reply:[]},
+        {label:'等大家到齊再澆',reply:[]},
       ]
     }
     g.director.begin(focus,[message],()=>this.finish())
@@ -130,16 +130,16 @@ export class Garden {
     const pages:Line[]=[]
     if(this.bouquet===7){
       this.chorus=g.elapsed;this.note=0
-      pages.push({...prose('第八只碗','竹筒低下頭，七只碗依次應了一聲。水裡多了一只小碗，跟著亮了。'),
+      pages.push({...prose('第八個碗','竹筒一倒，七個碗輪流響。水裡又亮了一個小碗。'),
         insert:[6.24,5.62,1.61,-1.74,1.11,.24,48],detail:[3.95,.17,.23,.45]})
-      this.thanks={...prose('奶蛋的字','「這只給你。花吃飽了，你呢？」','prop'),
+      this.thanks={...prose('奶蛋的字','「這碗裝飯。土在另外七碗。」','prop'),
         insert:[2.47,1.888,-.402,.284,.455,-.319,29],detail:[.814,.55,.384,.69]}
       pages.push(this.thanks)
     }else{
-      pages.push(tell('奶蛋的澆水簿　·　'+this.bouquet+' / 7','一碗土要吃八滴。記得用同一個地方的晨露，不然花會認錯家。'))
+      pages.push(tell('奶蛋的澆水簿　·　'+this.bouquet+' / 7','每碗要八枚晨露。看碗上的地名去找，別混著倒。'))
       const i=this.points.findIndex((_,j)=>ripe(g.saveData,j))
-      pages.push(i<0?tell('算式','七乘八，等於很多。下方有一枚端正的橢圓形印章。'):
-        tell('小字','找亮起來的'+seeds[i].name+'。花開以後，食堂會把賣花的蛙幣送到白河重建。'))
+      pages.push(i<0?tell('算式','七乘八等於五十六。底下有五十六個小蛋印。'):
+        tell('小字','去澆發亮的'+seeds[i].name+'。花一開，食堂就幫忙賣。蛙幣到「白河重建」領。'))
     }
     g.director.begin(this.spout.root,pages,()=>this.finish())
   }

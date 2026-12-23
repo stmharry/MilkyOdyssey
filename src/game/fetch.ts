@@ -62,7 +62,7 @@ export class Fetch {
   hint(){
     if(!this.aiming){this.g.ui.toast(this.village.objective.label);return}
     const open=flowerbeds.findIndex(b=>!this.book.data.found.includes(b.id))
-    this.g.ui.toast(['前面白雛菊，輕點一下就好。','朝右邊的粉秋英，蓄到一半。','左邊的黃金菊，蓄滿再丟。'][open]??'汪。')
+    this.g.ui.toast(['瞄準正前方的白雛菊，輕點攻擊鍵。','瞄準右邊的粉秋英，蓄力到一半放開。','瞄準左邊的黃金菊，蓄滿再放開。'][open]??'汪。')
   }
   get power(){return this.aiming?this.hold/throwTime:0}
   private get paired(){return this.g.party.leadId==='frog'&&this.g.party.buddyId==='dog'}
@@ -106,35 +106,35 @@ export class Fetch {
       case 'wind':case 'out':return {label:'換你去撿　靠近紅緞帶',point}
       case 'carry':return {label:'把樹枝帶回奶狗身邊',point}
       case 'ready':return {label:'轉向瞄準　輕點近投　長按丟遠'}
-      case 'throw':case 'chase':return {label:'奶狗出發了'}
+      case 'throw':case 'chase':return {label:'奶狗出發了　嘴也張好了'}
       case 'back':case 'give':return {label:'在樹樁邊等奶狗',point}
     }
   }
   journal(){
     const b=this.book
-    const next=b.has('fetch')?'牠回頭的時候，我還在。':b.has('twigBack')?
-      '樹枝撿回來了。牠把前腳搭在我手上，這次輪到我丟。':'奶狗把第四封信放在風起坡西南的樹樁上。請牠同行嗅跡。再嗅一次可找寶物。'
+    const next=b.has('fetch')?'牠回頭看，我還站在原地。右腳麻了。左腳也是。':b.has('twigBack')?
+      '樹枝撿回來了。奶狗把前腳放在我手上。換我丟。應該是丟樹枝。':'奶狗的第四封信在風起坡西南的樹樁上。帶牠同行，用嗅跡找信。再嗅一次找寶物。'
     return `<div class="record"><h3>再丟一次　·　${this.petals} / 3</h3><p>${next}</p>
-      <p class="dim">奶蛙領隊，奶狗同行。轉動視角，點一下攻擊鍵丟近，按久一點丟遠。對準花叢，看看牠會帶回什麼。</p>
+      <p class="dim">奶蛙領隊，奶狗同行。轉動視角瞄準花叢。輕點攻擊鍵丟近，長按再放開丟遠。</p>
       <p>${flowerbeds.map(f=>(b.data.found.includes(f.id)?'✿ ':'◇ ')+f.name).join('　')}</p></div>`
   }
   offer(){
     const g=this.g
     if(this.active){this.leave();return}
     if(g.fight.activeFight||g.party.fusion.active||g.party.powers.moving){
-      g.ui.toast('先喘口氣。奶狗會在這裡等你。');return
+      g.ui.toast('先忙完再來。奶狗還在笑。');return
     }
     if(this.book.has('twigBack')&&this.paired){this.play();return}
     const first=!this.book.has('twigBack')
     let accept=false
-    const ask:Line={...line('dog','汪？'),choices:[
-      {label:this.paired?'換我去撿。':'奶蛙領隊，和奶狗玩',reply:first?[line('frog','你站在這裡。換我去撿。')]:[],onChoose:()=>accept=true},
-      {label:'先坐一會兒。',reply:[prose('風起坡','兩杯茶都涼了。奶狗換了一個方向，繼續笑。','far')]},
+    const ask:Line={...line('dog','汪？汪？'),choices:[
+      {label:this.paired?'你丟，我撿。':'換奶蛙領隊，跟奶狗玩',reply:first?[line('frog','你站這裡丟。我去撿。我可以用手吧？')]:[],onChoose:()=>accept=true},
+      {label:'先坐著喝茶。',reply:[prose('風起坡','兩杯茶都涼了。奶狗笑了半天，轉過去，又笑了半天。','far')]},
     ]}
     this.show(false,first?[
-      prose('風起坡　｜　第四封信','樹樁上放著兩杯茶。奶狗把一根繫了紅緞帶的樹枝叼給你。','far'),
-      prose('收件人　奶蛙','兩個小小的齒印。你認得這兩個字。「別走。」','prop'),
-      line('frog','你上次沒去撿，是怕回來找不到我。'),ask,
+      prose('風起坡　｜　第四封信','樹樁上兩杯茶。奶狗叼來一根綁紅緞帶的樹枝，濕的那頭給你。','far'),
+      prose('收件人　奶蛙','樹枝上兩個齒印。第一個是「別」，第二個是「走」。','prop'),
+      line('frog','上次怕撿回來我就不見了喔？那你顧我。'),ask,
     ]:[ask],()=>{if(accept)this.play()})
   }
   private show(ending:boolean,lines:Line[],done:()=>void,gift=false){
@@ -205,7 +205,7 @@ export class Fetch {
   private leave(){
     this.dismiss()
     this.g.party.place()
-    this.g.ui.toast('樹枝留在樹樁上。')
+    this.g.ui.toast('樹枝放回樹樁了。濕的那頭朝外。')
     this.updateGoal()
   }
   private change(to:Phase){
@@ -325,7 +325,7 @@ export class Fetch {
       const coins=(first?36:0)+(bed&&this.book.find(bed.id,9)?9:0)
       if(first){this.book.mark('fetch');this.book.data.coins+=36;g.party.gain(4,'dog')}
       if(final)g.party.gain(2,'dog')
-      const text=bed?bed.name+'　'+this.petals+' / 3':'牠把信送到了。'
+      const text=bed?bed.name+'　'+this.petals+' / 3':'信送到了。手也濕了。'
       g.ui.toast(text+(coins?'　＋'+coins+' 蛙幣':''),2200)
       g.audio.play(final?'win':coins?'quest':'chuckle')
       g.save()
@@ -335,20 +335,20 @@ export class Fetch {
     }
     let again=false
     const lines:Line[]=final?[
-      prose('三種花','這次，奶狗帶回來的樹枝開了花。','far'),
-      prose('署名　奶狗','白雛菊、粉秋英、黃金菊。每一枝都咬了兩下。','prop'),
-      line('frog','我把花插在杯子裡。'),
-      line('dog','汪。'),
-      line('frog','好。插在我那杯。'),
+      prose('三種花','奶狗叼回那根樹枝。這次上面長了三種花。','far'),
+      prose('署名　奶狗','白雛菊、粉秋英、黃金菊。各有兩個牙印，咬得很整齊。','prop'),
+      line('frog','花插你那杯喔。我這杯有你的口水。'),
+      line('dog','汪哈哈哈哈！'),
+      line('frog','兩杯都有喔？好啦，插我的。'),
     ]:[
-      prose('風起坡','跑到一半，奶狗回頭看了你一眼。','far'),
-      line('frog','你看。我還在。'),line('dog','汪。'),
-      prose('第四封信','兩個齒印旁邊，又多了三個。這回寫的是「再一次」。','prop'),
-      line('frog','那，明天還在這裡。'),
+      prose('風起坡','奶狗跑到一半，回頭看你還在不在。','far'),
+      line('frog','我真的沒走。腳麻了。'),line('dog','汪哈哈哈哈哈！'),
+      prose('第四封信','「別走」旁邊多了三個齒印。「再一次」。','prop'),
+      line('frog','明天也在這裡喔。我帶椅子。'),
     ]
-    lines.push({...line('dog','汪？'),choices:[
-      {label:'再丟一次。',reply:[],onChoose:()=>again=true},
-      {label:'明天見。',reply:[]},
+    lines.push({...line('dog','汪！汪？'),choices:[
+      {label:'現在再丟一次',reply:[],onChoose:()=>again=true},
+      {label:'明天再來',reply:[]},
     ]})
     this.show(true,lines,()=>{collect();if(again)this.play()},final)
   }

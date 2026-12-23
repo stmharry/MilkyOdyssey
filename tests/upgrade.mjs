@@ -151,18 +151,28 @@ try{
     assert.ok((await page.locator('.begin').textContent()).includes('繼續'))
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
   }
-  async function resume(){
+  // The first version with achievements derives four legacy stamps from
+  // this particular fixture. All original discoveries stay in order.
+  async function resume(version=to.version){
     await page.locator('.begin').tap()
     await page.locator('#hud [data-do=menu]').tap()
     const state=await save()
     for(const field of Object.keys(record)){
-      if(field!=='schema'&&field!=='settings')assert.deepEqual(state[field],record[field],field)
+      const [major,minor,patch]=version.split('.').map(Number)
+      if(field==='found'&&(major>0||minor>9||minor===9&&patch>=3)){
+        const stamps=[]
+        if(record.flags.includes('r4/post'))stamps.push('award/field-mail')
+        if(family)stamps.push('award/home-scent')
+        if(record.flags.includes('allLights'))stamps.push('award/home-supper')
+        if(record.flags.includes('r6/meal'))stamps.push('award/home-seat')
+        assert.deepEqual(state.found,[...record.found,...stamps])
+      }else if(field!=='schema'&&field!=='settings')assert.deepEqual(state[field],record[field],field)
     }
     for(const [name,v] of Object.entries(record.settings))assert.equal(state.settings[name],v)
   }
   await page.goto('http://localhost:4182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
   await loaded(from.version)
-  await resume()
+  await resume(from.version)
   const album=()=>page.evaluate(async()=>{
     const db=await new Promise((resolve,reject)=>{
       const open=indexedDB.open('milky-odyssey:postcards',1)

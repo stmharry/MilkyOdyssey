@@ -82,8 +82,8 @@ export const region:Region={
     [-24,-12,'棘花園'],[-7,-22,'噬夢火山口'],[-26,-31,'燼風隘口']],
   climate:{
     top:0x392457,sky:0xc35676,haze:0xffbd79,sun:0xffc070,
-    zenith:0xb0bfff,bounce:0xe48ba4,intensity:3.82,ambient:1.83,fog:0xc37b8a,
-    stone:0x655673,high:0x855579,low:0x392947,grass:0x764262,grassTip:0xd47375,road:0xe49868,
+    zenith:0xb0bfff,bounce:0xe48ba4,intensity:3.82,ambient:1.83,fog:0xa3607c,
+    stone:0x4e4967,high:0x855579,low:0x392947,grass:0x58385c,grassTip:0xca706e,road:0xe49868,
     water:0x841634,foam:0xff9888,cloud:0xffb68d,snowline:48,
   },
 }

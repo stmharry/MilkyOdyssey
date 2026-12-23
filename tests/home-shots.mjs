@@ -14,7 +14,8 @@ await withGame(async page=>{
     g.command('begin')
     const camera=g.display.camera
     const failed=[],results=[]
-    for(const {point,home:{role}} of w.homes){
+    for(const resident of w.homes){
+      const {point,home:{role}}=resident
       const center=point.root.position,eyes=point.height
       const crown=({egg:.51,dog:.60,rooster:.66,fish:.61,sigma:.68,trickster:.61,veil:.196,mouse:.723,little:.53,bean:.57,powder:.67,cat:.63,rabbit:1.037,soy:.65,tea:.67,bottle:.64})[role]
       let shots=0,top=-9,bottom=9,nearest=20
@@ -28,8 +29,16 @@ await withGame(async page=>{
         g.command('interact')
         frameLogic(205)
         g.director.frame(.1)
-        const screen=y=>center.clone().setY(center.y+y).project(camera).y
-        const t=screen(eyes+crown),b=screen(eyes-.18),n=camera.position.distanceTo(center.clone().setY(center.y+eyes))
+        resident.animate(g,g.elapsed,.1,true)
+        const body=resident.actor?.root
+        if(!body?.visible||g.director.current?.actor!==role)throw Error('Missing speaker '+role)
+        // point.height is already in world metres. Only the offsets
+        // from the conversation anchor are measured in rig space.
+        const anchor=body.getWorldPosition(center.clone())
+        anchor.y+=eyes
+        const scale=body.getWorldScale(center.clone()).y
+        const screen=offset=>anchor.clone().setY(anchor.y+offset*scale).project(camera).y
+        const t=screen(crown),b=screen(-.18),n=camera.position.distanceTo(anchor)
         if(t>.87||b<-.29)failed.push([role,i,+t.toFixed(2),+b.toFixed(2),+n.toFixed(2)])
         shots++;top=Math.max(t,top);bottom=Math.min(b,bottom);nearest=Math.min(n,nearest)
         g.director.skip()

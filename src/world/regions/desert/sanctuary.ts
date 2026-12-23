@@ -5,7 +5,7 @@ import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { ashlar, spall } from './stone.ts'
 import { erode } from './erosion.ts'
-import { causeway } from './causeway.ts'
+import { causeway, sunSeal } from './causeway.ts'
 
 const chalk=0xffdc9b,clay=0xc27242,bronze=0x793e32,tile=0x174459,jade=0x169591,gold=0xffb838
 const stones=[0xd88b53,0xc47746,0xf2bb76,0xe1a05e]
@@ -230,6 +230,7 @@ export function sanctuary(land:Land,walls:Wall[]){
 
   // Each shaft has a chipped spiral fracture or a lotus capital. Alternating
   // concave ribs pick up grazing light on the walk down from the gate.
+  const shafts:{first:number,end:number,y:number}[]=[]
   function column(x:number,z:number,h:number,r:number,whole=false){
     const y=land.ground(x,z),phase=rng(0,TAU)
     // Octagonal, sand-buried plinth, then a turned torus and a blue cuff.
@@ -251,7 +252,7 @@ export function sanctuary(land:Land,walls:Wall[]){
       [1.13,.99,0xffce75],[1.21,.99,chalk],[1.21+(lip-1.21)*.38,.94,0xeaac67],
       [lip-.11,.92,0xffda95],[lip,.9,whole?bronze:0xffe6ac],
     ]
-    const sides=16
+    const sides=16,first=b.positions.length/3
     b.rings(rows.length-1,sides,(v,_,a)=>{
       const j=Math.round(v*(rows.length-1)),[height,radius]=rows[j]
       const reed=cos(8*a),d=r*radius*(1+.083*reed)
@@ -261,6 +262,9 @@ export function sanctuary(land:Land,walls:Wall[]){
       return [x+(d-chip)*sin(a),y+height+point+crack,z+(d-chip)*cos(a)]
     },(_,yy,__,v,u)=>tint(rows[Math.round(v*(rows.length-1))][2],
       .81+.24*cos(u*TAU*8)+.09*sin(yy+phase+u*TAU*3)))
+    // Each rib carries a strip of glazed reed in its recess. Store the
+    // distance to the nearest ridge, and height above the base in metres.
+    shafts.push({first,end:b.positions.length/3,y})
     if(whole){
       b.stack(x,z,[[y+h-.54,.97*r,tile],[y+h-.43,1.11*r,gold],[y+h-.35,r,tile],
         [y+h+.14,r*1.49,jade],[y+h+.19,r*1.51,gold],[y+h+.33,r*1.41,tile]],16)
@@ -392,8 +396,18 @@ export function sanctuary(land:Land,walls:Wall[]){
       walls.push({x:u,y:y+h/2-.82,z:v,width:1.24,height:h,depth:1.12,yaw})
     }
   }
+  sunSeal(b)
   const masonry=assemble({shape:b})
-  masonry.root.traverse(o=>{if(o instanceof T.Mesh)erode(o.material,true)})
+  const reeds=new Float32Array(b.positions.length/3*2)
+  for(const {first,end,y} of shafts)for(let i=first;i<end;i++){
+    reeds[i*2]=(i-first)%2
+    reeds[i*2+1]=b.positions[i*3+1]-y
+  }
+  masonry.root.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    o.geometry.setAttribute('reed',new T.BufferAttribute(reeds,2))
+    erode(o.material,true,true)
+  })
   props.push(masonry)
   return props
 }

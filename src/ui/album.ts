@@ -6,6 +6,15 @@ import { el, round } from './shell.ts'
 import { icon } from './icons.ts'
 import './album.css'
 
+const questions:Record<Role,string>={
+  frog:'吐司要切嗎？',egg:'可以換班了嗎？',dog:'這次忍得住嗎？',
+  rooster:'在等誰？',fish:'水溫怎樣？',sigma:'需要幫忙嗎？',
+  trickster:'頭上那根是？',veil:'帽子合頭嗎？',mouse:'所以多少錢？',
+  little:'怎麼不走了？',bean:'跑這麼快幹嘛？',powder:'有聽到嗎？',
+  cat:'杯子呢？',rabbit:'誰去開門？',soy:'還好嗎？',
+  tea:'誰排第一個？',bottle:'脈搏怎麼樣？',
+}
+
 export class Album {
   studio?:Studio
   role:Role='frog'
@@ -38,7 +47,7 @@ export class Album {
         <h3>${icon('skill')} ${trait.skill}</h3>
         <p>${trait.use}</p>
         <p class="bio">${trait.about}</p>
-        ${stars>=2?`<blockquote>「${trait.remark}」</blockquote>`:`<p class="dim">羈絆達兩顆心，聽聽${names[role]}的心裡話。</p>`}
+        ${stars>=2?`<blockquote>${questions[role]}「${trait.remark}」</blockquote>`:`<p class="dim">${questions[role]}（羈絆兩顆心看回答）</p>`}
       </article>
       <div class="portraits">${s.party.map(k=>`<button class="${role===k?'current':''}" data-do="party:${k}">${names[k]}</button>`).join('')}</div>
       <p class="dim">已相聚　${n} / ${roles.length}　·　拖曳角色轉動視角</p>

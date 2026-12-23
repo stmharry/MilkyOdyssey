@@ -1,9 +1,47 @@
 import * as T from 'three'
 import { Craft, assemble, around, cos, sin, TAU, random, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
+import type { Prop } from '../../../art/contracts.ts'
+import { pigment, relief } from '../../pigment.ts'
 import type { Land, Wall } from '../../valley.ts'
 
 const ink=0x39375c, basalt=0x625e7c, pearl=0xc9bed0, brass=0xc78548, gold=0xffd787
+
+// Keep the grain attached to the rotating metalwork. Choose a projection
+// per face so the long facets of the spires never stretch into streaks.
+export function patinate(prop:Prop){
+  prop.root.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
+    o.material.onBeforeCompile=shader=>{
+      shader.uniforms.slate={value:pigment.slate}
+      shader.vertexShader='varying vec3 stoneP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        stoneP=.31*position;
+      `)
+      shader.fragmentShader=relief+'uniform sampler2D slate; varying vec3 stoneP;\n'+shader.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 axis=abs(cross(dFdx(stoneP),dFdy(stoneP)));
+          vec2 cut=axis.y>max(axis.x,axis.z)?stoneP.xz:axis.x>axis.z?stoneP.zy:stoneP.xy;
+          float wear=clamp(tone(texture2D(slate,cut).rgb)-.431,-.26,.28);
+          wear*=.59+.41*smoothstep(1.6,5.2,vViewPosition.z);
+          vec3 base=diffuseColor.rgb;
+          float gilt=smoothstep(.05,.28,base.r-base.b);
+          diffuseColor.rgb*=1.+wear*mix(1.95,.86,gilt);
+          diffuseColor.rgb+=gilt*vec3(.13,.082,.012);
+        `)
+        .replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor,.55,gilt)+wear*.18;
+        `)
+        .replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          normal=emboss(normal,-vViewPosition,wear*mix(.031,.007,gilt));
+        `)
+    }
+  })
+  return prop
+}
 
 // Flush stone medallions. Nested lozenges at the compass points open into
 // a flower on the outer rim; the centres stay quiet for the cast.
@@ -13,14 +51,21 @@ function mosaic(stone:Craft,metal:Craft,x:number,y:number,z:number,r:number){
     for(let j=0;j<72;j++){
       const a=j*TAU/72,next=(j+1)*TAU/72
       const k=b.positions.length/3
-      const c=tint(color,.95+.05*sin(13*j+inner))
-      for(const p of [pt(a,inner),pt(a,outer),pt(next,outer),pt(next,inner)])b.vertex(...p,c)
+      // Broad stone sectors sit a little below the burnished outer lip.
+      const tile=stone===b?Math.floor(j/3):j
+      const c=tint(color,.95+.11*sin(13*tile+inner*7))
+      const shade=tint(c,stone===b?.68:.52)
+      b.vertex(...pt(a,inner),shade)
+      b.vertex(...pt(a,outer),c)
+      b.vertex(...pt(next,outer),c)
+      b.vertex(...pt(next,inner),shade)
       if(inner===0)b.indices.push(k,k+1,k+2)
       else b.quad(k,k+1,k+2,k+3)
     }
   }
-  band(stone,0,.6,0xa09bb4)
-  band(stone,.6,.78,basalt)
+  band(stone,0,.26,0x696583)
+  band(stone,.26,.6,0x989ab2)
+  band(stone,.6,.78,0x416377)
   band(stone,.78,.96,ink)
   band(stone,.96,1,pearl)
   for(const d of [.26,.6,.78,.96])band(metal,d-.006,d+.006,gold)
@@ -57,7 +102,8 @@ function lantern(b:Craft,l:Craft,x:number,y:number,z:number,h:number){
     return around(a,r,height,x,z)
   },(_x,_y,_z,t,u)=>{
     const j=Math.round(t*(rows.length-1))
-    return j>=6&&j<=8&&Math.round(u*8)%2 ? basalt : rows[j][2]
+    if(j>=6&&j<=8&&Math.round(u*8)%2)return ink
+    return tint(rows[j][2],j===12?1.71:j===14?1.96:1)
   })
   // Repoussé leaves grow out of the foot. The crease catches the low sun.
   for(let i=0;i<4;i++){
@@ -70,7 +116,48 @@ function lantern(b:Craft,l:Craft,x:number,y:number,z:number,h:number){
     for(let j=0;j<4;j++)b.indices.push(k+4,k+(j+1)%4,k+j)
     b.beam(around(a,.37,y+.7*h,x,z),around(a,.53,y+h,x,z),.082,gold,.003,5)
   }
-  l.jewel([x,y+.89*h,z],.195,.39*h,0xffefb7,5)
+  // The light warms the lips of the socket and falls off at the tip.
+  const lens=[[.712,.001,0xff922d],[.842,.205,0xffcc66],[.89,.18,0xffffee],[1.085,.001,0xffe3a0]]
+  l.rings(3,6,(t,_,a)=>{
+    const [level,r]=lens[Math.round(t*3)]
+    return around(a,r,y+h*level,x,z)
+  },(_,__,___,t)=>lens[Math.round(t*3)][2])
+}
+
+// One soft pool of light per lantern, without the four-point flare
+// reserved for collectibles. Fade near the lens during a close pass.
+function lamplight(centres:Point[]){
+  const xyz:number[]=[],offset:number[]=[],indices:number[]=[]
+  for(const p of centres){
+    const k=xyz.length/3
+    for(const corner of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+      xyz.push(...p)
+      offset.push(...corner)
+    }
+    indices.push(k,k+1,k+2,k,k+2,k+3)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setIndex(indices)
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(offset,2))
+  geo.computeBoundingSphere()
+  geo.boundingSphere!.radius+=1.21*Math.SQRT2
+  return new T.Mesh(geo,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`varying vec2 corner; varying float fade;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        fade=smoothstep(1.,4.,-p.z);
+        corner=uv;
+        p.xy+=uv*1.21;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`varying vec2 corner; varying float fade;
+      void main(){
+        float beam=max(0.,1.-length(corner));
+        gl_FragColor=vec4(1.,.56,.16,fade*.49*beam*beam*beam);
+      }`,
+  }))
 }
 
 // Each bloom has a folded whorl with a gold throat and two narrow leaves.
@@ -143,6 +230,31 @@ function pools(land:Land,petals:Craft){
   }
 }
 
+// Clumps of folded leaves in the damp pockets of the two shores.
+// Their roots sink into the bank rather than resting on the water plane.
+function rushes(land:Land,b:Craft){
+  const rand=random(land.seed+917)
+  for(const [x,z,rx,rz] of [[20,-7,8.7,7.1],[0,2,4.49,7.65]]){
+    for(let i=0;i<15;i++){
+      const bearing=rand(0,TAU),height=rand(.26,.63)
+      for(let j=0;j<8;j++){
+        const a=bearing+rand(-.17,.17),d=rand(.98,1.32)
+        const u=x+rx*d*sin(a),v=z+rz*d*cos(a),y=land.ground(u,v)
+        if(y<land.water-.11||y>land.water+.85||land.clear(u,v,.3))continue
+        for(let n=0;n<5;n++){
+          const k=b.positions.length/3,t=n*2.4+i,h=height*rand(.54,1.18)
+          const dx=sin(t)*h,dz=cos(t)*h
+          b.vertex(u,y-.12,v,0x162943)
+          b.vertex(u+.16*dx-.104*dz,y+.46*h,v+.16*dz+.104*dx,0x3d8584)
+          b.vertex(u+.16*dx+.104*dz,y+.46*h,v+.16*dz-.104*dx,0x2d616a)
+          b.vertex(u+.53*dx,y+h,v+.53*dz,n?0x97c9ab:0xe4c97d)
+          b.indices.push(k,k+1,k+2,k+1,k+3,k+2)
+        }
+      }
+    }
+  }
+}
+
 export const clockSites=[[-21,7,'monument'],[-34,17,'ruin'],[30,22,'ruin']] as const
 
 // Small drifts in the shelter of the plinths. Leave the approach to
@@ -181,12 +293,13 @@ function outcrops(land:Land,walls:Wall[]){
       const seam=Math.min(slice,top-.3)
       const profile=[[-2,1.03,ink],[seam-.17,.94,basalt],[seam-.055,.9,0x497579],
         [seam,.95,gold],[seam+.09,.94,brass],[seam+.11,.87,ink],
-        [top-.13,.85,0x87798a],[top-.034,.72,0xd0b7a3],[top,.65,0xdbcec4],[top,.001,pearl]]
+        [seam+(top-seam)*.53,.92,0x565e77],
+        [top-.13,.85,0x9f8c91],[top-.034,.72,0xd0b7a3],[top,.65,0xdbcec4],[top,.001,pearl]]
       const edges=Array.from({length:6},()=>rand(.78,1.19))
       rock.rings(profile.length-1,6,(t,f,angle)=>{
         const [y,w]=profile[Math.round(t*(profile.length-1))]
         const grain=sin(3*angle+a*7)
-        const chip=t>.6?(t-.6)*.29*grain:0
+        const chip=t>.56?(t-.56)*.45*grain:0
         const [dx,,dz]=around(a+angle,r*w*edges[Math.round(f*6)]*(1+chip),0)
         return [u+dx,base+y+.29*dx*sin(phase)+.34*dz*cos(phase)+chip*w,v+dz]
       },(_x,_y,_z,t,f)=>tint(profile[Math.round(t*(profile.length-1))][2],.93+.19*cos(f*TAU*3+a)+.09*sin(f*TAU*2+t)))
@@ -198,7 +311,7 @@ function outcrops(land:Land,walls:Wall[]){
 
 export function terrace(land:Land,walls:Wall[]){
   const b=new Craft(),light=new Craft(),stone=new Craft(),metal=new Craft(),petals=new Craft()
-  const rand=random(land.seed+7)
+  const rand=random(land.seed+7),lamps:Point[]=[]
   for(const [x,z,r] of [[0,18,4.99],[14,-30,6.28],[33,-6,2.79]]){
     mosaic(stone,metal,x,land.ground(x,z),z,r)
     for(let j=0;j<9;j++){
@@ -214,6 +327,7 @@ export function terrace(land:Land,walls:Wall[]){
     [-22,-17,4.2],[-2,-17,4.2],[-21,-34,5.8],[-5.5,-38.8,5.8]]){
     const y=land.ground(x,z)
     lantern(b,light,x,y,z,h)
+    lamps.push([x,y+.87*h,z])
     walls.push({x,y:y+h*.5-.5,z,width:1,depth:1,height:h+1,round:true})
     for(let i=0;i<9;i++){
       const [u,,v]=around(rand(0,TAU),rand(.67,1.54),0,x,z)
@@ -223,6 +337,7 @@ export function terrace(land:Land,walls:Wall[]){
 
   sunkenDial(b,land.water)
   pools(land,petals)
+  rushes(land,petals)
   clockFlowers(land,petals)
 
   // Dark fissures and their much narrower streams of gold follow the relief.
@@ -257,6 +372,6 @@ export function terrace(land:Land,walls:Wall[]){
   const prop=assemble({shape:b},{shape:light,glow:true},{shape:stone,layer:1},
     {shape:metal,layer:2},{shape:cracks,layer:1},{shape:veins,layer:2,glow:true})
   prop.root.name='曙光花庭'
-  prop.root.add(outcrops(land,walls),petals.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false))
+  prop.root.add(lamplight(lamps),outcrops(land,walls),petals.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false))
   return prop
 }

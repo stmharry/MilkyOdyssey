@@ -4,7 +4,7 @@ import type { Prop } from '../../../art/contracts.ts'
 import { tint, type Paint } from '../../../art/mesh.ts'
 import { random } from '../../../engine/math.ts'
 import type { Land, Wall } from '../../valley.ts'
-import { sap, silk, weather } from './surfaces.ts'
+import { petals, sap, silk, weather } from './surfaces.ts'
 
 // Diamonds are only a few pixels wide. A single shared equator avoids the
 // internal caps and duplicate vertices of two joined cones.
@@ -27,6 +27,7 @@ export class Garden {
   leaves=new Craft()
   fire=new Sparks()
   stitches:number[]=[]
+  petalUV:number[]=[]
   bursts:Point[]=[]
   rng:ReturnType<typeof random>
   constructor(readonly land:Land,readonly walls:Wall[]){
@@ -52,6 +53,7 @@ export class Garden {
       if(wood&&b===this.fire)sap(m,time)
       const mesh=b.mesh(m,b===this.body)
       if(face&&fabric)silk(mesh,this.stitches,time)
+      if(face&&this.petalUV.length)petals(mesh,this.petalUV)
       if(b===this.body){
         const {normal:n,color:c}=mesh.geometry.attributes
         for(let i=0;i<n.count;i++){
@@ -62,7 +64,7 @@ export class Garden {
       root.add(mesh)
     }
     this.body=new Craft();this.leaves=new Craft();this.fire=new Sparks()
-    this.stitches=[]
+    this.stitches=[];this.petalUV=[]
     return wood||fabric?{root,update(t){time.value=t}}:{root}
   }
 
@@ -79,6 +81,24 @@ export class Garden {
     b.indices.push(i,i+1,i+2, i,i+2,i+3, i+1,i+4,i+2, i+2,i+4,i+3)
   }
 
+  // Two facets per blade keep the narrow red shoots readable against
+  // the soil without another foliage pass. The seed stays local.
+  shoots([x,y,z]:Point,r:number,angle:number,n:number,tip:number){
+    const b=this.leaves
+    for(let j=0;j<n;j++){
+      const a=angle+j*2.4,length=r*(.68+.28*sin(7.31*a))
+      const h=r*(.59+.28*cos(4.27*a)),w=r*(.104+.038*sin(5*a))
+      const m=b.positions.length/3
+      b.vertex(x,y,z,0x34182e)
+      for(const side of [-1,1]){
+        b.vertex(...around(a,length*.37,y+h*.67,x+side*w*cos(a),z-side*w*sin(a)),
+          tint(0xad2853,side<0?.49:.85))
+      }
+      b.vertex(...around(a,length,y+h,x,z),tint(tip,.84+.37*sin(j*3.6+angle)))
+      b.indices.push(m,m+1,m+3,m,m+3,m+2)
+    }
+  }
+
   // Raised keels, rolled backs and a bite missing from one edge of each petal.
   orchid([x,y,z]:Point,r:number){
     const {body,leaves:b,fire,rng}=this
@@ -90,10 +110,13 @@ export class Garden {
         const u=[.04,.36,.66,.75,.87,1][j],w=[.05,.19,.23,.21,.16,.013][j]
         const base=[0x651637,0xb91949,0xea3759,0xff6664,0xff967a,0xfc3853][j]
         for(let s=-1;s<=1;s++){
+          const idx=b.positions.length/3*2
+          this.petalUV[idx]=Math.round((s+1)*127.5)
+          this.petalUV[idx+1]=Math.round(u*255)
           const nick=s===tear&&j===3
           const d=(nick?.24:1)*s*w*l, t=a+.39*u
-          const height=(u*curl+.41*sin(u*2.83)+w*(s===0?.61:-.21)+.087*s)*l
-          b.vertex(...around(t,l*(u-(nick?.14:0)),y+height,x+d*cos(t),z-d*sin(t)),tint(base,s===0?1.41:s<0?.62:1))
+          const height=(u*curl+.41*sin(u*2.83)+w*(s===0?.68:-.21)+.087*s+.046*sin(4*a+u*6)*u)*l
+          b.vertex(...around(t,l*(u-(nick?.14:0)),y+height,x+d*cos(t),z-d*sin(t)),tint(base,s===0?1.61:s<0?.59:1))
           if(s>-1&&j){
             const p=k+j*3+1+s
             b.quad(p-4,p-3,p,p-1)
@@ -206,15 +229,18 @@ export class Garden {
       const a=angle+j*TAU/5
       const [u,,v]=at(a,rng(.145,.26),0)
       b.sweep([[x,y+w*2.3,z,w*.55],[...at(a+.45,.094,.056),w*.39],
-        [u,land.ground(u,v)-.16,v,.02]],0x391f35,claret,5,2,.13)
+        [u,land.ground(u,v)-.16,v,.02]],0x391f35,claret,4,2,.13)
+      if(j!==2&&!land.clear(u,v,.25))this.shoots([u,land.ground(u,v)-.088,v],w*.87,a,7,0xf3824d)
     }
     for(let j=0;j<5;j++){
       const a=angle+2.4*j,base=j===0?elbow:j<3?fork:crown
       const v=.41+.076*j,arm=at(a,.21,v+.044*sin(z+j))
       const tip=at(a+.27,.348,v+.15),hook=at(a-.09,.399,v+.27+.078*sin(x-j))
-      b.sweep([[...base,w*.49],[...arm,w*.37],[...tip,w*.21],[...hook,.012]],0x432038,0x98394f,7,2,.16)
-      b.sweep([[...arm,w*.235],[...at(a-.31,.249,v+.12),w*.127],[...at(a-.77,.32,v+.17),.006]],
+      b.sweep([[...base,w*.49],[...arm,w*.37],[...tip,w*.21],[...hook,.012]],0x432038,0x98394f,6,2,.16)
+      const twig=at(a-.77,.32,v+.17)
+      b.sweep([[...arm,w*.235],[...at(a-.31,.249,v+.12),w*.127],[...twig,.006]],
         bark,0xba4552,4,1)
+      if(j!==2)this.shoots(twig,h*.114,a,5,0xf05b44)
       if(j===2&&bloom)this.orchid(tip,.21*h)
       else if(j===1||j===3||j===0&&h>9){
         const fruit:Point=[tip[0],tip[1]-h*rng(.043,.143),tip[2]]

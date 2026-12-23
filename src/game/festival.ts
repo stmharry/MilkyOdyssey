@@ -49,10 +49,10 @@ export class Festival {
     const lit=evening(s)
     let replay=false
     g.director.begin(point.root,[{
-      ...prose('白河橋　｜　'+(lights(s).length+1)+' 盞燈',lit?'水面上有兩個月亮。第二個，奶狗已經追了半條河。':'燈都收好了。奶蛋在橋柱上掛了一張字條。'),
+      ...prose('白河橋　｜　'+(lights(s).length+1)+' 盞燈',lit?'水裡有兩個月亮。奶狗追著第二個跑了半條河，沒咬到。':'燈收好了。奶蛋在橋柱上貼了張紙。「月亮不用撿。」'),
       choices:[
-        {label:'先走一步',reply:[]},
-        {label:lit?'等到天亮':'再看一晚',reply:[],onChoose:()=>setEvening(s,!lit)},
+        {label:'先離開',reply:[]},
+        {label:lit?'等到天亮':'再等到晚上',reply:[],onChoose:()=>setEvening(s,!lit)},
         {label:'重溫放河燈',reply:[],onChoose:()=>{replay=true}},
       ],
     }],()=>{
@@ -66,35 +66,35 @@ export class Festival {
     const full=count===16
     let choice=wishIndex(s)
     const lines:Line[]=[
-      prose(full?'白河橋　｜　第十七盞燈':'白河橋　｜　入夜以後','奶蛋照著名冊，把紙條一張一張數給白河聽。'),
-      line('egg','一共'+count+'張。有一盞燈，裡頭是空的。'),
-      line('frog','誰還沒寫？'),
-      line('sigma','哥。你每次點名，都忘了叫自己。'),
+      prose(full?'白河橋　｜　第十七盞燈':'白河橋　｜　入夜以後','奶蛋盯著名冊。過了好久，才聽見牠數「一」。'),
+      line('egg','一共'+count+'張。有一盞空的。我數到它都會停。'),
+      line('frog','誰啊？我點過名了耶。'),
+      line('sigma','哥，你有叫你嗎？'),
     ]
     if(choice<0){
-      lines.push({...prose('空著的紙條','奶蛙把紙攤在橋欄上。','prop'),choices:slips.map((slip,i)=>({
+      lines.push({...prose('空白那張','奶蛙把紙攤在橋欄上，先看了一下背面。','prop'),choices:slips.map((slip,i)=>({
         label:slip.short,
         onChoose:()=>{choice=i},
         reply:[line('frog',slip.wish),line('sigma',slip.reply)],
       }))})
     }else{
-      lines.push(prose('橋上的字跡','紙條上還留著上一次寫的字。','prop'),
+      lines.push(prose('上次那張','奶蛙翻到有字的那面。上次寫過了。','prop'),
         line('frog',slips[choice].wish),line('sigma',slips[choice].reply))
     }
-    lines.push(prose('白河','兩隻手輕輕一推，船就離岸了。','release'))
+    lines.push(prose('白河','一人推一邊。船轉了半圈才漂走。','release'))
     if(full)lines.push(
-      line('egg','十七。這次對了。'),
-      line('frog','我剛才，好像聽見有人叫我。'),
+      line('egg','十七盞。人再點一次。'),
+      line('frog','那我叫自己的時候，誰喊到？'),
       line('sigma','奶蛙。'),
       line('frog','到。'),
       line('frog','奶蛙。'),
-      line('sigma','……到。'),
-      prose('第十七盞燈','那天晚上，兩聲「到」隔得很近。','far'),
+      line('sigma','到。'),
+      prose('第十七盞燈','兩聲「到」幾乎連在一起。奶蛋又從頭數。','far'),
     )
     else lines.push(
-      line('dog','汪。'),
-      line('egg','我問過了。沒趕上的，明晚也可以上船。'),
-      prose('白河','還有心願留在岸上，等著下一趟船。','far'),
+      line('dog','汪哈哈哈哈！'),
+      line('egg','沒趕上的明晚也能上船。奶狗，你先量體重。'),
+      prose('白河','剩下的燈在岸上排隊。最後一個在搖尾巴。','far'),
     )
     g.director.stage=new BridgeNight(g,()=>slips[choice]?.short??'')
     this.target=1
@@ -105,7 +105,7 @@ export class Festival {
       this.dusk=1
       g.village.refresh()
       g.audio.play(gift?'win':'bell')
-      g.ui.toast(gift?'收到信物　·　長明燈':'河燈隨水而行　·　'+(count+1)+' / 17')
+      g.ui.toast(gift?'收到信物　·　長明燈':'已放河燈　·　'+(count+1)+' / 17')
     })
   }
   cover(){

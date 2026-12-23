@@ -1,3 +1,4 @@
+import { stature } from './stature.ts'
 import * as T from 'three'
 import { clamp } from '../engine/math.ts'
 import type { Role } from './roster.ts'
@@ -83,13 +84,13 @@ export class Framing {
     return Math.atan2(p.y,-p.z)
   }
   face(view:T.PerspectiveCamera,role:Role,anchor:T.Vector3,yaw:number){
-    this.fit(view,anchor,yaw,portraits[role]??common)
+    this.fit(view,anchor,yaw,portraits[role]??common,stature[role])
   }
-  fit(view:T.PerspectiveCamera,anchor:T.Vector3,yaw:number,marks:Marks){
+  fit(view:T.PerspectiveCamera,anchor:T.Vector3,yaw:number,marks:Marks,scale=1){
     this.measure()
     view.updateMatrixWorld()
-    const hi=this.elevation(view,anchor,marks[0],marks[1],yaw)
-    const lo=this.elevation(view,anchor,marks[2],marks[3],yaw)
+    const hi=this.elevation(view,anchor,marks[0]*scale,marks[1]*scale,yaw)
+    const lo=this.elevation(view,anchor,marks[2]*scale,marks[3]*scale,yaw)
     const {fov,tilt}=compose(view.fov,this.top,this.bottom,hi,lo)
     if(tilt)view.rotateX(tilt)
     view.fov=fov

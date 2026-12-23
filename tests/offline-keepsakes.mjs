@@ -18,7 +18,7 @@ await offlineTrip(first,async({page,prompt,save,tap,step,shot,enter,version,base
   const check=async()=>{
     const now=await save()
     for(const key of ['region','lead','partner','coins','bonds','party','gear','flags','found','times'])
-      assert.deepEqual(now[key],first[key],key)
+      assert.deepEqual(now[key],key==='found'?[...first.found,'award/field-guest']:first[key],key)
   }
   await check()
   async function revisit(){

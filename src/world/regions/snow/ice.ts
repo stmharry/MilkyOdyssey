@@ -1,3 +1,5 @@
+import * as T from 'three'
+import { noiseAtlas } from '../../sky.ts'
 import { Craft, cos, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import { mix, noise, smooth } from '../../../engine/math.ts'
@@ -127,4 +129,40 @@ export function drift(b:Craft,x:number,y:number,z:number,w:number,h:number){
     const v=[-.93,.12,.72,1][3*t]
     return [x+sin(a)*d+.31*w*(1-t),y+h*(v+.16*d/w*cos(2*a+x)),z+.56*d*cos(a)]
   },(_,__,___,t,u)=>tint([0x57789c,0xaecfe6,0xe7f6ff,0xfffaee][3*t],.95+.07*cos(TAU*u+x)))
+}
+
+// Use the blue dye in glacial ice to pick up light inside the flutes.
+// Keep the ice in the opaque batch with timber, stone and powder.
+export function glaze(root:T.Group){
+  root.traverse(o=>{
+    if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
+    o.material.customProgramCacheKey=()=>'pass-glaze'
+    o.material.onBeforeCompile=s=>{
+      s.uniforms.frost={value:noiseAtlas()}
+      s.vertexShader='varying vec3 glacier;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        glacier=(modelMatrix*vec4(position,1.)).xyz;
+      `)
+      s.fragmentShader='varying vec3 glacier;uniform sampler2D frost;\n'+s.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 dye=diffuseColor.rgb;
+          float ice=smoothstep(.12,.39,dye.b-dye.r)*smoothstep(.11,.42,dye.g);
+          vec2 flow=vec2(glacier.x+.61*glacier.z,glacier.y);
+          vec4 pocket=texture2D(frost,flow*vec2(.19,.093));
+          vec4 flute=texture2D(frost,flow*vec2(.58,.078)+.027*pocket.gb);
+          float air=smoothstep(.52,.79,pocket.r+.21*(flute.b-.5));
+          float split=smoothstep(.55,.83,flute.r+.15*pocket.b);
+          // Subtle broken fibres in the lacquer. Mottled rime on the boughs.
+          float wood=smoothstep(.09,.36,dye.r-dye.b);
+          diffuseColor.rgb*=1.+.32*(pocket.b-.5)+wood*.41*(flute.r-.5);
+          diffuseColor.rgb*=1.+ice*(.75*(pocket.r-.5)+.81*(flute.r-.5)-.17);
+          diffuseColor.rgb+=ice*vec3(.48,.67,.81)*air*split;
+        `).replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+          totalEmissiveRadiance+=ice*vec3(.063,.293,.41)*(.072+.43*rim*rim+.27*split+.16*air);
+        `)
+    }
+  })
 }

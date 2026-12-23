@@ -94,3 +94,29 @@ export function silk(mesh:T.Mesh,stitches:number[],time:{value:number}){
     `)
   }
 }
+
+// A continuous midrib and stippled, sunlit rim on the curled orchids.
+// Unmarked leaves in the same batch use their original vertex paint.
+export function petals(mesh:T.Mesh,stamps:number[]){
+  const uv=new Uint8Array(mesh.geometry.attributes.position.count*2)
+  uv.set(stamps)
+  mesh.geometry.setAttribute('petal',new T.BufferAttribute(uv,2,true))
+  const mat=mesh.material as T.MeshLambertMaterial
+  mat.onBeforeCompile=s=>{
+    s.uniforms.grain={value:noiseAtlas()}
+    s.vertexShader='attribute vec2 petal; varying vec2 vein;\n'+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvein=petal;')
+    s.fragmentShader='varying vec2 vein; uniform sampler2D grain;\n'+s.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float w=abs(2.*vein.x-1.);
+        vec4 fleck=texture2D(grain,vein*vec2(.53,.31));
+        float side=vein.y-.17*w+.045*fleck.r;
+        float wash=smoothstep(.04,.38,vein.y);
+        float rib=1.-smoothstep(.016,.069+fwidth(w),w);
+        float spots=smoothstep(.71,.91,fleck.b)*smoothstep(.34,.69,side);
+        diffuseColor.rgb*=1.+wash*(.67*(fleck.r-.5)-.39*spots);
+        diffuseColor.rgb+=vec3(.61,.22,.054)*wash*(.77*rib+.42*smoothstep(.82,1.,w));
+      `)
+  }
+}

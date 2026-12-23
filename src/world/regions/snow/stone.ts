@@ -121,21 +121,53 @@ function icefall(p:Pass,stone:Craft,x:number,z:number,w:number,h:number){
 
 export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){
   const y=land.ground(x,z)
-  b.pillar([x,y+h*.31,z],h*.034,h*.016,h*.83,0x533944,7)
   solid(x,z,y-.42,h*.89,h*.078)
+  // Six overlapping whorls. Each bough has a dark keel and a broken
+  // ridge of powder; adjacent tips sag by different amounts under load.
   const lean=r(.023,.11)
-  for(let i=0;i<5;i++){
-    const d=h*(.21-.029*i),base=y+h*(.18+.141*i),a0=r(0,TAU)
-    b.rings(4,16,(t,_,a)=>{
-      const branch=.84+.19*cos(8*a)+.13*sin(5*a+a0)+.09*cos(a*3+a0)
-      const l=d*branch*[.1,1,.94,.72,.025][t*4]
-      const k=(base-y)/h+t*.25
-      const load=.5+.5*sin(3*a+a0)
-      return [x+sin(a+a0)*l+lean*k*k*h,base+h*(t*t*.272-.04*branch)+l*(.28*load-.19),z+cos(a+a0)*l]
-    },(_,__,___,t,u)=>{
-      const lee=sin(3*u*TAU+a0)
-      const needles=lee<-.24?0x96bfce:0x377078
-      return tint([0x142c40,0x204557,needles,0xd8ecf6,snow][t*4],.95-.14*lee)
-    })
+  // Reuse the five draws that seed the original tree and all later lanterns.
+  const phases=Array.from({length:5},()=>r(0,TAU))
+  b.sweep([[x,y-.41,z,.034*h],[x+lean*h*.16,y+h*.4,z,.024*h],
+    [x+lean*h*.94,y+h*.97,z,.008*h]],0x412c37,0x5c555a,6,2)
+  for(let i=0;i<6;i++){
+    const t=i/5,base=.31+.66*t
+    const phase=phases[i%5]+i*1.37
+    for(let j=0;j<6;j++){
+      const a=phase+j*TAU/6,u=sin(a),v=cos(a)
+      const load=.5+.5*sin(3.71*j+phase)
+      const length=h*(.221-.15*t)*(.81+.32*load+.19*sin(a*4.2))
+      const width=h*(.073-.048*t),fall=h*(.098+.087*load)
+      const k=b.positions.length/3
+      const branch=(d:number,side:number,rise:number,c:number)=>{
+        const f=base-d*fall/h
+        b.vertex(x+lean*h*f*f+u*length*d+v*width*side,y+f*h+rise*width,
+          z+v*length*d-u*width*side,tint(c,.81+.17*load+.13*u-.09*v))
+      }
+      branch(0,0,.76,0xb4d7ed)
+      for(const d of [.44,.81]){
+        const s=d<.5?1:.74
+        branch(d,s,-.31,0x28565e)
+        branch(d,.17*sin(4*a),s+.23*load,snow)
+        branch(d,-s,-.18,load>.66?0x94b3cc:0x315f6e)
+        branch(d,0,-.84,0x102c40)
+      }
+      branch(1.09,.28*sin(7*a),-.78,0x0f3442)
+      for(let q=0;q<4;q++){
+        const m=k+1+q,n=k+1+(q+1)%4
+        b.indices.push(k,n,m,m+4,n+4,k+9)
+        b.quad(m,n,n+4,m+4)
+      }
+      // A smaller, exposed spray a little below the main branch.
+      if(load>.29){
+        const m=k+10,side=sin(a*6.3)>0?1:-1
+        branch(.36,0,-.25,0x102944)
+        branch(.67,.88*side,.01,0x98bfd0)
+        branch(.69,.39*side,-.79,0x0e3846)
+        branch(.94,1.47*side,-.92,0x1c4651)
+        for(const [i,j,k] of [[0,1,2],[0,2,3],[0,3,1],[1,3,2]]){
+          b.indices.push(m+i,m+(side>0?k:j),m+(side>0?j:k))
+        }
+      }
+    }
   }
 }

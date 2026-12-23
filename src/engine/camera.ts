@@ -163,8 +163,6 @@ export class Chase {
     const tilt=preferred+this.clearance
     const weight=lock?Math.min(.29,1.8/Math.max(d,1)):0
     this.lead=mix(this.lead,!lock&&hero.grounded&&!reduced?clamp(hero.speed*.067,0,.4):0,decay(5,dt))
-    this.focus.x=mix(p.x,lock?.x??p.x,weight)-Math.sin(this.yaw)*this.lead
-    this.focus.z=mix(p.z,lock?.z??p.z,weight)-Math.cos(this.yaw)*this.lead
     const horizon=mix(1.99,1.39,smooth(.16,.78,tilt))
     const center=boss?2.03:lock?1.48:mix(1.32,horizon,smooth(3.28,6.6,this.zoom))
     // Tall actors need room at both ends of the near-zoom range. Keep
@@ -172,20 +170,41 @@ export class Chase {
     const desiredY=p.y+Math.max(center,this.crown*.512)
     const easeY=hero.grounded?17:10
     this.focus.y=this.initialized?mix(this.focus.y,desiredY,decay(easeY,dt)):desiredY
+    this.focus.x=mix(p.x,lock?.x??p.x,weight)
+    this.focus.z=mix(p.z,lock?.z??p.z,weight)
+    // Ease out the running lead before the lens sweep starts against a
+    // wall. Once its origin overlaps, even a vertical cast reports no room.
+    if(this.lead>.001){
+      const forward=this.probe.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw))
+      const room=physics.solidLength(this.focus,forward,1.45)
+      this.focus.addScaledVector(forward,this.lead*smooth(0,1.45,room))
+    }
     const framing=Math.max(0,this.crown*1.364-this.zoom)
     const ideal=this.zoom+framing+(lock?weight*d-.49:0)+(boss?1.26:0)
     let distance=physics.clearLength(this.focus,this.ray(tilt),ideal)
     // Begin the rise as a corner approaches the view, then check the
     // actual line of sight. Keep this independent of the player's heading.
     const look=Math.abs(ahead)>.018
-    const anticipated=look?physics.clearLength(this.focus,this.ray(tilt,this.foresight,this.yaw+ahead),ideal):ideal
+    let azimuth=this.yaw+ahead
+    let anticipated=look?physics.clearLength(this.focus,this.ray(tilt,this.foresight,azimuth),ideal):ideal
+    // A sideways roll can bring a trunk into the shot before the first
+    // stick turn. Probe both edges in case the orbit immediately reverses.
+    const moving=!lock&&hero.speed>1
+    const flank=moving&&(look||Math.abs(hero.velocity.x*Math.cos(this.yaw)-hero.velocity.z*Math.sin(this.yaw))>2)
+    if(flank){
+      for(const side of [-.52,.52]){
+        const room=physics.solidLength(this.focus,this.ray(tilt,this.foresight,this.yaw+side),ideal)
+        if(room<anticipated){anticipated=room;azimuth=this.yaw+side}
+      }
+    }
+    const near=Math.min(distance,anticipated)
+    if(distance<=anticipated)azimuth=this.yaw
     let lift=0
     // Look down into tight alleys. Keep free orbit in the horizontal plane,
     // and select the shallowest ray that uncovers both the feet and the path.
-    const minimum=lock?ideal*.81:Math.min(4.14,ideal*.76)
-    if(Math.min(distance,anticipated)<minimum){
-      const azimuth=anticipated<distance?this.yaw+ahead:this.yaw
-      let best=Math.min(distance,anticipated)
+    const minimum=lock?ideal*.81:flank?Math.min(5.88,ideal*.82):Math.min(4.14,ideal*.76)
+    if(near<minimum){
+      let best=near
       for(const pitch of [.39,.61,.87,1.115,1.34,1.481,1.539]){
         if(pitch<tilt+.04)continue
         const candidate=physics.clearLength(this.focus,this.ray(pitch,this.probe,azimuth),ideal)
@@ -232,6 +251,12 @@ export class Chase {
         const clearance=physics.clearLength(this.focus,ray,ideal)
         distance=Math.min(distance,Math.max(2.2,clearance+arc*3.65))
       }
+    }
+    if(flank&&anticipated<minimum){
+      // Ease inward while rising. Give back the full distance as soon
+      // as the elevated ray clears the approaching obstacle.
+      const ray=this.ray(tilt+this.lift,this.foresight,azimuth)
+      distance=Math.min(distance,Math.max(minimum,physics.solidLength(this.focus,ray,ideal)))
     }
     const planned=distance<this.distance?Math.max(distance,this.distance-23*dt):mix(this.distance,distance,decay(7,dt))
     this.distance=this.initialized?Math.min(blocked,planned):distance

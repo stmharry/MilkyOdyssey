@@ -5,7 +5,7 @@ import type { Land, Wall } from '../../valley.ts'
 import { lake } from './lake.ts'
 import { skyline, fir } from './stone.ts'
 import { pavilion, lantern, streamers } from './shrine.ts'
-import { curtain, drift, type Fold } from './ice.ts'
+import { curtain, drift, glaze, type Fold } from './ice.ts'
 import { flurries } from './wind.ts'
 
 export interface Pass {
@@ -28,6 +28,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
     model.root.name=kind==='monument'?'霞光雲寺':'殘燈臺'
     model.root.position.set(x,y,z)
     model.root.scale.setScalar(s)
+    glaze(model.root)
     if(kind==='monument'){
       // The gilded sun wheel sits on the uphill side, behind the roofs.
       const cy=y+21.2,cz=z-3.6
@@ -80,6 +81,7 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
   streamers(pass,[14,14],[21.1,11],7.2)
   streamers(pass,[-11,-16],[4,-21],7.6)
   const scenery=finish(body,glow)
+  glaze(scenery.root)
   scenery.root.name='雪山棧道'
   return [...props,scenery,lake(),flurries()]
 }

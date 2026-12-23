@@ -6,6 +6,25 @@ const routes = __ROUTES__
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
+const releaseHome = new URL(home)
+releaseHome.searchParams.set('release',version.slice(scopePrefix.length))
+
+// index.html can lag behind the new worker at the same edge. Fetch its
+// release URL with the rest of the verified batch, then keep the canonical
+// key for inventory, offline navigation and older clients.
+async function store(cache,requests){
+  await cache.addAll(requests)
+  if(requests.some(request=>request.url===releaseHome.href)){
+    await cache.put(home,await cache.match(releaseHome))
+    await cache.delete(releaseHome)
+  }
+}
+function coreRequest(file,i,refresh){
+  return new Request(file==='index.html'?releaseHome:new URL(file,base),{
+    cache:!refresh&&file.startsWith('assets/')?'force-cache':'reload',
+    integrity:integrity[i],
+  })
+}
 
 // A terrain module and its quest module are one offline unit. Cache the
 // full pair with integrity. Parallel dynamic imports share a single fetch.
@@ -36,10 +55,8 @@ self.addEventListener('message',event=>{
         if(event.data.type==='restore'){
           // A browser may evict only part of this installation. Replace
           // missing files with bytes belonging to this exact release.
-          const missing=assets.flatMap((file,i)=>has(file)?[]:[new Request(new URL(file,base),{
-            integrity:integrity[i],cache:'reload',
-          })])
-          if(missing.length)await cache.addAll(missing)
+          const missing=assets.flatMap((file,i)=>has(file)?[]:[coreRequest(file,i,true)])
+          if(missing.length)await store(cache,missing)
           port.postMessage(true)
           return
         }
@@ -64,20 +81,20 @@ self.addEventListener('message',event=>{
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    // An automatic update at the previous script URL may already have
+    // activated this build. A failed re-registration must keep its cache.
+    const existing = await caches.has(version)
     const cache = await caches.open(version)
     // Do not activate a mixed release if a CDN edge has the new worker
     // but is still serving some previous files or a fallback HTML page.
     // A fresh page already fetched its content-hashed modules, fonts and
     // textures. Reuse the HTTP cache for those files only. Keep the SRI
     // check and the atomic Cache.addAll even when a local copy is found.
-    const files=refresh=>assets.map((path,i)=>new Request(new URL(path,base),{
-      cache:!refresh&&path.startsWith('assets/')?'force-cache':'reload',
-      integrity:integrity[i],
-    }))
+    const files=refresh=>assets.map((file,i)=>coreRequest(file,i,refresh))
     try{
-      try{await cache.addAll(files(false))}catch{
+      try{await store(cache,files(false))}catch{
         // A stale HTTP entry must not block a valid release indefinitely.
-        await cache.addAll(files(true))
+        await store(cache,files(true))
       }
       // Retain the user's previous offline journey through an update.
       // Never install later regions for a first-time visitor.
@@ -88,7 +105,7 @@ self.addEventListener('install', event => {
         for(const id of used)if(routes[id])await prepare(id,cache)
       }
     }catch(error){
-      await caches.delete(version)
+      if(!existing)await caches.delete(version)
       throw error
     }
     await self.skipWaiting()

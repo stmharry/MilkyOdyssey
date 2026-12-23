@@ -23,7 +23,10 @@ async function boot() {
     setTimeout(()=>el('load')?.remove(),680)
   })
   if(import.meta.env.PROD&&'serviceWorker' in navigator){
-    void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{scope:import.meta.env.BASE_URL,updateViaCache:'none'})
+    // A CDN can still serve the previous sw.js after this entry is live.
+    const scope=import.meta.env.BASE_URL
+    const worker=scope+'sw.js?release='+encodeURIComponent(__VERSION__)
+    void navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'})
       .catch(()=>game.ui.toast('目前無法儲存離線版本，連線遊玩不受影響。'))
   }
 }

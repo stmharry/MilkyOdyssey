@@ -49,7 +49,7 @@ await offlineTrip(first,async({page,prompt,save,tap,step,enter,shot,version,base
   assert.ok(morning.flags.includes('wish2'))
   assert.deepEqual(morning.gear,gear.gear)
   assert.deepEqual(morning.inventory,gear.inventory)
-  assert.deepEqual(morning.found,first.found)
+  assert.deepEqual(morning.found,[...first.found,'award/home-seat','award/home-supper'])
   await shot('light')
   await tap('#hud [data-do=menu]')
   await tap('#content [data-do=journal]')

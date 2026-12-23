@@ -9,12 +9,12 @@ export const projects=[
 ] as const
 export const disciplines=[
   {name:'山鳴拳',base:'每階增加 8% 傷害',talents:[
-    ['破勢','蓄力、重擊與落地攻擊增加 35% 破勢。'],
+    ['破勢','蓄力、重擊、落地攻擊的破勢提高 35%。'],
     ['連環','每段連擊多 4% 傷害，最高 24%。'],
   ]},
   {name:'朝陽守',base:'每階增加 10 點生命',talents:[
     ['回暖','完美閃避時回復 8% 生命。'],
-    ['硬殼','生命低於一半時，受到的傷害降低 25%。'],
+    ['硬殼','生命不到一半時，受到的傷害減少 25%。'],
   ]},
   {name:'逐風步',base:'每階縮短領隊技能冷卻 6%',talents:[
     ['輕身','跑步速度提升 12%，翻滾更快。'],
@@ -28,16 +28,16 @@ export type Piece={
   project?:number;rank?:number;needs?:string;reason?:string
 }
 export const items:Piece[]=[
-  {id:'reed',slot:0,name:'青竹杖',price:26,desc:'近身出招延長 1.1 公尺。末端還長著新芽。'},
-  {id:'ladle',slot:0,name:'百味長勺',price:68,desc:'出招破勢提高 32%。湯匙背面刻著「趁熱」。',project:1,rank:1},
-  {id:'blade',slot:0,name:'碎星刃',price:112,desc:'出招傷害提高 18%。刀身藏著一聲鐘響。',needs:'rematch',reason:'在鐘野完成一次回聲試煉'},
-  {id:'shell',slot:1,name:'白河貝',price:38,desc:'降低 14% 受到的傷害。貼近耳朵會聽見雨聲。'},
-  {id:'bell',slot:1,name:'信差鈴',price:63,desc:'收集晨露、打破木箱或擊退守衛，多得 3 蛙幣。',project:2,rank:1},
-  {id:'star',slot:1,name:'遲到的星',price:105,desc:'合鳴技額外造成 30% 傷害。星光遲到了七年。',needs:'post',reason:'送完奶狗的三封信'},
-  {id:'wick',slot:1,name:'長明燈',price:0,desc:'完美閃避時，同行支援的冷卻縮短 3 秒。兩個人在燈下，點一次名。',needs:'allLights',reason:'在白河橋放完十七盞河燈'},
-  {id:'scarf',slot:2,name:'碧波圍巾',price:24,desc:'圍上奶蛋織的春天。僅改變外觀。'},
-  {id:'straw',slot:2,name:'風穗笠',price:52,desc:'磨坊曬乾的第一束麥穗。僅改變外觀。',project:0,rank:1},
-  {id:'chef',slot:2,name:'白河主廚',price:0,desc:'食堂重新開張的謝禮。僅改變外觀。',project:1,rank:3},
+  {id:'reed',slot:0,name:'青竹杖',price:26,desc:'近身出招延長 1.1 公尺。'},
+  {id:'ladle',slot:0,name:'百味長勺',price:68,desc:'出招破勢提高 32%。',project:1,rank:1},
+  {id:'blade',slot:0,name:'碎星刃',price:112,desc:'出招傷害提高 18%。',needs:'rematch',reason:'在鐘野完成一次回聲試煉'},
+  {id:'shell',slot:1,name:'白河貝',price:38,desc:'受到的傷害減少 14%。'},
+  {id:'bell',slot:1,name:'信差鈴',price:63,desc:'撿晨露、打破木箱或擊退守衛，多得 3 蛙幣。',project:2,rank:1},
+  {id:'star',slot:1,name:'遲到的星',price:105,desc:'合鳴技傷害提高 30%。',needs:'post',reason:'送完奶狗的三封信'},
+  {id:'wick',slot:1,name:'長明燈',price:0,desc:'完美閃避時，同行支援冷卻縮短 3 秒。',needs:'allLights',reason:'在白河橋放完十七盞河燈'},
+  {id:'scarf',slot:2,name:'碧波圍巾',price:24,desc:'只改變外觀。'},
+  {id:'straw',slot:2,name:'風穗笠',price:52,desc:'只改變外觀。',project:0,rank:1},
+  {id:'chef',slot:2,name:'白河主廚',price:0,desc:'只改變外觀。',project:1,rank:3},
 ]
 export const rankCost=[18,32,51,76,112]
 export const projectCost=[40,78,128]

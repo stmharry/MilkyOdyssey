@@ -14,17 +14,17 @@ function desert(r:Expedition):Story{
   const g=r.g,f=g.fight,m=g.motor,powers=g.party.powers
   const sun=()=>r.has('east')&&r.has('west')
   r.friend('powder',()=>{
-    if(r.joined('powder'))return r.say('powder',[line('powder','牽星索的第一課，別把尾端綁在仙人掌上。我說的是自己的尾端。')])
+    if(r.joined('powder'))return r.say('powder',[line('powder','牽星索收好了。你站遠一點，我要叉腰。')])
     if(sun())return r.say('powder',[
-      line('powder','好。兩個太陽，一個照路，一個曬衣服。'),
-      line('frog','你來這裡多久了？','hero'),
-      line('powder','三天。或者三年。這裡黃昏有兩次，我記帳記亂了。'),
-      line('powder','到斷橋的金圈裡，叫我支援。你只管往前看，繩子交給我。'),
+      line('powder','腳能動了。兩個太陽照出來的影子，一個站歪了。'),
+      line('frog','你站多久了？','hero'),
+      line('powder','三天吧。這裡一天有兩次黃昏。等一下，那可能是三年。'),
+      line('powder','去斷橋南岸，站進金圈叫我。我用牽星索拉你過去。'),
     ],()=>r.recruit('powder'))
     r.say('powder',[
-      line('powder','別踩我的影子。它還套在沙裡，剛才我差點跟著它沉下去。'),
-      line('frog','要把它挖出來嗎？','hero'),
-      line('powder','用那兩面日鏡。等白珠走到上方的金弧裡，再按下鏡扣。影子被照淡，我就能抬腳了。'),
+      line('powder','影子陷在沙裡，我腳拔不出來。你看左右有對齊嗎？'),
+      line('frog','腳嗎？','hero'),
+      line('powder','手肘。用兩面日鏡照淡影子。白珠進上面的金弧就按鏡扣。'),
     ],()=>{r.mark('shadow');r.update()})
   })
   const keys=['west','east']
@@ -36,64 +36,64 @@ function desert(r:Expedition):Story{
       if(Math.cos(state.angle)>.917){
         g.audio.play('bell',0,.9,i?.875:1.31)
         g.effects.burst('portal',art.root.position,0,1.47,0xffdf82)
-        r.award(id,17,i?'晨曦向西':'夕照向東')
+        r.award(id,17,i?'晨曦鏡照到西邊了':'夕照鏡照到東邊了')
       }else{
         state.miss++
         g.audio.play('back')
-        r.notice('等白珠轉到最上方，鏡心發亮時按下。')
+        r.notice('等白珠到頂端，鏡心一亮就按。')
       }
     },art,()=>!r.has(id),2.17,3.52)
     return state
   })
   const launch=dial(2.23,0xfbd965,8),target=grappleRing()
-  const landing=r.spot('landing','摸摸金環',()=>r.notice('從斷橋南岸的金圈出發，奶粉能把你拉上來。'),
+  const landing=r.spot('landing','摸摸金環',()=>r.notice('到斷橋南岸站進金圈，讓奶粉拉你過來。'),
     target,()=>!r.has('rope'),2.17)
   g.camera.forget(landing.root)
   launch.set(1)
   function sling(){
     if(powers.swinging)return
-    if(!r.travelling('powder'))return r.notice('從旅伴圖鑑選奶粉同行，再回到橋頭。')
+    if(!r.travelling('powder'))return r.notice('先在旅伴圖鑑選奶粉同行，再回橋頭。')
     g.camera.reset(0)
     g.party.cooldown=Math.min(g.party.cooldown,1.56)
     f.skillTime=Math.min(f.skillTime,1.56)
     powers.hook(landing.root.position,1,undefined,arrived=>{
-      if(!arrived)return r.notice('索線被擋住了。試試從金圈正中央起飛。')
+      if(!arrived)return r.notice('繩子卡住了。站到金圈正中間再試。')
       g.party.gain(2,'powder')
-      if(!r.has('rope'))r.award('rope',24,'一線過沙海')
+      if(!r.has('rope'))r.award('rope',24,'過橋了，腳沒沾沙')
     })
   }
   r.spot('hook','拋出牽星索',sling,{root:new T.Group().add(launch.root),update:launch.update},()=>sun()&&!powers.swinging,.68,3.2)
   const shopComplete=()=>r.has('purse')&&r.has('ledger')
   r.friend('mouse',()=>{
-    if(r.joined('mouse'))return r.say('mouse',[line('mouse','今天只收現金。昨天的我已經收過明天的錢了。')])
-    if(!r.has('rope'))return r.say('mouse',[line('mouse','我只和從天上來的人做生意。不然這塊招牌白搭得這麼高了。')])
+    if(r.joined('mouse'))return r.say('mouse',[line('mouse','你先把手放下。每次你揮回來，我就忘了要收多少。')])
+    if(!r.has('rope'))return r.say('mouse',[line('mouse','從斷橋那邊盪過來，幫我看招牌。站這裡我只看得到釘子。')])
     if(shopComplete())return r.say('mouse',[
-      line('mouse','奇怪。帳上說我收了你十八副筷子的錢，手裡卻只有十七份。'),
-      line('frog','少一份，你還挺高興？','hero'),
-      line('mouse','欠我的人，總得回來一趟。'),
-      {...line('mouse','錢袋裡的六十蛙幣，是你的酬勞。'),choices:[
-        {label:'一人一半。',reply:[line('mouse','等等，這筆我要記在哪裡？……啊，禮物。')],onChoose:()=>{
+      line('mouse','你訂了十八雙筷子。帳上寫付清，我只收到十七雙的錢。'),
+      line('frog','那你還笑？','hero'),
+      line('mouse','我在等你掏錢。'),
+      {...line('mouse','啊，換我掏。錢袋裡有六十蛙幣，給你的工錢。'),choices:[
+        {label:'各拿三十。',reply:[line('mouse','這三十我記在「禮物」喔。要打統編嗎？')],onChoose:()=>{
           if(!r.has('shared')){r.mark('shared');r.state.coins+=30}
         }},
-        {label:'幫我包起來。',reply:[line('mouse','連錢袋一起拿走吧。這個口袋太容易漏東西。')],onChoose:()=>{
+        {label:'六十都幫我裝袋。',reply:[line('mouse','袋子也給你。拿的時候托一下底，會漏。')],onChoose:()=>{
           if(!r.has('paid')){r.mark('paid');r.state.coins+=60}
         }},
       ]},
     ],()=>{r.recruit('mouse');if(r.has('shared'))g.party.gain(5,'mouse')})
     r.say('mouse',[
-      line('mouse','我在綠洲裡開了一家店，專賣失而復得的東西。'),
-      line('mouse','現在只差一只錢袋，一本帳簿。錢袋落在北邊的棗林，簿子被風吹去西岸了。'),
-      line('frog','那店裡還剩下什麼？','hero'),
-      line('mouse','失主。'),
+      line('mouse','歡迎光臨。剛剛櫃檯後面有兩隻耳朵在動。那是我。'),
+      line('mouse','我專賣失物。錢袋掉在北邊棗林，帳簿被風吹到西岸。'),
+      line('frog','那你現在賣什麼？','hero'),
+      line('mouse','你撿到什麼我就賣什麼。'),
     ],()=>{r.mark('shop');r.update()})
   })
   const cargo=['purse','ledger'].map(key=>{
     const isBag=key==='purse',item=chest(r.has(key))
     const point=r.spot(key,isBag?'取出錢袋':'翻開帳簿',()=>{
-      r.say(key,[prose(isBag?'結了鹽的錢袋':'流沙商隊　｜　最後一筆',
-        isBag?'摸起來沉甸甸的。袋口多縫了一層，針腳是奶鼠的，潦草的是奶蛙的。':
-        '「訂十八副竹筷。送往白河源頭。若收件人不在，交給七年前的我。」底下的簽名被水泡開了。','prop')],()=>{
-          r.award(key,13,isBag?'錢袋在手':'帳目有疑')
+      r.say(key,[prose(isBag?'錢袋上有一層鹽':'流沙商隊　｜　最後一張訂單',
+        isBag?'好重。袋口縫了兩排。奶鼠縫得很整齊，奶蛙縫到背面去了。':
+        '「竹筷十八雙，送到白河源頭。沒人在就交給七年前的我。」簽名泡爛了。','prop')],()=>{
+          r.award(key,13,isBag?'找到錢袋了':'帳簿裡夾了張訂單')
         })
     },{root:item.root},()=>r.has('shop')&&!r.has(key))
     point.root.rotation.y=Math.atan2(-point.root.position.x,-point.root.position.z)
@@ -106,7 +106,7 @@ function desert(r:Expedition):Story{
     const [x,z]=r.region.points[k]
     const [px,pz]=r.region.points[i?course[i-1]:'bean']
     const art=pennants(i,Math.atan2(px-x,pz-z))
-    const p=r.spot(k,'看旗號',()=>r.notice('由南邊的沙坡起跑，依序穿過一、二、三面旗。'),art,()=>false)
+    const p=r.spot(k,'看旗號',()=>r.notice('從南邊沙坡出發，照順序過三道旗門。'),art,()=>false)
     g.camera.forget(p.root)
     return p
   })
@@ -119,17 +119,17 @@ function desert(r:Expedition):Story{
     running=true;index=ticks=0
     powers.roll(yaw,0,9.5)
     const steer=g.input.gamepad?'左搖桿轉向':g.input.touch?(g.input.rightStick?'右側控制轉向':'左側控制轉向'):'A、D 轉向'
-    f.signal('穿過三道旗門　·　'+steer,1.2)
+    f.signal('依序過三道旗門　·　'+steer,1.2)
     r.refresh();g.status()
   }
   const offer=()=>{
-    if(!r.joined('mouse'))return r.say('bean',[line('bean','裁判還躲在茶棚裡找錢。請你去叫牠一下。')])
+    if(!r.joined('mouse'))return r.say('bean',[line('bean','裁判還在茶棚找錢。去叫奶鼠來，我腳已經在跑了。')])
     const again=r.has('race')
     r.say('bean',[
-      {...line('bean',again?'上次的紀錄是 '+number(r.state.times.race)+'。腳底還癢嗎？':
-        '我在教沙丘怎麼下坡。你來示範。順著小路轉向，九秒內穿過三道旗門。'),choices:[
-          {label:again?'再滾一次':'借我滾一下。',reply:[],onChoose:()=>{launchRace=true}},
-          {label:'先看看路。',reply:[line('bean','小路先往西，再往北彎。走過去也行，不過那樣不叫滾。')]},
+      {...line('bean',again?'最快是 '+number(r.state.times.race)+'。這次幫我看一下，哪隻腳先到？':
+        '我一滾就看到路、天、路、天。你轉彎，九秒內依序過三道旗門。'),choices:[
+          {label:again?'再滾一趟':'好，我來轉彎。',reply:[],onChoose:()=>{launchRace=true}},
+          {label:'我先認路。',reply:[line('bean','先往西，再往北彎。你看路就好。天我看過了。')]},
       ]},
     ],()=>{if(launchRace){launchRace=false;start()}})
   }
@@ -147,7 +147,7 @@ function desert(r:Expedition):Story{
       const p=r.get('bean').root.position
       m.reset({x:p.x,z:p.z+1.91})
       g.camera.reset(Math.PI/2)
-      r.notice('滾到場外了。從起跑線隨時再試。')
+      r.notice('沒滾完。回起跑線再來一次。')
     }else{
       const ms=Math.round(ticks*1000/60)
       const best=!r.state.times.race||ms<r.state.times.race
@@ -166,15 +166,15 @@ function desert(r:Expedition):Story{
   return {
     objective(){
       if(running)return ['白沙速降　旗門 '+index+'/3',course[index]]
-      if(!r.has('shadow')&&!sun())return ['找到被影子纏住的奶粉','powder']
-      if(!sun())return ['白珠進入頂端金弧時扣住日鏡　'+(r.has('west')||r.has('east')?1:0)+'/2',r.has('west')?'east':'west']
-      if(!r.joined('powder'))return ['把影子還給奶粉','powder']
-      if(!r.has('rope'))return [r.travelling('powder')?'在斷橋南岸用奶粉的牽星索':'邀奶粉同行，飛索渡橋','hook','powder']
-      if(!r.has('shop'))return ['拜訪綠洲茶棚裡的奶鼠','mouse']
-      if(!r.has('purse'))return ['在棗林裡找回錢袋','purse']
-      if(!r.has('ledger'))return ['找出西岸的帳簿','ledger']
-      if(!r.joined('mouse'))return ['帶著錢袋和帳簿回茶棚','mouse']
-      if(!r.joined('bean'))return ['找奶豆挑戰白沙速降','bean']
+      if(!r.has('shadow')&&!sun())return ['找腳卡住的奶粉','powder']
+      if(!sun())return ['白珠進頂端金弧就按鏡扣　'+(r.has('west')||r.has('east')?1:0)+'/2',r.has('west')?'east':'west']
+      if(!r.joined('powder'))return ['回去看奶粉能不能抬腳','powder']
+      if(!r.has('rope'))return [r.travelling('powder')?'在斷橋南岸的金圈用牽星索':'邀奶粉同行，到斷橋南岸用牽星索','hook','powder']
+      if(!r.has('shop'))return ['去綠洲茶棚找奶鼠','mouse']
+      if(!r.has('purse'))return ['去北邊棗林撿錢袋','purse']
+      if(!r.has('ledger'))return ['到西岸找帳簿','ledger']
+      if(!r.joined('mouse'))return ['把錢袋和帳簿拿回茶棚給奶鼠','mouse']
+      if(!r.joined('bean'))return ['找奶豆比白沙速降','bean']
     },
     step(dt){
       clock+=dt
@@ -219,31 +219,31 @@ function desert(r:Expedition):Story{
       sling()
       return true
     },
-    record(){return r.has('race')?`<div class="record"><h3>白沙速降　·　${number(r.state.times.race)}</h3><p>${r.has('swift')?'飛沙金牌':'挑戰 3.80 秒內完賽'}　回起跑線可以重跑。</p></div>`:''},
+    record(){return r.has('race')?`<div class="record"><h3>白沙速降　·　${number(r.state.times.race)}</h3><p>${r.has('swift')?'飛沙金牌':'在 3.80 秒內滾完'}　回起跑線可以再滾。</p></div>`:''},
   }
 }
 
 export const chapter:Chapter={
-  id:2,keepsake:ticket,title:'借來的影子',start:'powder',
+  id:2,keepsake:ticket,title:'借過，踩到了',start:'powder',
   intro:[
-    {...prose('第三章　｜　奶粉荒漠','這裡的風一吹，腳印就沒了。只有一排小小的影子，還在往前走。','far'),view:[.34,10.18,31.21,0,7.25,10,58]},
-    line('powder','站住。踩到我的了。'),
+    {...prose('第三章　｜　奶粉荒漠','風把腳印吹掉了。一排小影子還在走。有一個站得很開。','far'),view:[.34,10.18,31.21,0,7.25,10,58]},
+    line('powder','借過。你踩到我影子的手肘了。'),
   ],
   boss:[
-    prose('日蠍封印','石臺上的日晷往回走了一格。一隻赤金色的蠍子，從自己的影子裡爬了出來。','boss'),
-    prose('流沙日蠍','直線的紅光亮起時往兩側閃避。第二次掀起的沙浪會帶著人走。','boss'),
+    prose('日蠍封印','日晷倒退一格。金紅色的蠍子從自己的影子裡爬出來。尾巴也出來了。','boss'),
+    prose('流沙日蠍','紅線一亮就往旁邊閃。第二波沙浪會把你推走。','boss'),
   ],
   outro:[
-    prose('逆行的日晷','沙從刻縫裡漏光了，露出一枚銀亮的船票。','prop'),
-    line('frog','白河渡口。今天的船。','hero'),
-    prose('船票背面','兩個座號，一個乘客。備註欄寫著「'+refund+'」','prop'),
-    line('frog','那另一個座位，不就一直空著？','hero'),
-    prose('北風','風捲起砂。砂底傳來一聲船笛，接著是一座城的水聲。','far'),
+    prose('日晷的刻縫','沙漏光了。裡面卡了一張銀船票。','prop'),
+    line('frog','白河渡口，今天的早船。幾號靠窗啊？','hero'),
+    prose('船票背面','乘客一位。七號、八號。「'+refund+'」','prop'),
+    line('frog','那我坐七號。八號放早餐。','hero'),
+    prose('沙底下','北風吹起一層沙。底下先響了一聲船笛，接著是整座城的水聲。','far'),
   ],
   memories:[
-    '爐子沒有香灰，只有一堆揉皺的風乾收據。每一張都寫著「今天有空，回家吃飯」。',
-    '這是一幅十七人合照。畫家在邊上留了一道空白，說是等拍照的人入席。',
-    '有兩個名字被刻在一起。太陽落下時，凹進去的筆畫會填滿金色的粉末，讀起來便只剩「回去」。',
+    '爐子裡沒香灰，塞滿揉成一團的收據。每張都寫「今天有空，回家吃飯」。有一張勾了外帶。',
+    '合照裡有十七個人。畫家在旁邊留了一格給拍照的人。他還在叫大家往中間靠。',
+    '兩個名字刻在一起。太陽一下山，金粉就把字填到只剩「回去」。底下有人刻「去哪」。',
   ],
   play:desert,
 }

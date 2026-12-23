@@ -30,6 +30,11 @@ export const meadowArena:Arena={
   crates:[[5.52,18.384],[-7.54,15.46],[-7.84,-10.38],[8.15,-5.65],[-16.45,-18.41],[9.03,-24.8],[14,20.8]],
 }
 
+const victoryLines=[
+  '村鐘不走了','值夜的總算下班了','影子先投降了','退潮了，牠還在飄',
+  '明信片可以吐出來了','花打了個哈欠','這次打卡算下班',
+]
+
 export class Combat {
   root=new T.Group()
   foes:Enemy[]=[]
@@ -73,6 +78,7 @@ export class Combat {
   private aim=0
   private power=1
   private counter=0
+  private returnSpot?:{at:T.Vector3;until:number;left:boolean}
   private wind=false
   private finisher?:Enemy
   private mark=new T.Vector3()
@@ -187,6 +193,7 @@ export class Combat {
     },2.59)
   }
   stow(){
+    this.returnSpot=undefined
     this.queued=this.charge=this.skillBuffer=this.jumpWindow=this.breakWindow=this.comboWindow=0
     this.aimedYaw=this.lock=this.active=undefined
     this.heavy=this.wind=this.wasHeld=false
@@ -194,6 +201,7 @@ export class Combat {
   }
   clear(removeAll=false) {
     this.trial=undefined
+    this.returnSpot=undefined
     this.incoming.clear()
     if(this.boss||removeAll){
       for(const f of [...this.foes]){
@@ -293,15 +301,17 @@ export class Combat {
   hurt(foe:Enemy,damage:number){
     const g=this.game,m=g.motor
     if(this.immune>0||this.defeated||m.invulnerable)return
+    const n=Math.max(1,Math.round(damage*(this.trial?1.15:1)*(1+.056*g.world.land.id+.11*(g.saveData.run-1))*(1-this.armor)))
     if(this.shield>0){
+      if(n>=this.health)g.awards.earn('fight-shield')
       g.party.fusion.earn(21)
       this.shield=Math.max(0,this.shield-1.43);this.immune=.58
       g.effects.burst('shield',m.position,m.facing);g.audio.play('guard');g.input.haptics.pulse('guard')
       this.float(m.position,'格擋','nature')
       return
     }
+    this.returnSpot=undefined
     if(this.trial)this.trial.hurt=true
-    const n=Math.max(1,Math.round(damage*(this.trial?1.15:1)*(1+.056*g.world.land.id+.11*(g.saveData.run-1))*(1-this.armor)))
     this.health=Math.max(0,this.health-n);this.red=1;this.immune=.76
     this.flinch=.265;this.comboTimer=this.hits=this.charge=this.queued=0
     this.active=undefined;this.heavy=this.wind=this.wasHeld=false
@@ -309,13 +319,19 @@ export class Combat {
     this.float(m.position,'−'+n,'hurt',2.1)
     g.effects.burst('hit',this.x0.copy(m.position).setY(m.position.y+1),m.facing,.84,0xff776b)
     g.audio.play('hurt');g.input.haptics.pulse('hurt')
-    if(this.health<=0&&!g.party.rescue())this.fall()
+    if(this.health<=0&&!g.party.rescue())this.fall(foe)
   }
-  private fall(){
+  private fall(foe:Enemy){
     const g=this.game
     this.defeated=true;g.audio.play('defeat')
     g.ui.screen('paused',g.input)
-    g.ui.panel('defeat','暫歇一刻',g.place,`<article><p>旅伴扶著你，一起往回走。收集的物品、委託和蛙幣都還在。</p></article>${option('return','回到'+stopName[g.here],'home')}`,'return')
+    const line=g.party.spent?'剛才是奶蛋接住你。這次是地板。':
+      this.trial?'你倒下了。回聲又倒了一次。':
+      foe.kind==='scout'?'裂盞試吃了一口。你先躺一下。':
+      foe.kind==='brute'?'石舂把地面敲平了。連你一起。':
+      foe.kind==='caster'?'燭魘瞄了半天。你剛好站在那裡。':
+      `${foe.name}還站著。你先坐下了。`
+    g.ui.panel('defeat','這回沒打贏',g.place,`<article><p>${line}</p><p>物品、委託進度和蛙幣都保留。</p></article>${option('return','回到'+stopName[g.here],'home')}`,'return')
   }
   vanquished(foe:Enemy) {
     this.game.camera.forget(foe.actor.root)
@@ -330,7 +346,10 @@ export class Combat {
     g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
     if(isBoss){
       g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5;this.timeLock=0
-      this.signal(`${foe.name}　·　${replay?'試煉通過':'解放'}`,2.46)
+      if(g.party.spent)g.awards.earn('fight-egg')
+      const result=replay?(replay.hurt?'試煉通過　·　回聲也認輸了':'無傷通過　·　回聲白忙了'):
+        `${foe.name}已解放　·　${victoryLines[g.here]}`
+      this.signal(result,2.46)
       g.camera.shake=.093
     }
     g.village.refresh();g.save();g.status()
@@ -388,8 +407,12 @@ export class Combat {
       if(!foe.alive||!this.canTouch(foe.position,reach+foe.radius*.54,spec.arc))continue
       if(Math.abs(foe.position.y-m.position.y)>3.4)continue
       const actualFinish=finish&&foe===this.finisher
+      const interrupt=kind==='air'&&foe.wind
+      const overkill=kind==='heavy'&&foe.health<=foe.max*.1
       const hit=foe.damage(spec.power*power,this.force(kind),heading(m.position,foe.position),strong?8.5:2.6,actualFinish)
       if(!hit)continue
+      if(interrupt&&foe.state==='exposed')g.awards.earn('fight-interrupt')
+      if(overkill&&!foe.alive)g.awards.earn('fight-overkill')
       landed=true
       g.party.fusion.earn(strong?17:11)
       this.hits++;this.comboTimer=2.21
@@ -534,7 +557,7 @@ export class Combat {
     if(h.pressed('jump')&&!fused)this.jumpWindow=.135
     const jump=this.jumpWindow>0&&!this.active&&!fused
     if(jump||fused)this.jumpWindow=0
-    const before=m.roll
+    const before=m.roll,grounded=m.grounded
     // The first roll step can already cross a rim. Judge the takeoff
     // point, so rolling out of the last few centimetres still counts.
     this.x0.copy(m.position)
@@ -547,9 +570,8 @@ export class Combat {
     if(!before&&m.roll>0&&!m.diving&&!this.timeLock&&!this.slowTime){
       const p=this.x0,y=p.y-g.world.land.floor(p.x,p.z)
       const first=this.incoming.source
-      if(!first?.testDodge(p,y)){
-        for(const foe of this.foes)if(foe!==first&&foe.testDodge(p,y))break
-      }
+      const dodged=first?.testDodge(p,y)||this.foes.some(foe=>foe!==first&&foe.testDodge(p,y))
+      if(dodged&&grounded)this.returnSpot={at:p.clone(),until:g.played+1.65,left:false}
     }
     if(this.boss?.alive&&distance(m.position,this.arena.center)>this.arena.radius+1.4){
       const p=m.position,c=this.arena.center,scale=(this.arena.radius+1.4)/distance(p,c)
@@ -561,6 +583,17 @@ export class Combat {
       if(!this.timeLock||!foe.alive)foe.tick(dt)
       if(foe.aggro)this.danger=4.48
       if(this.defeated)return
+    }
+    // Only track a real, grounded perfect dodge. Require the player to leave
+    // the spot first, so a roll into a wall cannot count as a round trip.
+    const spot=this.returnSpot
+    if(spot){
+      if(g.played>spot.until||fused||this.active||m.diving)this.returnSpot=undefined
+      else if(!spot.left)spot.left=distance(m.position,spot.at)>1.5
+      else if(m.grounded&&!m.roll&&m.position.distanceToSquared(spot.at)<=.25**2){
+        this.returnSpot=undefined
+        g.awards.earn('fight-polite')
+      }
     }
     this.incoming.update(this)
     if(this.winAt>0){
@@ -580,7 +613,7 @@ export class Combat {
           this.danger=0
           g.village.won()
         }
-        else g.ui.toast('鐘野恢復寧靜　·　村鐘上傳來三聲輕響',3e3)
+        else g.ui.toast('鐘停了。又汪了三聲。　去鐘野中央接奶狗回家',3e3)
         this.trial=undefined
       }
     }

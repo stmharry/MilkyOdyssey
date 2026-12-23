@@ -86,7 +86,7 @@ export const region:Region={
     [-22,-21,'松風驛'],[-1,-35,'霞光雲寺'],[21,-22,'氂牛雪原']],
   climate:{
     top:0x344b8a,sky:0x82bcea,haze:0xffd5bc,sun:0xffdbac,zenith:0xc2dcff,bounce:0xb3a9d9,
-    intensity:3.24,ambient:1.42,fog:0xb4c9e4,stone:0xd2e1f8,high:0x6d8db9,low:0x163854,
+    intensity:3.24,ambient:1.42,fog:0x98b7d9,stone:0xd2e1f8,high:0x6d8db9,low:0x163854,
     grass:0xb4cde3,grassTip:0xfff5ea,road:0xa397a3,water:0x57bfe0,foam:0xe0ffff,cloud:0xfff4ef,snowline:5,
   },
 }

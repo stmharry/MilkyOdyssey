@@ -17,15 +17,8 @@ import { el,action } from '../ui/shell.ts'
 import { Album } from '../ui/album.ts'
 import type { PointOfInterest } from './locality.ts'
 import type { Enemy } from './enemy.ts'
+import { perch } from './perches.ts'
 
-// Perch in a gliding pose, measured to where both claws close. The bird's
-// toes hook slightly below its root. The rabbit hangs from its ear tips.
-const perch:Record<Role,[number,number]>={
-  frog:[2.16,.36],egg:[1.58,-.11],dog:[1.97,.59],powder:[2.16,.36],
-  rooster:[0,0],fish:[1.88,.04],sigma:[2.09,.2],trickster:[1.89,.23],
-  veil:[3.17,.11],mouse:[1.876,.03],little:[1.523,.07],bean:[1.424,-.06],
-  cat:[1.79,.32],rabbit:[2.837,.02],soy:[1.86,-.01],tea:[2.03,.045],bottle:[1.75,.04],
-}
 interface Trace {id:string;position:T.Vector3;name:string}
 /** Combat and exploration use the same two travelling actors.
  * The original narrator still appears in story cutaways after switching. */
@@ -59,7 +52,7 @@ export class Party {
   private speed=0
   private leap=0
   private carrying=0
-  private perchHeight=0
+  private perchPoint=new T.Vector3()
   private standing=0
   private revival=0
   private castTime=0
@@ -91,9 +84,8 @@ export class Party {
   has(r:Role){return this.leadId===r||this.buddyId===r}
   costume(){
     const s=this.state
-    const tall=this.leadId==='veil'?3.24:this.leadId==='rabbit'?2.95:0
+    const tall=this.leadId==='veil'?3.24:this.leadId==='rabbit'?2.95*this.lead.root.scale.y:0
     const hat=s.gear[2]==='chef'&&this.leadId!=='rabbit'?.22:0
-    this.perchHeight=perch[this.leadId][0]+hat
     this.g.camera.crown=this.standing=tall?tall+hat:0
     this.lead.kit?.(s.kits.includes(s.lead)&&!s.gear[2])
     this.buddy?.kit?.(s.kits.includes(s.partner))
@@ -162,7 +154,6 @@ export class Party {
       this.buddyId=id
       this.buddy=id?createActor(id):undefined
       if(this.buddy){
-        this.buddy.root.scale.setScalar(id==='egg'?.94:.79)
         g.display.scene.add(this.buddy.root)
       }
     }
@@ -405,7 +396,7 @@ export class Party {
     if(!snap&&this.buddyId==='dog'&&fetch?.active){
       fetch.buddy(c,dt)
       this.shadow.position.set(position.x,land.floor(position.x,position.z)+.043,position.z)
-      this.shadow.scale.setScalar(.74)
+      this.shadow.scale.setScalar(c.root.scale.x*.91)
       return
     }
     // Give both actors room as the camera swings around a finisher.
@@ -433,7 +424,34 @@ export class Party {
     this.carrying=glide?clamp(this.carrying+dt*(soaring?3.82:-4.28),0,1):0
     const flying=this.carrying>0
     const rise=smooth(0,.646,this.carrying)
-    this.g.camera.crown=mix(this.standing,this.perchHeight+1.92,rise)
+    const close=smooth(.43,1,this.carrying)
+    // Start framing the pair before the bird rises on the near shoulder.
+    // Keep room for the falling feet while the camera settles after release.
+    const launch=glide&&!m.grounded&&m.airTime>.033&&g.input.held('jump')
+    if(flying||launch){
+      const scale=c.root.scale.y
+      perch(this.perchPoint,this.lead.root,this.leadId,this.state.gear[2],m.facing,scale)
+      const crown=this.perchPoint.y-p.y+2.49*scale
+      const room=launch?mix(Math.max(3.62,crown+.86),crown,close):Math.max(3.62,crown)
+      g.camera.crown=mix(g.camera.crown,room,decay(22,dt))
+    }else if(!glide||(!m.grounded&&m.airTime<=.147))g.camera.crown=this.standing
+    else if(m.grounded&&g.camera.crown>this.standing){
+      const next=Math.max(this.standing,g.camera.crown-dt*6)
+      g.camera.crown=next<2.4?this.standing:next
+    }
+    const releasing=glide&&!launch&&g.camera.crown>this.standing
+    if(flying||releasing&&!m.grounded){
+      // Stay level with the lead until touchdown, clear of the lens.
+      const behind=Math.max(0,(this.follow.x-p.x)*Math.sin(a)+(this.follow.z-p.z)*Math.cos(a))
+      this.follow.x-=Math.sin(a)*behind
+      this.follow.z-=Math.cos(a)*behind
+    }
+    // Cap the chase camera's vertical lag on release. Leave room below
+    // the focus for the falling feet, even with a toque above the tailor.
+    if(releasing){
+      const center=Math.max(1.32,g.camera.crown*.512,g.camera.zoom*.3)
+      g.camera.focus.y=Math.min(g.camera.focus.y,p.y+center)
+    }
     if(this.fusion.active){
       this.fusion.guide(position)
     }else if(this.powers.climb){
@@ -452,14 +470,10 @@ export class Party {
       this.follow.y+=.61
       position.lerp(this.follow,d>4?1:decay(17,dt))
     }else if(flying){
-      const close=smooth(.43,1,this.carrying)
-      this.follow.lerp(p,close)
-      const forward=perch[this.leadId][1]*close
-      this.follow.x+=Math.sin(m.facing)*forward
-      this.follow.z+=Math.cos(m.facing)*forward
+      this.follow.lerp(this.perchPoint,close)
       position.lerp(this.follow,snap||d>5?1:mix(decay(17,dt),1,close))
       position.y=mix(land.floor(position.x,position.z)+Math.max(0,p.y-land.floor(p.x,p.z))*.53,
-        p.y+this.perchHeight,rise)+.23*Math.sin(Math.PI*close)
+        this.perchPoint.y,rise)+.23*Math.sin(Math.PI*close)
     }else if(this.leap>0){
       const t=1-this.leap/.61,amount=Math.sin(t*Math.PI)
       position.lerpVectors(this.origin,this.aim,amount)
@@ -467,15 +481,22 @@ export class Party {
     }else{
       if(snap||d>8.5||tracking)position.lerp(this.follow,speed)
       else this.path.advance(position,p,this.follow,a,dt)
+      g.physics.guideCompanion(snap||d>8.5?p:this.last,position,p)
       position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
+    }
+    // After letting go, descend beside the lead. The usual half-height
+    // jump would drop the rooster out of shot before the lead lands.
+    if(releasing&&!m.grounded&&!this.leap){
+      const float=.24*smooth(0,.85,p.y-land.floor(p.x,p.z))
+      position.y=Math.max(position.y,p.y+float)
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
     const hold=this.buddyId==='egg'&&this.revival>0&&this.speed<.92&&!this.fusion.active
     const yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,position):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
-    c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
+    c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:mix(decay(9.4,dt),1,close))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     if(this.powers.climb)this.shadow.visible=false
-    this.shadow.scale.setScalar(.74)
+    this.shadow.scale.setScalar(c.root.scale.x*.91)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
     c.detail?.(!this.fusion.active&&position.distanceToSquared(g.display.camera.position)>(8+g.display.quality*3.8)**2)
     c.animate(dt,hold?{glance:this.rescueLean}:{carry:this.lift,climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})

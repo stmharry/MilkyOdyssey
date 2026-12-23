@@ -130,8 +130,8 @@ export const region:Region={
     [-32,-18,'白沙古道'],[0,-32,'日輪神殿'],[20,-20,'流沙蠍巢']],
   climate:{
     top:0x2362a0,sky:0x67c9df,haze:0xffdfad,sun:0xffe1ae,zenith:0xb7dcff,bounce:0xffad75,
-    intensity:3.74,ambient:1.51,fog:0xe7c39a,stone:0xe19e69,high:0xc16a48,low:0x447d71,
-    grass:0xf3bc72,grassTip:0xffedbf,road:0xffe2a4,water:0x24bdbf,foam:0x7cf3ed,cloud:0xfff7dc,snowline:77,
+    intensity:3.74,ambient:1.51,fog:0xd6987b,stone:0xe19e69,high:0xc16a48,low:0x447d71,
+    grass:0xe78b49,grassTip:0xffd983,road:0xffcf83,water:0x24bdbf,foam:0x7cf3ed,cloud:0xfff7dc,snowline:77,
   },
   decorate(land,walls){
     return [...sanctuary(land,walls),...caravan(land,walls),sandstone(land,walls),powderWind(land)]

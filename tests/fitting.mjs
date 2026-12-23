@@ -1,11 +1,11 @@
 import { withGame } from './harness.mjs'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
-const party=['frog','egg','dog','powder','rooster','fish','mouse','cat','rabbit','veil']
+const party=['frog','egg','dog','powder','rooster','fish','mouse','cat','rabbit','veil','bean','little','trickster','soy','tea','bottle','sigma']
 const roles=process.argv.slice(2)
 assert.ok(roles.every(k=>party.includes(k)))
 const flags=['met','mill','well','echo','boss0','rescued0','post','chapter0','rematch']
-const inventory=['reed','blade','ladle','shell','star','bell','scarf','straw','chef']
+const inventory=['reed','blade','ladle','shell','star','bell','wick','scarf','straw','chef']
 await withGame(async(page)=>{
   await page.evaluate(()=>{
     const g=game
@@ -26,13 +26,20 @@ await withGame(async(page)=>{
   if(roles.length){
     const checks=[]
     for(const role of roles)for(const item of (process.env.PIECES||'scarf straw chef star').split(' ')){
-      const info=await page.evaluate(([role,item])=>{
+      const info=await page.evaluate(([role,item,compact])=>{
         const g=game
-        g.saveData.lead=role
-        g.saveData.gear=['ladle','star','']
+        if(g.party.leadId!==role)g.command('pick:lead:'+role)
+        // Compare a scarf alone with a full loadout. Previewing an item
+        // must leave the field actor untouched until we actually wear it.
+        g.saveData.gear=item==='scarf'?['','','']:['reed','star','chef'].map(id=>id===item?'':id)
+        g.party.costume()
         g.command('gear:'+item)
         const s=g.party.album.studio, a=s.actor.root, view=s.camera
+        if(g.party.leadId!==role||s.role!==role||g.workshop.selected!==item)throw Error(role+' '+item+' selection')
+        s.actor.detail?.(compact)
         s.draw(g.display.renderer,.1,true)
+        if(!a.getObjectByName('gear.'+item)||g.party.lead.root.getObjectByName('gear.'+item))
+          throw Error(role+' '+item+' preview')
         a.updateMatrixWorld(true)
         view.updateMatrixWorld(true)
         const p=a.position.clone()
@@ -48,10 +55,29 @@ await withGame(async(page)=>{
           }
         })
         return [l,r,t,b].map(v=>+v.toFixed(3))
-      },[role,item])
+      },[role,item,!!process.env.COMPACT])
       const [l,r,t,b]=info
-      if(!(l>-.99&&r<.047&&t<.98&&b>-.99))checks.push({role,item,info})
+      if(!(l>-.99&&r<.025&&t<.98&&b>-.99&&t-b>.63))checks.push({role,item,info})
       await shot(role+'-'+item)
+      const fitted=await page.evaluate(item=>{
+        const g=game,preview=g.party.album.studio.actor.root
+        g.command('wear:'+item)
+        g.command('close')
+        g.draw(1/60)
+        const lead=g.party.lead.root
+        if(g.ui.mode!=='playing'||!lead.visible||!lead.scale.equals(preview.scale))return false
+        const [weapon]=g.saveData.gear
+        if(weapon)for(const root of [preview,lead]){
+          const grip=['palm.-1','hand.-1','wing.-1','paddle.-1'].map(n=>root.getObjectByName(n)).find(Boolean)
+          const point=root.getObjectByName('gear.'+weapon).getWorldPosition(root.position.clone())
+          if(grip.worldToLocal(point).length()>(['wing.-1','paddle.-1'].includes(grip.name)?.56:.22))return false
+        }
+        return g.saveData.gear.includes(item)&&g.saveData.gear.filter(Boolean).every(id=>{
+          const field=lead.getObjectByName('gear.'+id),model=preview.getObjectByName('gear.'+id)
+          return field?.visible&&model?.visible&&field.parent.name===model.parent.name
+        })
+      },item)
+      assert.ok(fitted,role+' '+item+' field attachment')
     }
     assert.deepEqual(checks,[])
   }else if(!process.env.GEAR_ONLY)for(const i of [0,1,2]){
@@ -75,4 +101,4 @@ await withGame(async(page)=>{
   assert.deepEqual(await page.evaluate(()=>game.motor.position.toArray()),known)
   console.log('Site and wardrobe preview left player at',known)
 },{touch:true,viewport:{width:+process.env.WIDTH||844,height:+process.env.HEIGHT||390},save:{schema:4,started:true,flags,party,coins:632,inventory,
-  settings:{quality:+process.env.QUALITY||0,reduced:true}}})
+  settings:{quality:+process.env.QUALITY||0,reduced:true,largeText:!!process.env.LARGE}}})

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Prop } from '../../../art/contracts.ts'
 import { Craft, assemble, cos, sin, PI, TAU, random, type Point } from '../../../art/landmarks/craft.ts'
+import { pigment } from '../../pigment.ts'
 import { tint } from '../../../art/mesh.ts'
 
 const bronze=0xb37246, gold=0xffce7a, ivory=0xfff1bf, ice=0xaffaff, enamel=0x302650, patina=0x487c7c
@@ -23,7 +24,9 @@ function bezel(b:Craft,r:number){
 // in the same local frame as their bronze gimbal.
 export function orrery():Prop {
   const sun=new Craft(),frame=new Craft()
-  sun.oval([0,0,0],[1.42,1.42,1.42],ivory,undefined,24)
+  const amber=new T.Color(0xff982e),white=new T.Color(0xfffee7)
+  sun.oval([0,0,0],[1.42,1.42,1.42],(_,y,z)=>
+    amber.clone().lerp(white,.5+.22*y+.22*z),undefined,24)
   for(let j=0;j<16;j++) {
     const a=TAU*j/16
     frame.beam([1.3*sin(a),1.3*cos(a),0],[(j%2?2:2.6)*sin(a),(j%2?2:2.6)*cos(a),0],.16,gold,.006,5)
@@ -65,6 +68,9 @@ function meridian(stone:Craft,light:Craft){
     stone.arch(center,r,r+2.7,4,n,0x70657d,from,to,.028)
     stone.arch(center,r-.27,r+.25,4.54,n,bronze,from,to,.019)
     stone.arch(center,r+2.55,r+2.99,4.41,n,gold,from,to,.019)
+    // Thin gilding on the inner return stays visible through the gate.
+    stone.arch(center,r-.33,r-.24,2.9,n,enamel,from,to,.036)
+    stone.arch(center,r-.38,r-.31,.51,n,gold,from,to,.056)
     light.arch([0,8,-55.97],r+.58,r+.75,.11,n,ivory,from,to,.06)
     for(let i=0;i<n;i++){
       const a=from+(i+.5)*(to-from)/n
@@ -97,10 +103,10 @@ type Random=ReturnType<typeof random>
 // more deeply than the pale cut lip so the shadow line stays continuous.
 function crag(b:Craft,rand:Random,x:number,y:number,z:number,r:number,h:number){
   const phase=rand(0,TAU),slope=rand(-.31,.31)
-  const foot=.24+.12*sin(phase*3)
+  const foot=.19+.11*sin(phase*3)
   const profile=[
-    [0,foot,0x39324b],[.16,foot+.24,0x554865],[.5,.71,0x65596c],
-    [.55,.63,0x342d51],[.59,.9,0xb58b71],[.85,1,0x71637e],[.98,.83,0xdbbca5],[1,.001,0xffdfbe],
+    [0,foot,0x354265],[.19,foot+.2,0x405677],[.5,.71,0x63647e],
+    [.55,.69,0x243651],[.59,.9,0xce995b],[.85,1,0x727e95],[.98,.83,0xe5ceb4],[1,.001,0xffdfbe],
   ]
   const edges=Array.from({length:9},()=>rand(.72,1.13))
   const start=b.positions.length/3
@@ -114,7 +120,7 @@ function crag(b:Craft,rand:Random,x:number,y:number,z:number,r:number,h:number){
   },(_x,_y,_z,v,u)=>tint(profile[Math.round(v*7)][2],.88+.21*cos(u*TAU*4+phase)))
   // Close the exposed, sheared underside.
   const end=b.positions.length/3
-  b.vertex(x+slope*r,y-h*.08,z,0x382d48)
+  b.vertex(x+slope*r,y-h*.08,z,0x2e3655)
   for(let j=0;j<9;j++)b.indices.push(end,start+(j+1)%9,start+j)
 }
 
@@ -144,9 +150,10 @@ function bearing(b:Craft,x:number,y:number,z:number,r:number,broken:boolean){
 function islands(rand:Random,phase:number){
   const rock=new Craft()
   for(let i=0;i<5;i++){
-    const a=.69+(i*3+phase)*(TAU-1.15)/15
+    // Lift the first shelf above the orrery and leave its eastern rim clear.
+    const a=.69+(i*3+phase)*(TAU-1.15)/15+(i===0&&phase===1?.09:0)
     const d=rand(46,66),x=d*sin(a),z=-d*cos(a)
-    const r=rand(2.3,7),h=r*rand(1.5,2.8),y=rand(6,18)
+    const r=rand(2.3,7),h=r*rand(1.5,2.8),y=rand(6,18)+(i===0&&phase===0?40:0)
     crag(rock,rand,x,y,z,r,h)
     for(let k=0;k<4;k++){
       const angle=rand(0,TAU),rad=r*rand(.19,.51)
@@ -158,7 +165,10 @@ function islands(rand:Random,phase:number){
   // A few-sided shard is enough at this distance. Keep a variety of
   // orientations and reserve the detailed silhouettes for the large crags.
   for(let i=0;i<41;i++){
-    const a=rand(0,TAU),d=rand(33,60),r=rand(.16,1.18),h=rand(9,32)
+    const a=rand(0,TAU),d=rand(33,60),r=rand(.09,.67),h=rand(9,32)
+    // Leave clear air inside the broken dial. Keep the random stream
+    // for the other groups and star trails independent of this cull.
+    if(cos(a)<-.85||i%3===0)continue
     const k=rock.positions.length/3
     rock.rings(1,5,(v,_,angle)=>{
       const w=r*(.71+.19*cos(angle*2+d)+.18*v)
@@ -182,7 +192,7 @@ function rays(){
       for(const level of [0,.26,1]){
         for(const s of [-1,0,1]){
           const d=size*s*(1+level)
-          const c=s?0:tint(0xffb05b,(1-level)**2*(size===.14?2.5:.75))
+          const c=s?0:tint(0xffb05b,(1-level)**2*(size===.14?2.1:.59))
           b.vertex(x-d*z/55,h*level,z+d*x/55,c)
         }
       }
@@ -217,8 +227,28 @@ function starfall(rand:Random){
 export function heavens(seed:number):Prop {
   const rand=random(seed),stone=new Craft(),light=new Craft(),root=new T.Group()
   meridian(stone,light)
-  // Keep the silhouette legible even from the far side of the lake.
   const rock=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,fog:false})
+  // The arch spans almost the entire fog range. Use a longer falloff
+  // than the ground haze to keep the hour marks visible on arrival.
+  rock.onBeforeCompile=shader=>{
+    shader.uniforms.slate={value:pigment.slate}
+    const varyings='varying vec2 faceUV; varying float mist;\n'
+    shader.vertexShader=varyings+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      mist=.325*smoothstep(16.,104.,length(mvPosition.xyz));
+      faceUV=vec2(.092*position.x+.068*position.z,.128*position.y+.055*position.z);
+    `)
+    shader.fragmentShader=varyings+'uniform sampler2D slate;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float grain=texture2D(slate,faceUV).g-.43;
+        diffuseColor.rgb*=clamp(1.+grain*2.56,.49,1.54);
+      `)
+      .replace('#include <opaque_fragment>',`
+        outgoingLight=mix(outgoingLight,vec3(.48,.46,.66),mist);
+        #include <opaque_fragment>
+      `)
+  }
   const arch=stone.mesh(rock,false)
   const fragments=[0,1,2].map(i=>islands(rand,i).mesh(rock,false))
   const stars=starfall(rand)

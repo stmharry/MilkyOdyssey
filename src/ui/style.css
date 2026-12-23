@@ -133,11 +133,19 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   content:'';position:absolute;left:7px;top:6px;width:5px;height:9px;
   border-bottom:2px solid #ffe4a8;border-right:2px solid #ffe4a8;transform:rotate(45deg)
 }
+/* The same blank face rides the sound switch. Keep the check mark. */
+.row input[type=checkbox][data-pref=sound]:before{
+  background:
+    radial-gradient(circle at 31% 36%,#1a291e 1px,#608238 1.1px 1.8px,transparent 2px),
+    radial-gradient(circle at 69% 36%,#1a291e 1px,#608238 1.1px 1.8px,transparent 2px),
+    linear-gradient(#75441e 0 0) center 60% / 4px 1px no-repeat,
+    linear-gradient(135deg,#fff2ad,#ffbe3e)
+}
 @media (forced-colors:active){
   .row input[type=checkbox]{appearance:auto}
   .row input[type=checkbox]:before,.row input[type=checkbox]:checked:after{display:none}
 }
-.row select{background:#142e34;border:1px solid #efd69963;border-radius:5px;padding:.25em .8em}
+.row select{color-scheme:dark;background:#142e34;border:1px solid #efd69963;border-radius:5px;padding:.25em .8em}
 #content input[type=range]{max-width:46%;height:29px;touch-action:none}
 @media(hover:hover){
   .option:hover,.option:focus-visible{background:#f8e2a813}
@@ -173,9 +181,28 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 .cartography>div{flex:1}
 @media(orientation:portrait){.cartography{flex-direction:column}.cartography svg{width:92%;max-height:44dvh}}
 /* A small gold sunrise ties the loading card, cover and map together. */
-.cloudSeal{height:.42em;margin:0 auto .051em;color:#ffdf96}
+.cloudSeal{position:relative;height:.42em;margin:0 auto .051em;color:#ffdf96}
 .cloudSeal svg{height:.55em;width:1.82em;filter:drop-shadow(0 2px 3px #121d20ad);fill:none;stroke:currentColor}
 .cloudSeal i{width:.587em}
+/* Balance on the summit. Only the earmuffs respond to the sound switch. */
+.cloudSeal .sunEgg{
+  position:absolute;bottom:calc(50% + .151em);width:auto;height:min(.79em,15vh);
+  filter:drop-shadow(0 2px 2px #13282db0);transform-origin:50% 97%;
+  animation:balance 1.9s ease-out both
+}
+@keyframes balance{0%,62%{transform:rotate(-13deg)}69%,90%{transform:rotate(4deg)}}
+.earmuffs{opacity:0}
+#cover:has([data-do=sound][aria-pressed=false]) .earmuffs{
+  opacity:1;animation:quiet .62s ease-out both
+}
+@keyframes quiet{0%,68%{opacity:0;transform:translateY(-14px)}85%{opacity:1;transform:translateY(3px)}}
+#cover.still :is(.sunEgg,.earmuffs){animation:none!important}
+@media(orientation:landscape) and (max-height:360px){
+  .cloudSeal .sunEgg{max-height:calc(15vh - .55 * env(safe-area-inset-bottom))}
+}
+@media(orientation:portrait){
+  .cloudSeal .sunEgg{height:min(.79em,8vh)}
+}
 .brand h1{filter:drop-shadow(0 .032em .027em #0b232de0) drop-shadow(.01em .017em 0 #66521e62)}
 .roman{font-size:.154em;letter-spacing:.336em;text-shadow:0 2px 4px #071d24,0 0 13px #071d249c}
 .begin{background:linear-gradient(115deg,#efc87f,#fff0c7 41%,#ffebb6 67%,#e9b761);margin-top:clamp(18px,6.74vh,76px)}
@@ -263,3 +290,24 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 #ui:not(.hasPad) #padGuide{order:1}
 #hud [data-pad-key]{position:relative}
 #hud [data-pad-key]::before{content:attr(data-pad-key);position:absolute;bottom:-.24em;right:-.18em;display:grid;place-items:center;width:1.28em;height:1.28em;border-radius:50%;background:var(--ivory);color:var(--ink);font:700 14px/1 system-ui}
+
+#playHint{
+  position:absolute;pointer-events:none;right:var(--right);bottom:calc(var(--bottom) + 4px);
+  padding:.42em 1.25em;font:500 clamp(12px,1.94vmin,17px)/1.45 system-ui,Text,sans-serif;
+  letter-spacing:.048em;color:#fff7d8;text-shadow:0 1px 3px #142329,0 0 5px #0a1923;
+  background:linear-gradient(90deg,transparent,#0b25346b 13%,#0b25347d 87%,transparent);
+}
+#playHint:empty{display:none}
+#ui[data-mode=title]:has(#toast:not([hidden])) #playHint{visibility:hidden}
+#ui[data-mode=title] #toast{
+  top:auto;left:auto;right:var(--right);transform:none;max-width:55vw;
+  bottom:calc(var(--bottom) + 4px);font-size:clamp(13px,2.06vmin,17px);padding:.35em 1.2em;
+}
+@media(max-height:360px) and (orientation:landscape){
+  #playHint{bottom:max(3px,env(safe-area-inset-bottom));font-size:11px}
+}
+@media(orientation:portrait){
+  #playHint{bottom:calc(var(--bottom) + 43px);width:100%;text-align:center;right:0;padding:0}
+  #portrait{display:none}
+  #ui[data-mode=title] #toast{bottom:calc(var(--bottom) + 37px);max-width:98vw;right:50%;transform:translateX(50%)}
+}

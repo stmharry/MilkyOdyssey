@@ -91,8 +91,8 @@ export const region:Region={
   }),
   climate:{
     top:0x17204d,sky:0x416a9e,haze:0xffb497,sun:0xffbb8e,zenith:0x92c4ff,bounce:0x9c87ad,
-    intensity:2.72,ambient:1.61,fog:0x779cb9,stone:0x728699,high:0x9899c3,low:0x233956,
-    grass:0x316e74,grassTip:0x83c4aa,road:0xd6ae8f,water:0x126b87,foam:0xd5fffc,cloud:0xf2b7b3,snowline:31,
+    intensity:2.72,ambient:1.61,fog:0x6386a7,stone:0x728699,high:0x9899c3,low:0x233956,
+    grass:0x175764,grassTip:0x61c295,road:0xddac77,water:0x126b87,foam:0xd5fffc,cloud:0xf2b7b3,snowline:31,
   },
   arena,points,dew,secrets,landmark,
   labels:[[0,28,'沉沒奶城'],[-12,21,'避風灣'],[-15,-2,'孤燈嶼'],[-28,-13,'斷潮堤'],

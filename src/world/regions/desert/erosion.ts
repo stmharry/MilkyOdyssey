@@ -3,9 +3,14 @@ import { pigment, relief } from '../../pigment.ts'
 
 // The road was quarried in the same valley. Keep beds continuous across
 // buttresses, with finer pits on cut stone and clean enamel on the inlay.
-export function erode(material:Material,cut=false){
-  material.customProgramCacheKey=()=>cut?'sawn-sandstone':'wind-cut-bluffs'
+export function erode(material:Material,cut=false,reeds=false){
+  material.customProgramCacheKey=()=>reeds?'glazed-reeds':cut?'sawn-sandstone':'wind-cut-bluffs'
   material.onBeforeCompile=shader=>{
+    if(reeds){
+      shader.vertexShader='attribute vec2 reed;varying vec2 flute;\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\n flute=reed;')
+      shader.fragmentShader='varying vec2 flute;\n'+shader.fragmentShader
+    }
     shader.uniforms.face={value:pigment.slate}
     shader.vertexShader='varying vec3 bedPos,bedNormal;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`
@@ -37,6 +42,20 @@ export function erode(material:Material,cut=false){
         diffuseColor.rgb*=1.+roughnessBed;
         diffuseColor.gb*=1.-vec2(.14,.23)*cutLine*wear;
         float ridgeHeight=(chips-cutLine*.061)*wear*${cut?'.061':'.26'};
+        ${reeds?`
+        float h=flute.y;
+        float ink=flute.x;
+        float softness=.042+min(.23,fwidth(ink)*.5);
+        float wearEdge=.11*band+.52*chips;
+        float body=smoothstep(1.14,1.24,h);
+        float tip=1.-smoothstep(1.28,1.53,h-1.12*ink+wearEdge);
+        float point=smoothstep(.48-softness,.48+softness,ink+wearEdge*.48)*body*tip;
+        float gouge=smoothstep(.74,.99,ink)*body;
+        vec3 glaze=mix(vec3(.016,.09,.12),vec3(.043,.39,.32),ink);
+        diffuseColor.rgb=mix(diffuseColor.rgb,glaze*(.84+3.*chips),point*.89);
+        diffuseColor.rgb*=1.-.47*gouge;
+        ridgeHeight-=.023*gouge;
+        `:''}
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>

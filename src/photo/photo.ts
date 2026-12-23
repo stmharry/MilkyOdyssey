@@ -16,9 +16,16 @@ const seal=(i:number)=>`<svg class="cancellation" viewBox="0 0 84 54" aria-hidde
   <path d="M42 21Q35 18 27 21T12 21T1 21M42 26Q35 23 27 26T12 26T1 26M42 31Q35 28 27 31T12 31T1 31"/>
   <text x="55" y="39" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="1">0${i+1}</text>
 </svg>`
+const replies:Partial<Record<typeof viewSites[number]['role'],string>>={
+  rooster:'那盞燈一亮我就叫。昨晚早上了八次。',
+  mouse:'我拿神殿上面那枚付。老闆說他找不開。',
+  fish:'鐘樓的長針借我剔個牙。現在都整點。',
+  rabbit:'鐘聲寄到了嗎？我這邊還有一點嗡嗡嗡。',
+  soy:'藥方寫一朵花。我摘了。屋頂沒了。',
+}
 const letter=(i:number)=>{
   const s=viewSites[i]
-  return `<blockquote>${s.line}<cite>${names[s.role]}　寄自${regions[i]}</cite></blockquote>`
+  return `<blockquote>${replies[s.role]??s.line}<cite>${names[s.role]}　寄自${regions[i]}</cite></blockquote>`
 }
 const saveButton=()=>option('savePrint','下載相片','save','JPG')
 
@@ -79,7 +86,7 @@ export class Photo{
     }).join('')
     g.ui.panel('postbox','風景郵局',`風景郵戳　${count} / 7`,`
       <div class="postalDesk">${option('freelens','隨手拍','camera')}
-      <p class="mailIntro">${count===7?'七枚郵戳都收齊了。家人寄來的明信片，隨時都能再讀。':'沿途找架在三腳架上的相機。把金星對準取景框，拍下地標，收一張家人的明信片。'}</p></div>
+      <p class="mailIntro">${count===7?'七枚郵戳都蓋好了。還有一枚蓋在桌上。':'找三腳架上的相機。把金星移進框裡，拍下地標就有明信片。隨手拍可以拍屁股。'}</p></div>
       <div class="mailGrid">${cards}</div>
       <p class="fineprint">同一份存檔的各趟旅程，每地共用一張相片。清除網站資料前，記得在遊戲設定裡下載備份。</p>`,'menu')
     for(let i=0;i<viewSites.length;i++)if(marked(s,i))void this.prints.read(i).then(blob=>{
@@ -149,7 +156,7 @@ export class Photo{
     const {g,rig}=this,roll=this.roll
     if(this.busy||!rig||g.ui.page!=='finder')return
     // Process the last gesture synchronously before scoring this shot.
-    rig.render()
+    const shots=rig.render(true)
     if(!rig.ready){
       el('expose').textContent='再移近一些，讓金星落在框內。'
       return
@@ -186,7 +193,7 @@ export class Photo{
         <div id="printSide" class="printSide"></div>
         <div class="reply">
           ${s?letter(i):''}
-          <div id="filing" role="status">${s?'正在沖洗相片…':'隨手拍只供下載。離開前記得留一份。'}</div>
+          <div id="filing" role="status">${s?'正在沖洗相片…':'隨手拍要自己下載。關掉就失憶了。'}</div>
           <div class="finishPrint">
           ${option('leaveLens',s?'繼續旅程':'回風景郵局','play')}
           ${option('againLens','再拍一張','camera')}
@@ -194,6 +201,7 @@ export class Photo{
         </div>
       </div>`,'leaveLens')
     this.setImage(blob)
+    for(const id of shots)g.awards.earn(id)
     if(!s)return
     if(g.book.stale){el('filing').textContent='此分頁只供下載。';return}
     await this.keep(false)

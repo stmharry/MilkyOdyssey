@@ -34,6 +34,6 @@ await withGame(async page=>{
   assert.equal(complete.coins,save.coins+26+72)
   assert.equal(complete.bonds.dog,12)
   assert.ok(complete.flags.includes('post'))
-  assert.deepEqual(complete.found,[...save.found,'nose0/0'])
+  assert.deepEqual(complete.found,[...save.found,'nose0/0','award/home-scent'])
   console.log('Third letter replayed after pagehide, paid once, and credited the dog')
 },{save})

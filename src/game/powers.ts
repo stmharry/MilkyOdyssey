@@ -1,3 +1,4 @@
+import { stature } from './stature.ts'
 import * as T from 'three'
 import { stoppedDial } from '../art/still.ts'
 import { spirit, tonic } from '../art/elixir.ts'
@@ -383,7 +384,7 @@ export class Powers {
       if(this.shade.root.visible){
         const t=this.g.elapsed
         this.shade.animate(dt,{stance:'proud',mouth:.22,punch:Math.max(0,Math.sin(3.25*t))*.54})
-        this.shade.root.scale.setScalar(smooth(0,.32,this.echoes))
+        this.shade.root.scale.setScalar(stature[this.borrowed!]*smooth(0,.32,this.echoes))
       }
     }
     if(this.cloud){

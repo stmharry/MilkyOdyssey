@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { noiseAtlas } from '../../sky.ts'
 import { Craft, cos, random, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import { smooth } from '../../../engine/math.ts'
@@ -104,7 +105,7 @@ export function sandstone(land:Land,walls:Wall[]){
 // Ground-hugging sand tails. The geometry is fixed to the dune profile.
 // Advect the crest and its smaller trailing wisps along each curved strip.
 export function powderWind(land:Land){
-  const rng=random(127),b=new Craft(),motion:number[]=[],steps=14
+  const rng=random(127),b=new Craft(),motion:number[]=[],steps=9
   for(let i=0;i<105;i++){
     const x=rng(-41,36),z=rng(-38,38)
     if(Math.hypot(x,z)>39||land.bank(x,z)<4||Math.hypot(x-20,z+20)<13)continue
@@ -151,6 +152,50 @@ export function powderWind(land:Land){
       }`,
   })
   const root=new T.Group()
-  root.add(new T.Mesh(geo,mat))
+  root.add(new T.Mesh(geo,mat),windrows(land))
   return {root,update(t:number){time.value=t}}
+}
+
+// Wind piles sand against the edges of the processional way. Keep the
+// shadowed troughs on the same grid and diagonal as the underlying slope.
+function windrows(land:Land){
+  const b=new Craft(),step=124/172
+  for(const [cx,cz,w,d] of [[0,32,10,17],[-25,-10,15,5],[0,-21,6,10]]){
+    const stride=2*w+1
+    for(let j=-d;j<=d;j++)for(let i=-w;i<=w;i++){
+      const x=(cx+i)*step,z=(cz-j)*step
+      const edge=smooth(0,4,Math.min(w-Math.abs(i),d-Math.abs(j)))
+      const k=b.positions.length/3
+      b.vertex(x,land.ground(x,z),z,new T.Color(edge,0,0))
+      if(i> -w&&j> -d)b.quad(k-stride-1,k-stride,k,k-1)
+    }
+  }
+  const mat=new T.ShaderMaterial({
+    uniforms:{atlas:{value:noiseAtlas()}},transparent:true,depthWrite:false,
+    blending:T.MultiplyBlending,premultipliedAlpha:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    vertexShader:`
+      attribute vec3 color;
+      varying vec3 sand;
+      void main(){
+        sand=vec3(position.xz,color.r);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 sand;
+      uniform sampler2D atlas;
+      void main(){
+        vec2 p=sand.xy;
+        vec4 drift=texture2D(atlas,p*vec2(.022,.014));
+        float phase=dot(p,vec2(16.8,-4.8))+drift.r*13.+2.05*sin(p.y*2.6+.74*p.x);
+        float ridges=sin(phase)+.34*sin(phase*2.-.83);
+        float lee=smoothstep(.29,1.31,ridges);
+        float ripple=lee*(1.-smoothstep(1.,3.,fwidth(phase)));
+        float patchiness=smoothstep(.32,.75,drift.g+.42*(drift.b-.5));
+        float shade=sand.z*(.047+.16*ripple)*patchiness;
+        gl_FragColor=vec4(1.-shade*vec3(.51,.91,1.19),1.);
+      }`,
+  })
+  const mesh=b.mesh(mat,false)
+  mesh.name='Windrows'
+  return mesh
 }

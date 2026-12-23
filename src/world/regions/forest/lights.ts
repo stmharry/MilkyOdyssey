@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { noiseAtlas } from '../../sky.ts'
 import { random, TAU } from '../../../engine/math.ts'
 import type { Prop } from '../../../art/contracts.ts'
 import type { Point } from '../../../art/mesh.ts'
@@ -81,7 +82,7 @@ export function lights(land:Land,lamp:Point,moon:Point):Prop{
         #include <colorspace_fragment>
       }`,
   })
-  root.add(new T.Mesh(geo,mat),sunbreaks(land,clock))
+  root.add(new T.Mesh(geo,mat),sunbreaks(land,clock),mist(clock))
   return {root,update:t=>{clock.value=t}}
 }
 
@@ -129,6 +130,66 @@ function sunbreaks(land:Land,clock:T.IUniform<number>){
         float pool=(1.-smoothstep(.09,1.,radius))*fade;
         float dappling=.13+.87*smoothstep(-.17,.49,leaf-radius*.7);
         gl_FragColor=vec4(vec3(.99,.55,.127),.33*pool*dappling);
+        #include <colorspace_fragment>
+      }`,
+  })
+  return new T.Mesh(geo,mat)
+}
+
+// Low pockets behind the big roots and over the stream. A single batch
+// turns about the vertical axis. Fade before the party can enter a sheet.
+function mist(clock:T.IUniform<number>){
+  const positions:number[]=[],corners:number[]=[],indices:number[]=[]
+  for(const [x,y,z,w,h] of [
+    [-14,5,13,12,3.9],[13,5,13,11,3.2],[0,4,8,14,3.3],
+    [-24,2,1,15,2.8],[-6,1.2,2,12,2.1],[11,1.7,3,12,2.2],[29,1,3,10,2.7],
+    [-22,5,-10,14,4.2],[2,4,-15,19,3.8],[27,5,-19,13,3.9],
+    [-13,6,-32,21,5.4],[17,7,-35,16,4.6],[-33,7,25,15,5],[27,6,28,16,4.7],
+  ]){
+    const k=positions.length/3
+    for(const a of [-1,1])for(const b of [-1,1]){
+      positions.push(x,y,z)
+      corners.push(a,b,w,h)
+    }
+    indices.push(k,k+2,k+1,k+1,k+2,k+3)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('pocket',new T.Float32BufferAttribute(corners,4))
+  geo.setIndex(indices)
+  geo.computeBoundingSphere()
+  geo.boundingSphere!.radius+=22
+  const mat=new T.ShaderMaterial({
+    uniforms:{clock,atlas:{value:noiseAtlas()}},transparent:true,depthWrite:false,
+    vertexShader:`
+      attribute vec4 pocket;
+      varying vec2 uvFog,plane;
+      varying float fade;
+      void main(){
+        vec3 lateral=vec3(viewMatrix[0].x,0.,viewMatrix[2].x);
+        vec2 offset=pocket.xy*pocket.zw;
+        vec3 p=position+lateral*offset.x+vec3(0.,offset.y,0.);
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        // Collapse invisible sheets at the vertex stage to avoid shading
+        // a screen full of transparent mist while walking through a bank.
+        float depth=-(modelViewMatrix*vec4(position,1.)).z;
+        fade=smoothstep(9.,21.,depth)*(1.-smoothstep(36.,62.,depth));
+        uvFog=pocket.xy;
+        plane=offset+position.xz;
+        gl_Position=fade>0.?projectionMatrix*view:vec4(2.,2.,2.,1.);
+      }`,
+    fragmentShader:`
+      uniform float clock;
+      uniform sampler2D atlas;
+      varying vec2 uvFog,plane;
+      varying float fade;
+      void main(){
+        vec2 uv=plane*vec2(.017,.061)-clock*vec2(.004,.001);
+        vec4 plume=texture2D(atlas,uv);
+        float radius=dot(uvFog,uvFog)+.42*(plume.r-.5);
+        float thickness=(1.-smoothstep(.02,.98,radius))*(.17+.21*plume.g);
+        vec3 haze=mix(vec3(.16,.47,.53),vec3(.73,.91,.66),plume.r*plume.r);
+        gl_FragColor=vec4(haze,fade*thickness);
         #include <colorspace_fragment>
       }`,
   })

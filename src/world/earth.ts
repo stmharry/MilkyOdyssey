@@ -41,6 +41,14 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
     }
   }
   const geo=builder.geometry(),shade=new CanopyShade(geo,count,range,sunward)
+  // Outside the moving shadow map, keep the eaves and mill grounded.
+  // Stack occluders up the walls so the long morning shadows meet the sill.
+  if(land.id===0)for(const lot of land.lots){
+    if(lot.radius<3.5)continue
+    const r=lot.type==='mill'?2.65:3.07
+    for(let h=1;h<(lot.type==='mill'?8:5);h+=1.7)
+      shade.crown(lot.x,lot.base+h,lot.z,r,.61)
+  }
   const layers=new Float32Array(2*geo.attributes.position.count)
   const pos=geo.attributes.position
   for(let i=0;i<pos.count;i++){
@@ -50,6 +58,8 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
   }
   geo.setAttribute('layer',new T.BufferAttribute(layers,2))
   const mat=new T.MeshLambertMaterial({vertexColors:true})
+  const valley=land.id===0||land.id===1
+  if(valley)mat.customProgramCacheKey=()=>'river-valley'
   if(land.id===4)mat.customProgramCacheKey=()=>'snowfield'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
@@ -59,7 +69,7 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
     shader.vertexShader='varying vec3 soil,soilN;attribute vec2 layer,cover; varying vec2 surfaceLayer,treeShadow;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       soil=position;soilN=normal;surfaceLayer=layer;treeShadow=cover;`)
-    shader.fragmentShader=relief+`
+    shader.fragmentShader=(valley?'#define RIVER_VALLEY\n':'')+relief+`
       uniform sampler2D table,soilMap,leafMap,occlusion,cliffMap;
       uniform float clock,evening;
       varying vec3 soil,soilN;varying vec2 surfaceLayer,treeShadow;
@@ -77,6 +87,12 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
       float sandDetail=tone(loam)-.406;
       float edge=surfaceLayer.x+warp+grit.b*.196-.063;
       float road=(1.-smoothstep(-.63,.55,edge));
+      #ifdef RIVER_VALLEY
+        // Leaf tips overlap the beaten edge. Let a pocket of exposed
+        // loam cut back into the grass on the outside of the same bend.
+        float scuff=edge+.41*(grit.g-.5)+.29*(low.b-.5)+.56*grassDetail-.57*sandDetail;
+        road=1.-smoothstep(-.34,.22,scuff);
+      #endif
       float pebbles=max(road,1.-smoothstep(.16,1.46,surfaceLayer.y));
       float textureValue=mix(grassDetail*3.07,sandDetail*3.22,pebbles);
       float highlight=smoothstep(.547,.65,loam.r);
@@ -88,6 +104,17 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
       terrain*=clamp(1.+textureValue+warp*.56,.41,1.705);
       terrain*=mix(vec3(.568,.625,.72),vec3(1.),smoothstep(-.66,.68,surfaceLayer.y));
       terrain*=vec3(pow(gap,1.115),gap,pow(gap,.68));
+      #ifdef RIVER_VALLEY
+        float verge=road-(1.-smoothstep(-.62,.76,surfaceLayer.x));
+        terrain*=vec3(1.)+vec3(.74,.16,-.13)*verge;
+        // Broad changes of hue and value must still read after the
+        // individual grass blades drop out of the distance budget.
+        float gold=smoothstep(.21,.81,low.g+.27*(grit.r-.5));
+        vec3 turf=mix(vec3(.51,.73,.86),vec3(1.56,1.31,.76),gold);
+        terrain*=mix(turf,vec3(1.),pebbles);
+        float damp=1.-smoothstep(.035,.62,soil.y+.21*(grit.g-.5));
+        terrain*=mix(vec3(1.),vec3(.39,.54,.62),damp);
+      #endif
       float facets=mix(grassDetail*.027,sandDetail*.058,pebbles);
       float gradient=1.-abs(soilN.y)+.11*(low.b-.5)+.07*(grit.g-.5);
       float outcrop=smoothstep(.127,.296,gradient)*(1.-.83*road);
@@ -113,6 +140,11 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts,quality:()=>nu
       }
       float shade=.44*treeShadow.x+sunShade*(.26+.36*mottled);
       terrain*=mix(vec3(1.),vec3(.194,.369,.627),min(shade,.946));
+      #ifdef RIVER_VALLEY
+        // A low sun catches the crowns of the grass above cool soil.
+        float light=(1.-evening)*(1.-shade)*(.33+.67*gold);
+        terrain*=mix(vec3(.74,.84,.97),vec3(1.57,1.26,1.),light);
+      #endif
       diffuseColor.rgb=terrain;
       `)
       .replace('#include <normal_fragment_maps>',`

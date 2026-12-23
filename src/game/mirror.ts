@@ -3,22 +3,25 @@ import { heroShadow } from '../art/sole.ts'
 import { disposeTree } from '../art/mesh.ts'
 import { articulation } from '../engine/voice.ts'
 import { smooth } from '../engine/math.ts'
-import { createActor } from './souls.ts'
+import type { Framing } from './framing.ts'
+import { createActor, taller } from './souls.ts'
 import type { Stage,Line } from './director.ts'
 
 /** The last roll of the duel can finish on either side of the mirror.
  * Keep the same line of sight across cuts regardless of that landing. */
 export class Mirror implements Stage{
+  private anchor=new T.Vector3()
   private court=new T.Group()
   private eye=new T.Vector3()
   private at=new T.Vector3()
   private cast=(['frog','sigma'] as const).map((role,i)=>{
     const actor=createActor(role)
     const x=i?1.117:-1.117
-    actor.root.position.set(x,.064,0)
+    actor.root.position.set(x,.012,0)
     actor.root.rotation.y=i?-.962:.949
     const feet=heroShadow(()=>actor)
-    feet.position.set(x,.083,0)
+    feet.scale.copy(actor.root.scale)
+    feet.position.set(x,.031,0)
     this.court.add(actor.root,feet)
     for(let j=0;j<7;j++)actor.animate(.086,{})
     return {actor,role}
@@ -29,7 +32,7 @@ export class Mirror implements Stage{
     this.court.rotation.y=1.873
     parent.add(this.court)
   }
-  frame(view:T.PerspectiveCamera,l:Line,dt:number,age:number,reduced:boolean){
+  frame(view:T.PerspectiveCamera,l:Line,dt:number,age:number,reduced:boolean,framing:Framing){
     const {at,eye,court}=this
     const wide=l.shot==='far'
     const frog=l.actor==='frog'
@@ -45,6 +48,8 @@ export class Mirror implements Stage{
         mouth:speaking?articulation(age,role):0})
     }
     const narrow=view.aspect<1.19
+    const speaker=this.cast[frog?0:1].actor.root
+    const mark=speaker.position.y+taller(frog?'frog':'sigma')
     if(wide){
       eye.set(.46+.34*breath,2.629+breath*.153,(narrow?7.9:4.697)+breath*.47)
       at.set(0,1.147,.017)
@@ -54,12 +59,17 @@ export class Mirror implements Stage{
       // Look over the listener's shoulder, with a tighter single on the answer.
       const close=answer||confide
       const d=close?1.93:2.64
-      eye.set(-side*(close?.243:1.221),frog?1.956:2.157,d+.36*breath)
-      at.set(side*(close?.939:.744),frog?1.566:confide?1.82:1.736,.198)
+      eye.set(-side*(close?.243:1.221),mark+.34,d+.36*breath)
+      at.set(side*(close?.939:.744),mark-(frog?.054:confide?.08:.164),.198)
       view.fov=narrow?51:close?35:34
     }
     view.position.copy(court.localToWorld(eye))
     view.lookAt(court.localToWorld(at))
+    // Keep the knuckles under the chin in the frame on “七年。” even
+    // when the next line wraps to two rows of large type.
+    if(wide)framing.fit(view,court.position,court.rotation.y,[2.36,0,.82,.76])
+    else framing.fit(view,speaker.getWorldPosition(this.anchor),court.rotation.y+speaker.rotation.y,
+      frog?[2.31,.27,1.16,.7]:[2.36,.12,1.35,.73])
     view.updateProjectionMatrix();view.updateMatrixWorld()
     return {distance:eye.distanceTo(at),aperture:wide?.335:.95}
   }

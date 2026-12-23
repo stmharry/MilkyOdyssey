@@ -29,7 +29,7 @@ await offlineTrip(first,async({page,prompt,save,tap,step,enter,shot,version,base
   const after=await save()
   assert.ok(after.flags.includes('fetch'))
   assert.equal(after.bonds.dog,13)
-  assert.deepEqual(after.found,[...first.found,'petal/0'])
+  assert.deepEqual(after.found,[...first.found,'award/home-stick','award/home-scent','petal/0'])
   assert.equal(after.coins,168)
   console.log('First throw completed offline',version,base)
   await page.reload()

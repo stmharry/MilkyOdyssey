@@ -6,9 +6,11 @@ import {Hero} from '../src/art/hero.ts'
 import {Chase} from '../src/engine/camera.ts'
 import {Collision,Motor,initPhysics} from '../src/engine/physics.ts'
 import {effect} from '../src/engine/sound/cues.ts'
-import {blows} from '../src/game/attacks.ts'
+import {blows,bossSpace} from '../src/game/attacks.ts'
 import type {Enemy} from '../src/game/enemy.ts'
-import {drive,framing,opening,plant,strikePoint,windBack} from '../src/game/finisher.ts'
+import {closeStep,drive,framing,meetStrike,opening,plant,strikePoint,windBack} from '../src/game/finisher.ts'
+import {roles} from '../src/game/roster.ts'
+import {createActor} from '../src/game/souls.ts'
 import {lotWalls,village} from '../src/world/valley.ts'
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -91,6 +93,90 @@ test('all ten moving enemy jewels line up with the two elastic fighters at both 
     const shell=strikePoint(p,f,V())
     assert.ok(Math.abs(Math.hypot(shell.x-f.position.x,shell.z-f.position.z)-f.radius*1.04)<.001)
   }
+})
+
+// Measure the skin that actually gets drawn. A rear prop or a hidden
+// full-detail vertex can't count as the tip of the paw.
+function nearestSkin(root:T.Object3D,point:T.Vector3){
+  let best=Infinity
+  const v=V(),near=V()
+  root.updateMatrixWorld(true)
+  root.traverseVisible(mesh=>{
+    if(!(mesh instanceof T.SkinnedMesh))return
+    const {index,drawRange:{start,count},userData}:T.BufferGeometry=mesh.geometry
+    const props:[number,number][]=userData.carry??[]
+    for(const i of new Set(index!.array.subarray(start,start+count))){
+      if(props.some(([lo,hi])=>lo<=i&&i<hi))continue
+      mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld)
+      const d=v.distanceToSquared(point)
+      if(d<best){near.copy(v);best=d}
+    }
+  })
+  return near
+}
+
+test('scaled leads reach the bell, high clock and low scout, then land on the motor',async()=>{
+  await initPhysics()
+  const world=new Collision({...village,floor:()=>0,water:-1},[])
+  try{
+    const motor=new Motor(world,()=>{})
+    const exposed={speed:0,attack:0,windup:0,hit:0,phase:1,stagger:true,death:0}
+    const targets=[0,6,7].map(i=>{
+      const boss=i<7,kind=boss?'boss':'scout'
+      const art=enemyArt(kind,i%7)
+      for(let j=0;j<39;j++)art.animate(1/60,exposed)
+      const yaw=i===6?-.35:0
+      art.root.rotation.y=yaw
+      const enemy={...foe(0,0),kind,boss,yaw,core:art.root.getObjectByName('core'),
+        radius:boss?1.86:.66,top:boss?4.84:2.08} as Enemy
+      return {art,enemy,region:i%7}
+    })
+    for(const role of roles){
+      if(role==='frog'||role==='powder')continue // Elastic hands covered above.
+      const a=createActor(role)
+      for(const {art,enemy,region} of targets){
+        motor.reset({x:0,z:4.55})
+        const mark=V(),p=motor.position
+        motor.push(Math.PI,plant(p,enemy))
+        let t=0
+        // Match the opening frame, player slow time and release in Combat.
+        for(let frame=0;frame<=26;frame++){
+          const dt=frame===0||frame===26?1/60:.76/60
+          if(frame)t+=dt
+          strikePoint(p,enemy,mark,role)
+          closeStep(motor,enemy,role,region,Math.PI,t,dt)
+          motor.update(dt,{x:0,z:0,jump:false,jumpHeld:false,dodge:false,speed:0,face:Math.PI,freeze:true})
+          if(enemy.boss)assert.ok(p.z>=bossSpace-.001)
+          const root=a.root.position.copy(p)
+          root.y+=.012
+          a.root.rotation.y=meetStrike(role,root,Math.PI,mark,drive(t))
+          a.animate(1/60,{charge:windBack(t),punch:drive(t),contact:mark})
+        }
+        assert.equal(drive(t),1)
+        assert.equal(motor.impulse.length(),0)
+        art.animate(0,{...exposed,stagger:false,hit:1,contact:mark})
+        for(const compact of [false,true]){
+          a.detail?.(compact)
+          const near=nearestSkin(a.root,mark)
+          const gap=near.distanceTo(mark)
+          assert.ok(gap<.16,role+' '+enemy.kind+' '+region+' compact='+compact+' gap '+gap)
+          // The gem is roughly unit radius in its own coordinates. On
+          // head-on hits the skin must also meet it after recoil.
+          if(!enemy.yaw)assert.ok(enemy.core!.worldToLocal(near).length()<1.2,role+' recoil')
+        }
+        art.animate(0,exposed)
+        const landing=p.clone().setY(.012)
+        const last=a.root.position.clone()
+        for(;t<=duration;t+=1/60){
+          const root=a.root.position.copy(landing)
+          meetStrike(role,root,Math.PI,mark,drive(t))
+          assert.ok(root.distanceTo(last)<.22&&root.y<=last.y+.0001,role+' landing')
+          last.copy(root)
+        }
+        assert.deepEqual(last,landing)
+      }
+    }
+  }finally{world.dispose()}
 })
 
 test('wind-up and contact use two separate, bounded sounds',()=>{

@@ -1,3 +1,4 @@
+import { stature } from './stature.ts'
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
 import { dropShadow } from '../art/mesh.ts'
@@ -93,7 +94,7 @@ export class Neighbour {
     if(speaking)body.rotation.y=target+cross*(split?.28:role==='tea'?.68:role==='egg'?.77:.49)
     else body.rotation.y=here||enter?target:turn(body.rotation.y,target,decay(5,dt))
     const scale=here?1:1-smooth(reach-2.6,reach,d)
-    body.scale.setScalar(scale)
+    body.scale.setScalar(stature[role]*scale)
     this.actor.detail?.(!here&&root.position.distanceToSquared(camera)>(8+display.quality*3.8)**2)
     this.actor.animate(dt,{mouth:speaking?director.mouth:0,
       speed:enter||here?0:Math.min(3,stride/Math.max(dt,.001)),look:glance})

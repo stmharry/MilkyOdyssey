@@ -1,11 +1,13 @@
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { resolve } from 'node:path'
 
 // Drive fixed-step game logic independently of SwiftShader's wall-clock speed.
 // This harness is for development builds. browser.mjs exercises unmodified live builds.
 export async function withGame(check,options={}){
-  const browser=await chromium.launch({
+  const browser=process.env.WEBKIT_BIN?
+    await webkit.launch({headless:true,executablePath:process.env.WEBKIT_BIN}):
+    await chromium.launch({
     executablePath:process.env.CHROMIUM_BIN||undefined,
     headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],
   })

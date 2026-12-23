@@ -7,6 +7,7 @@ const honey=0xffbf4c,timber=0x683324,garnet=0xb72c3d,cream=0xffe0a4,peacock=0x14
 
 export function caravan(land:Land,walls:Wall[]){
   const rng=random(372),wood=new Craft(),cloth=new Craft(),leaves=new Craft()
+  const weave:number[]=[],pinna:number[]=[]
   const base=land.ground(-9,-18.9)
   // The four-cornered sail hangs low at the water's edge. The race
   // pennants share its dyed hems and forked tails.
@@ -26,11 +27,13 @@ export function caravan(land:Land,walls:Wall[]){
     const start=cloth.positions.length/3
     for(let j=0;j<=8;j++){
       for(const k of [i,i+1])cloth.vertex(...awning(k,j),j===0||j===8?honey:i%3===1?cream:garnet)
+      weave.push(0,j/2,1,j/2)
       const a=start+j*2
       if(j)cloth.quad(a-2,a-1,a+1,a)
     }
     const [x,y,z]=awning(i,8)
     cloth.vertex(x+.26,y-.48,z+.11,i%3===1?garnet:honey)
+    weave.push(.5,4.52)
     cloth.indices.push(start+16,start+17,start+18)
   }
   // Glazed storage jars with open dark necks, grouped beside the posts.
@@ -70,6 +73,7 @@ export function caravan(land:Land,walls:Wall[]){
       const k=start+i*3
       for(let j=0;j<=2;j++){
         const d=i/14
+        weave.push(d*3,j*.5)
         cloth.vertex(x+d*(j===1?1.8:2.53),y-.53*j*(1-d*.43)-d*.48,z,
           i===1||i===11?honey:j===1?cream:x<0?peacock:garnet)
       }
@@ -85,21 +89,22 @@ export function caravan(land:Land,walls:Wall[]){
   ]){
     const y=land.ground(x,z)
     wood.rings(16,7,(v,_,a)=>{
-      const r=(.31-v*.14)*(1.14+.17*cos(v*16*PI))
+      const r=(.31-v*.14)*(1.14+.17*cos(v*16*PI)+.084*sin(3*a+v*13))
       return [x+lean*v*v+r*sin(a),y-.38+(h+.38)*v,z+r*cos(a)]
-    },(_,__,___,v)=>tint(0x995430,.88+.21*cos(v*16*PI)))
+    },(_,__,___,v,u)=>tint(0xae6938,(.86+.39*cos(v*16*PI)+.13*sin(u*TAU*3+v*7))*(.56+.66*sin(v*PI))))
     walls.push({x:x+.19*lean,y:y+h*.5,z,width:.73,height:h+.24,depth:.73,round:true})
     const u=x+lean
     for(let j=0;j<3;j++)wood.jewel([u+.35*sin(j*2),y+h-.38,z+.35*cos(j*2)],.18,.72,0xee7021,5)
     for(let j=0;j<11;j++){
       const a=2.4*j+x,len=j<7?rng(2.1,3.22):rng(1.39,2.32)
       const curl=j<7?rng(-1.5,-.53):rng(.5,1.19)
-      const green=j<7?0x188071:0x70a834
+      const green=j<7?0x147266:0x71932a
       let last=leaves.positions.length/3
       for(let i=0;i<=10;i++){
         const t=i/10
-        const width=(.063+.41*sin(t*PI)**.68)*(i%2?.61:1)*(i===10?.06:1)
+        const width=(.063+.41*sin(t*PI)**.68)*(i%2?.81:1)*(i===10?.06:1)
         for(const s of [-1,0,1]){
+          pinna.push(t,s)
           const d=len*t+Math.abs(s)*.48*width
           leaves.vertex(u+d*sin(a)+s*width*cos(a),y+h+4.4*t*(1-t)+curl*t-.49*Math.abs(s)*width,
             z+d*cos(a)-s*width*sin(a),tint(green,(s===0?1.42:.77)*(.53+t)))
@@ -153,19 +158,20 @@ export function caravan(land:Land,walls:Wall[]){
     const x=-16+5.6*sin(a),z=-22+6.3*cos(a),y=land.ground(x,z)
     if(y<-.45){
       for(let j=0;j<3;j++){
-        const u=x+.43*cos(j*2.1),v=z+.43*sin(j*2.1),k=leaves.positions.length/3
+        const size=.32+.104*sin(i*3.72+j*1.63)
+        const u=x+.43*cos(j*2.1+a),v=z+.43*sin(j*2.1+a),k=leaves.positions.length/3
         leaves.vertex(u,.031,v,0x166d68)
         for(let n=0;n<=10;n++){
           const t=a+n*.58
-          leaves.vertex(u+.34*sin(t),.045+.023*sin(t*3),v+.34*cos(t),0x7bb765)
+          leaves.vertex(u+size*sin(t),.045+.023*sin(t*3),v+size*cos(t),j===1?0x63813c:0x7bb765)
           if(n)leaves.indices.push(k,k+n,k+n+1)
         }
       }
       for(let j=0;j<8;j++){
-        const t=j*PI/4,k=leaves.positions.length/3
+        const t=j*PI/4+a,k=leaves.positions.length/3
         leaves.vertex(x,.035,z,0xffce61)
         for(const angle of [t-.53,t+.53])leaves.vertex(x+.17*sin(angle),.135,z+.17*cos(angle),0x2f62ef)
-        leaves.vertex(x+.22*sin(t),.34,z+.22*cos(t),0x92faff)
+        leaves.vertex(x+.22*sin(t),.31+.11*sin(2.3*i+t),z+.22*cos(t),i%4?0x92faff:0xffc8df)
         leaves.indices.push(k,k+1,k+2,k+1,k+3,k+2)
       }
     }else if(y<.64){
@@ -182,6 +188,32 @@ export function caravan(land:Land,walls:Wall[]){
   const prop=assemble({shape:wood})
   const foliage=leaves.mesh(new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
   const sail=cloth.mesh(new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
+  // The other plants in the batch have no rachis.
+  const palmEnd=pinna.length
+  pinna.length=leaves.positions.length/3*2
+  pinna.fill(0,palmEnd)
+  pattern(foliage,pinna,'split-palm',`
+    float span=abs(detail.y);
+    float phase=detail.x*16.-.83*span;
+    float tooth=abs(fract(phase)-.5);
+    float fade=1.-smoothstep(.35,.93,fwidth(phase));
+    if(fade*span>.35&&tooth<.22*(span-.35)*fade)discard;
+    float rib=1.-smoothstep(.04,.15,span);
+    float dry=smoothstep(.6,1.,detail.x+.12*sin(6.28*phase));
+    diffuseColor.rgb*=1.+fade*step(.001,detail.x)*(.53*rib-.36*tooth);
+    diffuseColor.rgb+=dry*vec3(.25,.12,.018);
+  `)
+  pattern(sail,weave,'desert-sail',`
+    vec2 panel=abs(fract(detail)-.5);
+    float aa=min(.25,.58*max(fwidth(detail.x),fwidth(detail.y)));
+    float hem=smoothstep(.422-aa,.47+aa,max(panel.x,panel.y));
+    float diamond=abs(panel.x+panel.y-.28);
+    float gold=1.-smoothstep(.016,.041+aa,diamond);
+    float fold=sin(18.85*detail.x+2.*detail.y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.041,.175,.176),.91*hem);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.58,.147),.79*gold*(1.-3.*aa));
+    diffuseColor.rgb*=.95+.2*fold;
+  `)
   prop.root.add(foliage,sail)
   const pos=sail.geometry.attributes.position
   const rest=pos.array.slice()
@@ -198,4 +230,16 @@ export function caravan(land:Land,walls:Wall[]){
     }
     pos.needsUpdate=true
   }}]
+}
+
+function pattern(mesh:T.Mesh,uv:number[],key:string,fragment:string){
+  mesh.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const material=mesh.material as T.MeshLambertMaterial
+  material.customProgramCacheKey=()=>key
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 detail;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n detail=uv;')
+    shader.fragmentShader='varying vec2 detail;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n'+fragment)
+  }
 }

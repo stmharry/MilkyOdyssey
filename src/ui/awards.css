@@ -1,0 +1,66 @@
+#overlay[data-page=awards] .panel{
+  --albumInset:clamp(12px,2.4vw,26px);
+  --filterHeight:47px;
+  position:relative;width:min(100%,840px);height:min(100%,740px);
+  padding:clamp(10px,2.5vmin,22px) var(--albumInset);
+  background:radial-gradient(ellipse at 10% 0%,#315553,transparent 70%),linear-gradient(155deg,#193a3e,#102630);
+}
+#overlay[data-page=awards] #head{margin-bottom:6px}
+[data-page=awards] .pageTitle{
+  flex:1;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px;
+}
+[data-page=awards] .pageTitle small{
+  display:flex;flex:1;align-items:center;justify-content:end;gap:8px;white-space:nowrap;
+  font-size:1em;letter-spacing:.05em;font-variant-numeric:tabular-nums;
+}
+.awardRiver{width:0;min-width:0;height:clamp(36px,7vmin,51px);flex:1;color:#efd29a}
+[data-page=awards] .pageTitle b{font:1.55em/1 Georgia,serif;color:var(--ivory);margin-left:.25em}
+/* Shell pages by #content's height. Reserve the filter strip above the
+   scrollport so Page Down cannot skip a line behind it. */
+#overlay[data-page=awards] #content{padding:0;margin-top:var(--filterHeight)}
+.largeText [data-page=awards]{font-size:clamp(17px,2.5vmin,21px)}
+.awardFilters{
+  display:grid;grid-template-columns:1fr 1fr 1.4fr repeat(5,1fr);align-items:center;
+  position:absolute;inset-inline:var(--albumInset);transform:translateY(-100%);
+  z-index:1;background:#1b393b;box-shadow:0 4px 8px #071b2233;
+}
+.awardProgress{grid-column:1/-1;height:3px;background:#a4c6b72b}
+.awardProgress i{display:block;height:100%;background:linear-gradient(90deg,#c79150,#ffe7a1)}
+.awardFilters button{
+  min-height:44px;letter-spacing:.05em;color:#d0e4d9;
+  border-bottom:1px solid #f7dfaa40;white-space:nowrap;
+}
+.awardFilters button[aria-pressed=true]{
+  color:var(--gold);background:linear-gradient(transparent,#edcc781c);
+  border-bottom:2px solid #f6cf78;
+}
+@media(hover:hover){.awardFilters button:hover{background-color:#f8e2a813}}
+.awardList{list-style:none;margin:0;padding:0}
+.awardList li{
+  display:grid;grid-template-columns:auto 1fr;align-items:center;
+  padding:.62em .55em;gap:.86em;border-bottom:1px solid #b1d0bf38;
+}
+.awardList .earned{background:linear-gradient(95deg,#ebac4c14,transparent)}
+.awardSeal,.awardBlank{
+  width:2.82em;height:2.82em;display:grid;place-items:center;
+  color:#ca513a;transform:rotate(-6deg);
+}
+.awardList li:nth-child(even) .awardSeal{transform:rotate(4deg)}
+.awardBlank{
+  color:#b2cdc2;transform:none;border:1px dashed #b2cdc280;border-radius:4px;
+  font-family:var(--serif);
+}
+.awardTitle{display:flex;align-items:baseline;justify-content:space-between;gap:.4em;flex-wrap:wrap}
+.awardTitle h3{color:#edf5e7;font-size:1.15em;line-height:1.46;letter-spacing:.045em}
+.awardTitle small{color:#bbd1ca;font-size:.9em}
+.earned .awardTitle :is(h3,small){color:var(--gold)}
+.awardText{line-height:1.48;color:#c5d9d4;margin-top:.19em;overflow-wrap:anywhere}
+.earned .awardText{color:var(--ivory)}
+.awardEmpty{display:grid;justify-items:center;gap:1em;padding:7vh 0;color:var(--gold)}
+.awardEmpty .awardSeal{font-size:1.45em}
+@media(max-width:500px){
+  #overlay[data-page=awards] .panel{--filterHeight:91px}
+  .awardRiver{display:none}
+  .awardFilters{grid-template-columns:repeat(4,1fr)}
+  .awardList li{padding-inline:.2em;gap:.6em}
+}

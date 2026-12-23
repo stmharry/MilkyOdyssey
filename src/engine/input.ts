@@ -1,3 +1,4 @@
+import { TitleGestures } from './title-gestures.ts'
 import { Haptics } from './haptics.ts'
 import { padLabels, type PadLabels } from './prompts.ts'
 import { clamp } from './math.ts'
@@ -33,6 +34,7 @@ export class Input {
   get gamepad(){return !!this.labels}
   rightStick=false
   touch=matchMedia('(pointer:coarse)').matches
+  titleDevice:'touch'|'keys'|'pad'=this.touch?'touch':'keys'
   readonly haptics=new Haptics(navigator)
   private down=new Set<string>()
   private edges=new Set<Action>()
@@ -46,13 +48,17 @@ export class Input {
   private mouseLook=false
   private cursor=0
   private axisRepeat=0
+  private title=new TitleGestures(key=>this.tap(key))
+  private padInUse=false
+  private waitForRest=false
   constructor(readonly area:HTMLElement,unlock:()=>void) {
     this.stick=document.querySelector('#stick')!
     this.dot=document.querySelector('#stick b')!
     document.documentElement.classList.toggle('touch',this.touch)
     addEventListener('pointerdown',e=>{
       unlock()
-      this.haptics.select(e.pointerType==='touch'?'touch':'keys')
+      this.titleDevice=e.pointerType==='touch'?'touch':'keys'
+      this.haptics.select(this.titleDevice)
       if(e.pointerType==='touch'&&!this.touch){
         this.touch=true;document.documentElement.classList.add('touch')
       }
@@ -141,10 +147,12 @@ export class Input {
     },{passive:false})
     addEventListener('keydown',e=>{
       if(e.ctrlKey||e.altKey||e.metaKey||(!this.menuKey&&editable(e.target)))return
-      if(!e.repeat){this.haptics.select('keys');unlock()}
+      if(!e.repeat){this.titleDevice='keys';this.haptics.select('keys');unlock()}
       // Menus handle navigation synchronously, including on form controls.
       // Dialogue and play keep their own frame-based action bindings.
-      if(this.menuKey){this.menuKey(e);return}
+      const play=this.title.active&&/^(Key[WASDJQL]|ShiftLeft|ShiftRight)$/.test(e.code)
+      if(this.menuKey&&!play){this.menuKey(e);return}
+      if(e.repeat&&!this.down.has(e.code))return
       if(!this.active&&e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return
       if(e.code==='KeyV'&&this.active&&!e.repeat){
         if(document.pointerLockElement)document.exitPointerLock()
@@ -197,6 +205,9 @@ export class Input {
     this.dot.removeAttribute('style')
   }
   clear(){
+    this.title.reset()
+    this.waitForRest=this.padInUse
+    this.axisRepeat=0
     this.dx=this.dy=this.wheel=this.x=this.z=0
     this.haptics.stop()
     this.attackInterrupted++;this.aimed=false
@@ -213,25 +224,37 @@ export class Input {
     const key=(code:string)=> +this.down.has(code)
     const gain=stickScale(this.thumbX,this.thumbZ,.057)
     let x=key('KeyD')-key('KeyA')+this.thumbX*gain,z=key('KeyS')-key('KeyW')+this.thumbZ*gain
+    const title=this.title.active
+    if(title){x+=this.title.x;z+=this.title.z}
     const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected)
-    if(!pad&&this.gamepad)this.haptics.disconnect()
+    if(!pad){
+      this.waitForRest=this.padInUse=false
+      if(this.gamepad){
+        this.haptics.disconnect()
+        this.titleDevice=this.touch?'touch':'keys'
+      }
+    }
+    if(pad&&!this.labels)this.titleDevice='pad'
     this.labels=pad?padLabels(pad):undefined
     if(pad){
       const [lx=0,lz=0,rx=0,rz=0]=pad.axes
-      const movement=stickScale(lx,lz),look=stickScale(rx,rz)
-      if(movement||look)this.haptics.select(pad)
+      const move=stickScale(lx,lz),pan=stickScale(rx,rz)
+      this.padInUse=!!(move||pan)
+      if(!this.padInUse)this.waitForRest=false
+      const movement=this.waitForRest?0:move,look=this.waitForRest?0:pan
+      if(movement||look){this.titleDevice='pad';this.haptics.select(pad)}
       x+=lx*movement;z+=lz*movement
       this.dx+=rx*look*dt*580;this.dy+=rz*look*dt*450
       for(const i of padButtons){
         const held=pad.buttons[i]?.pressed??false
         if(held!==this.pad.has(i)){
           this.button(buttons[i]!,'pad'+i,held)
-          if(held){this.pad.add(i);this.haptics.select(pad)}else this.pad.delete(i)
+          if(held){this.titleDevice='pad';this.pad.add(i);this.haptics.select(pad)}else this.pad.delete(i)
         }
       }
       this.axisRepeat-=dt
       if(this.menuKey&&Math.max(Math.abs(x),Math.abs(z))<=.44)this.axisRepeat=0
-      if(!this.active&&this.axisRepeat<=0&&Math.max(Math.abs(x),Math.abs(z))>.44){
+      if(!title&&!this.active&&this.axisRepeat<=0&&Math.max(Math.abs(x),Math.abs(z))>.44){
         this.tap(Math.abs(x)>Math.abs(z)?x>0?'right':'left':z>0?'down':'up')
         this.axisRepeat=.21
       }

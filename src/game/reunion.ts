@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Duet } from './duet.ts'
-import { dogArt } from '../art/companions/hound.ts'
+import { createActor, taller } from './souls.ts'
 import { brassTag, Lead, striker } from '../art/token.ts'
 import { dropShadow } from '../art/mesh.ts'
 import { articulation } from '../engine/voice.ts'
@@ -22,6 +22,7 @@ export class Reunion extends Duet implements Stage {
   private shade=dropShadow()
   private jaw=new T.Vector3()
   private wrist=new T.Vector3()
+  private pitch=new T.Quaternion()
   private held=new T.Vector3()
   private previous?:Line
   private laughs=0
@@ -29,7 +30,7 @@ export class Reunion extends Duet implements Stage {
   private time=0
   private struck=false
   constructor(game:Adventure,guest:T.Object3D){
-    super(game,guest,dogArt(),.91,0,-1.256,.04)
+    super(game,guest,createActor('dog'),.91,0,-1.256,.04)
     const {court,frog,dog}=this
     this.shade.scale.setScalar(.34)
     court.add(this.bell,this.shade,this.tag,this.leash.root)
@@ -95,15 +96,34 @@ export class Reunion extends Duet implements Stage {
       this.game.audio.play('chuckle',-.24,.69,[1.065,1.127,.94][this.laughs++])
     }
     frog.animate(dt,{stance:start||kneel||offer||line.choices?'walk':line.actor==='frog'?'talk':'ponder',
-      crouch:fold,glance:start?.93:kneel?.37:.74,look:-.13,
+      crouch:fold,glance:kneel?1.43:1.34,look:-.13,
       mouth:line.actor==='frog'?articulation(age,'frog'):0})
-    const x=-1.014+approach*.189,z=.044+approach*.031
-    const angle=start?.676:offer?1.13:kneel?.716+.543*approach:.677
+    // Lower the near arm from the shoulder, then counter-rotate the
+    // open palm. The hand holds still while the laughing chin settles.
+    if(fold){
+      const {arm,fore,hand}=frog.limbs[1]
+      const axis=this.anchor.set(1,0,0)
+      const angle=.737*fold
+      arm.quaternion.premultiply(this.pitch.setFromAxisAngle(axis,angle))
+      hand.position.y-=.25*fold
+      axis.applyQuaternion(this.pitch.copy(arm.quaternion).invert())
+      axis.applyQuaternion(this.pitch.copy(fore.quaternion).invert())
+      hand.quaternion.premultiply(this.pitch.setFromAxisAngle(axis,-angle))
+      // Swing the elbow out around the belly without turning the wrist.
+      axis.set(0,0,1)
+      const spread=.89*fold
+      arm.quaternion.premultiply(this.pitch.setFromAxisAngle(axis,spread))
+      axis.applyQuaternion(this.pitch.copy(arm.quaternion).invert())
+      fore.quaternion.premultiply(this.pitch.setFromAxisAngle(axis,-spread))
+    }
+    const x=-.822+approach*.526,z=.061+approach*.073
+    const angle=start?.676:offer?.947:kneel?.716+.355*approach:.677
     this.place(x,z,angle)
     dog.animate(dt,{stance:'walk',mouth:0,speed:kneel&&!reduced?.86*Math.sin(approach*Math.PI):0})
     // Keep the grin in the shot. No independent tongue, muzzle, speech
     // or blinking. The whole chest heaves on each of the three vowels.
-    const chuckle=kneel?pulse:0,settle=kneel?smooth(1.17,1.71,t):0
+    const chuckle=kneel||offer||(line.actor==='dog'&&!line.choices)?pulse:0
+    const settle=kneel?smooth(1.17,1.71,t):0
     const bark=line.actor==='dog'&&!line.choices&&!reduced?smooth(.025,.16,t)-smooth(.184,.492,t):0
     this.body.position.y=.774+.008*Math.sin(this.time*2.2)*(1-settle)+.062*chuckle+.027*bark
     this.body.rotation.set(.034*chuckle+.018*settle-.07*bark,0,-.029*chuckle,'YXZ')
@@ -124,8 +144,9 @@ export class Reunion extends Duet implements Stage {
     const small=c.aspect<1.18,hero=line.actor==='frog'
     const drift=reduced?0:Math.exp(-age*.96)
     this.frog.root.visible=this.frogShadow.visible=hero||wide||pair
-    this.dog.root.visible=!insert
-    this.bell.visible=!insert
+    this.dog.root.visible=this.partnerShadow.visible=!insert&&!hero
+    this.bell.visible=!insert&&!hero
+    this.shade.visible&&=this.bell.visible
     if(insert){
       const sway=reduced?0:Math.sin(3.7*age)*Math.exp(-age*.91)
       tag.position.set(.024*sway,1.49,.78)
@@ -134,33 +155,34 @@ export class Reunion extends Duet implements Stage {
       eye.set(.024,1.54,2.06+.17*drift)
       c.fov=small?51:39
     }else if(wide){
-      eye.set(.39+.21*drift,2.12+.075*drift,(small?7.37:5.18)+.44*drift)
-      aim.set(-.07,1.008,0);c.fov=small?58:41
+      eye.set(.39+.21*drift,1.627+.075*drift,(small?7.37:4.63)+.44*drift)
+      aim.set(.013,.895,0);c.fov=small?58:41
     }else if(pair){
-      eye.set(.705+.124*drift,1.772,(small?5.66:3.642)+.273*drift)
-      aim.set(-.068,1.223,.171);c.fov=small?52:40
+      eye.set(.567+.124*drift,1.201,(small?5.66:3.3)+.273*drift)
+      aim.set(.053,1.004,.171);c.fov=small?52:40
     }else{
       const role=hero?this.frog:this.dog
       anchor.copy(role.root.position)
-      anchor.y+=hero?1.61:1.5
+      anchor.y+=hero?1.61:taller('dog')
       if(hero){
         eye.set(-.354,1.981,(small?4.28:3.026)+drift*.278)
         aim.set(.566,1.462,.1)
       }else{
-        eye.set(1.074,1.967,(small?3.961:2.671)+drift*.217)
-        aim.set(-.471,1.412,.634)
+        const scale=role.root.scale.x
+        eye.set(2.088,1.79,(small?3.961:2.671)+drift*.217).multiplyScalar(scale).add(role.root.position)
+        aim.set(.543,1.381,.59).multiplyScalar(scale).add(role.root.position)
       }
       c.fov=small?51:38
     }
     this.look(c)
     if(insert)framing.fit(c,court.localToWorld(anchor.copy(tag.position)),0,[.346,.02,-.334,.02])
     else if(wide||pair){
-      anchor.set(0,1.376,.217)
+      anchor.set(0,0,0)
       const kneel=beat==='kneel'?(reduced?1:smooth(0,.664,age)):0
-      framing.fit(c,court.localToWorld(anchor),0,[.997-.1*kneel,.608,beat==='kneel'?-.551:-1.003,.39])
+      framing.fit(c,court.localToWorld(anchor),0,[2.448-.286*kneel,.217,wide?.035:beat==='kneel'?.493:.525,.515])
     }else if(hero)framing.face(c,'frog',court.localToWorld(anchor),this.frog.root.rotation.y)
-    else framing.fit(c,court.localToWorld(anchor),this.dog.root.rotation.y,[.727,.591,-.329,.957])
+    else framing.face(c,'dog',court.localToWorld(anchor),this.dog.root.rotation.y)
     c.updateProjectionMatrix();c.updateMatrixWorld()
-    return {distance:eye.distanceTo(aim)-(insert?0:wide||pair?.12:.336),aperture:insert?1.13:wide?.34:pair?.68:.98}
+    return {distance:eye.distanceTo(aim)-(insert?0:wide||pair?.12:hero?.336:.09),aperture:insert?1.13:wide?.34:pair?.68:.98}
   }
 }

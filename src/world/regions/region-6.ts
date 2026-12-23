@@ -4,7 +4,7 @@ import type { Arena } from '../../game/combat.ts'
 import { sculpt, type Grounds, type Pair, type Region, type Site } from '../region.ts'
 import type { Route } from '../valley.ts'
 import { heavens, orrery } from './domain/heavens.ts'
-import { clockSites, ledgeClearings, terrace } from './domain/terrace.ts'
+import { clockSites, ledgeClearings, patinate, terrace } from './domain/terrace.ts'
 
 const points:Grounds={
   back:[0,40,'星河來路'], next:[0,-39,'歸鄉之門'], seal:[-12,-17,'斷刻之印'],
@@ -72,13 +72,14 @@ function height(x:number,z:number){
 }
 
 export const region:Region={
-  points,dew,secrets,arena,landmark,
+  points,dew,secrets,arena,
+  landmark:(kind,seed)=>patinate(landmark(kind,seed)),
   labels:[[0,18,'迎星臺'],[-21,7,'三世鐘樓'],[20,-7,'天衡鏡海'],[-12,-25,'斷刻廣場'],
     [14,-30,'曙光花庭'],[0,-39,'歸鄉之門']],
   climate:{
     top:0x161c52,sky:0x776fa4,haze:0xffc698,sun:0xffcf97,zenith:0xb9c4ff,bounce:0xbd849c,
-    intensity:2.92,ambient:1.54,fog:0xc9b6ce,stone:0x79748b,high:0x8376aa,low:0x36305c,
-    grass:0x38516a,grassTip:0x9d9fc8,road:0xc8b7ac,water:0x67569b,foam:0xffedd7,
+    intensity:2.92,ambient:1.54,fog:0xc9b6ce,stone:0x6d6f89,high:0x8376aa,low:0x36305c,
+    grass:0x234f5d,grassTip:0x8db7c4,road:0xd0beab,water:0x67569b,foam:0xffedd7,
     cloud:0xfacfd0,snowline:13,
   },
   land:sculpt({
@@ -102,6 +103,6 @@ export const region:Region={
           {x:x+1.11,y:y+.1,z:z+.38,width:2.82,height:.4,depth:2.82,round:true})
       }
     }
-    return props
+    return props.map(patinate)
   },
 }

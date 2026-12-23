@@ -1,3 +1,4 @@
+import { stature } from './stature.ts'
 import type { Action } from '../engine/input.ts'
 import { Framing } from './framing.ts'
 import { articulation } from '../engine/voice.ts'
@@ -21,6 +22,7 @@ export interface Line {
   who:string
   say:string
   actor?:Role
+  silent?:boolean
   shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'|'release'
   beat?:'pillow'|'stream'|'striker'|'plate'|'kneel'|'leash'|'reverse'
   choices?:Choice[]
@@ -53,7 +55,7 @@ export class Director{
   get shotTime(){return this.age}
   get mouth(){
     const l=this.current
-    if(!l||l.shot==='far'||l.shot==='summit'||l.shot==='prop'||l.shot==='boss')return 0
+    if(!l||l.silent||l.shot==='far'||l.shot==='summit'||l.shot==='prop'||l.shot==='boss')return 0
     return articulation(this.age,l.actor)
   }
   private anchor=new T.Vector3()
@@ -105,7 +107,7 @@ export class Director{
     this.current=l;this.age=0
     const g=this.game
     g.audio.play('page',0,.51)
-    if(l.actor)g.audio.voice(l.actor)
+    if(l.actor&&!l.silent)g.audio.voice(l.actor)
     const text=`<span class="speaker"><bdi>${l.who}</bdi></span><span class="line">${l.say}</span>`
     this.box.innerHTML=`<div class="cinema"></div>
       ${l.choices?'':`<button class="skip" data-line="skip">略過 ${icon('arrow')}</button>`}
@@ -237,7 +239,10 @@ export class Director{
     if(summit)dolly=vista?10.93:7.15
     if(l.shot==='prop')dolly=3.2
     if(l.shot==='boss')dolly=g.here?11.76:10.35
-    const distance=dolly+drift
+    // Preserve a close-up of each face. In a group, the size difference
+    // is real. Cutting to the mouse only changes the camera distance.
+    const size=face&&l.actor?stature[l.actor]:1
+    const distance=(dolly+drift)*size
     // On long two-shots orbit the space between both faces. Orbiting
     // just the speaker can put the listener right up against the lens.
     const pair=wide&&g.here>0&&hero.distanceTo(focus.position)>4.32
@@ -251,7 +256,7 @@ export class Director{
       const other=this.alternate.set(Math.sin(turn),.18,Math.cos(turn)).normalize()
       const alt=g.physics.clearLength(this.anchor,other,distance)
       if(alt>length){length=alt;dir.copy(other);angle=turn}
-      if(face&&length<dolly*.91){
+      if(face&&length<dolly*size*.91){
         // In the shop alley and under the posthouse eaves, an otherwise
         // good reverse angle can land entirely inside a wall.
         for(const offset of [-.64,.648,-1.037,1.037]){
@@ -259,16 +264,16 @@ export class Director{
           other.set(Math.sin(trial),.15,Math.cos(trial)).normalize()
           const reach=g.physics.clearLength(this.anchor,other,distance)
           if(reach>length){length=reach;dir.copy(other);angle=trial}
-          if(length>=dolly)break
+          if(length>=dolly*size)break
         }
       }
     }
     this.target.copy(this.anchor)
     if(wide&&!pair)this.target.lerp(this.alternate.copy(hero).setY(hero.y+1.05),.427)
     const drop=face?(close?.201:l.actor==='veil'?.476:.149):dolly<3.34&&!l.shot?.165:.273
-    this.target.y-=wide?pair?.14:.386:summit?vista?.477:.236:l.choices?.213:drop
+    this.target.y-=wide?pair?.14:.386:summit?vista?.477:.236:(l.choices?.213:drop)*size
     const prop=l.shot==='prop'||l.shot==='boss'
-    const pan=portrait||prop?0:summit?vista?-1.12:-.616:wide?0:(angle>delta?-.274:.271)
+    const pan=portrait||prop?0:summit?vista?-1.12:-.616:wide?0:(angle>delta?-.274:.271)*size
     this.target.x+=Math.cos(angle)*pan
     this.target.z-=Math.sin(angle)*pan
     this.cam.multiplyScalar(length).add(this.anchor)
@@ -280,7 +285,7 @@ export class Director{
     const fov=portrait?wide?62:54:wide?pair?52:46:vista?43:39
     // Widen the lens when a wall or fence brings it closer. Preserve the
     // chin, brows and high ears above the subtitles and below the matte.
-    const headroom=face?Math.atan2((l.actor==='veil'?.379:crown)+(l.choices?.213:drop),length*.791)*360/Math.PI:0
+    const headroom=face?Math.atan2((l.actor==='veil'?.379:crown)+(l.choices?.213:drop),length/size*.791)*360/Math.PI:0
     c.fov=mix(c.fov,clamp(Math.max(fov,headroom),32,72),alpha)
     if(face&&l.actor)this.framing.face(c,l.actor,this.anchor,delta)
     this.distance=c.position.distanceTo(this.anchor)

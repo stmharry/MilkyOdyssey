@@ -1,4 +1,5 @@
 import type { Object3D, Vector3 } from 'three'
+import { stature } from '../game/stature.ts'
 import type { Role } from '../game/roster.ts'
 
 // Visual envelope in local metres. Keep enough room for a fan, a fork or
@@ -22,9 +23,13 @@ const shape:Partial<Record<Role,Fit>>={
 
 export function placeShield(shell:Object3D,role:Role,at:Vector3,yaw:number,time:number,outfit:string){
   const [height,offset,width,rise,depth]=shape[role]??round
-  const hat=outfit==='chef'?.22:outfit==='straw'?.09:0
+  // The frogs and rooster carry hats especially high. Leave clearance
+  // for the swaying brim without lifting the lower rim off the feet.
+  const high=role==='frog'||role==='powder'||role==='rooster'
+  const hat=outfit==='chef'?(high?.43:.26):outfit==='straw'?(high?.27:.15):0
+  const scale=stature[role]
   const pulse=1+.011*Math.sin(time*9)
-  shell.position.set(at.x+offset*Math.sin(yaw),at.y+height+hat,at.z+offset*Math.cos(yaw))
+  shell.position.set(offset*Math.sin(yaw),height+hat,offset*Math.cos(yaw)).multiplyScalar(scale).add(at)
   shell.rotation.y=yaw
-  shell.scale.set(width,rise+hat,depth).multiplyScalar(pulse)
+  shell.scale.set(width,rise+hat,depth).multiplyScalar(pulse*scale*(hat?1.065:1))
 }

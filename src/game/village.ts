@@ -11,18 +11,15 @@ import { Morning } from './morning.ts'
 import { Reunion } from './reunion.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
-import { dogArt } from '../art/companions/hound.ts'
 import { addresses,doorstep,familyNotes,lights,unlit,wishes } from './households.ts'
 import { Neighbour } from './neighbours.ts'
 import { names } from './roster.ts'
-import { taller } from './souls.ts'
+import { createActor,taller } from './souls.ts'
 import { ready } from './travel.ts'
-import { eggArt } from '../art/companions/egg.ts'
 import { placard } from '../art/placard.ts'
 import { Sites } from '../art/sites.ts'
 import { bestTimes, earned } from './trial.ts'
 import { sevenChimes } from '../art/windchime.ts'
-import { sigmaArt } from '../art/companions/echoes.ts'
 import { cairn, chest, guardian } from '../art/town.ts'
 import { spire, ledge } from '../world/ridge.ts'
 import { MeshBuilder } from '../art/mesh.ts'
@@ -33,9 +30,9 @@ import { line, prose } from './director.ts'
 import '../ui/quest.css'
 
 export const memories=[
-  {title:'第十八雙筷子',say:'長桌只有十七張椅子。抽屜最裡面，有一雙筷子刻著你的名字。手上這雙也是。'},
-  {title:'沒有寄出的明信片',say:'「奶粉，妳說沙子很燙。我把冬天裝進信封。信到的時候，請趕快拆。」郵戳比今天晚了七年。'},
-  {title:'很久以後的飯',say:'紙條夾在鍋蓋下。「如果我沒回來，就先吃。」下面有十六種不同的筆跡，都寫著「等你」。'},
+  {title:'第十八雙筷子',say:'十七張椅子，十八雙筷子。兩雙都刻著「奶蛙」。你試著用四根夾菜。'},
+  {title:'沒有寄出的明信片',say:'「奶粉，妳說沙子很燙。我寄了兩塊冰。」信封濕了，郵戳是七年後。'},
+  {title:'誰要洗鍋子',say:'鍋蓋上寫著「我沒回來就先吃」。底下有十六個人簽名同意。鍋子是空的。'},
 ]
 export const bellSequence=['river','leaf','wind'] as const
 export function ringBell(index:number,id:string) {
@@ -43,14 +40,14 @@ export function ringBell(index:number,id:string) {
 }
 const regalia={river:{color:0x378586,name:'河',pitch:.76},leaf:{color:0x6f9147,name:'葉',pitch:1},wind:{color:0xf0af38,name:'風',pitch:1.27}}
 const letters=[
-  ['寄給昨天的信','「明天要下雨。門口的傘不用拿進來，有人會來借。」信封上有一個濕濕的爪印。'],
-  ['寄給今天的信','「叫大家起床的事就交給你。」信紙背面畫了個橢圓。上面有兩個綠點。'],
-  ['寄給明天的信','「我們一起坐在草坡上。你扔出一根樹枝。這一次我沒有去撿，因為我怕回來的時候，你又不在了。」'],
+  ['寄給昨天的信','「明天會下雨。門口的傘借我。」爪印很濕。下面又寫了「現在」。'],
+  ['寄給今天的信','「叫大家起床就交給你了。」背面畫了一顆蛋。「請用嘴叫，不要一直看。」'],
+  ['寄給明天的信','「樹枝我撿回來了。你沒在原地。下次換你坐好，等我說可以再走。」'],
 ]
 export class Village extends Locality {
-  watcher=sigmaArt()
+  watcher=createActor('sigma')
   private highland:ReturnType<typeof spire>
-  egg=eggArt()
+  egg=createActor('egg')
   private festival:Festival
   private garden?:Garden
   private served=false
@@ -73,9 +70,8 @@ export class Village extends Locality {
     this.root.add(this.watcher.root)
     this.watcher.root.position.copy(this.highland.root.position).add(new T.Vector3(.2,ledge,0))
     this.watcher.root.rotation.y=.19
-    this.watcher.root.scale.setScalar(1.28)
-    this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),1.08)
-    this.guest('dog','接奶狗回家',dogArt(),-17,-29,()=>this.meetDog(),1.5)
+    this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),taller('egg'))
+    this.guest('dog','接奶狗回家',createActor('dog'),-17,-29,()=>this.meetDog(),taller('dog'))
     const table=breakfast(this.steam)
     table.rotation.y=.15
     this.point('table','查看早餐',table,16.17,24.12,()=>this.table(),1.24,3.25)
@@ -116,7 +112,7 @@ export class Village extends Locality {
     this.point('echo','查看爪印',this.echo,-14.67,-20.67,()=>this.checkEcho(),1.25,2.35)
     const gateway=new T.Group()
     this.point('gate','查看山門',gateway,11,-35.7,()=>this.book.has('chapter0')&&ready(1)?void game.travel.go(1):this.talk('gate',[
-      prose('山門告示','通往迷霧森林的山路已封。告示下方的小字寫著「請勿自行深入昨天」。','far'),
+      prose('山門告示','往迷霧森林，吃完早飯再過。上次有人餓到把路標啃了。','far'),
     ]),2.5,2.92)
     const signs:[string,string,number,number][]=[
       ['gear','旅裝舖',-5.57,-15.02],['learn','山風道場',-28.91,-21.44],
@@ -160,23 +156,23 @@ export class Village extends Locality {
   }
   meetEgg() {
     if(this.book.has('met')){
-      this.talk('egg',[line('egg',this.book.has('rescued0')?'我跟奶狗約好了。牠叫第一聲，我就準備早飯。今天吃了八次。':this.book.has('echo')?'我聽見了。奶狗在鐘裡面。牠還在搖尾巴。':
-        this.book.has('well')?'風車旁的阿轉什麼都看得到。他得原地看，不能追上去。':'陶伯住在橋那頭的井邊。請別告訴他井水變白了，他有點愛面子。')])
+      this.talk('egg',[line('egg',this.book.has('rescued0')?'奶狗叫一聲，我就開飯。今天吃了八次。':this.book.has('echo')?'奶狗在鐘裡搖尾巴。聽起來很貴。':
+        this.book.has('well')?'去問風車旁的阿轉。他一直在看。轉一圈就看一次。':'陶伯在橋那頭的井邊。我後來也有往右看。')])
       return
     }
     this.game.director.stage=new Morning(this.game,this.get('egg').root)
     this.talk('egg',[
-      prose('第一章　｜　白河','你醒得比平常晚。白色的河水往山上流，家裡的十七張椅子，只剩一張是暖的。','far'),
-      line('egg','早安。我替你請了假。'),
-      line('frog','跟誰？'),
-      line('egg','本來想跟大家請。大家都不見了。'),
-      {...line('egg','所以我把假單放在你枕頭底下。'), choices:[
-        {label:'那你怎麼還在？',reply:[{...line('egg','你睡著的時候，把我當成了枕頭。'),beat:'pillow'},line('egg','我沒敢叫醒你。')]},
-        {label:'先把河關小一點。',reply:[{...line('egg','我試過。關了家裡所有的水龍頭。'),beat:'stream'},line('egg','現在只剩河還沒關。')],onChoose:()=>this.book.mark('faucet')},
+      prose('第一章　｜　白河','你睡過頭了。河變白了。還往山上流。','far'),
+      line('egg','早。你家的人都不見了。'),
+      line('frog','你有找嗎？'),
+      line('egg','有。'),
+      {...line('egg','我有往左看。'), choices:[
+        {label:'那你怎麼沒不見？',reply:[{...line('egg','你拿我當枕頭。'),beat:'pillow'},line('egg','我有說借過。')]},
+        {label:'河先關一下。',reply:[{...line('egg','家裡的水龍頭都關了。'),beat:'stream'},line('egg','河的在哪？')],onChoose:()=>this.book.mark('faucet')},
       ]},
-      line('frog','……山上那個，為什麼跟我一樣？','summit'),
-      prose('山巔上的影子','你慢了一聲。','summit'),
-      line('egg','奶狗的叫聲從村鐘裡傳出來。先過橋找陶伯，他能聽見水裡的聲音。'),
+      line('frog','山上那個是我嗎？','summit'),
+      prose('山巔上的影子','你慢了一聲。上來的時候帶張椅子。','summit'),
+      line('egg','村鐘裡有奶狗在叫。過橋找陶伯，他聽得懂。'),
     ],()=>{
       this.game.party.recruit('egg')
       this.reward('met',12,'奶蛋加入　·　召喚朝陽盾')
@@ -185,17 +181,17 @@ export class Village extends Locality {
   meetDog(){
     this.game.director.stage=new Reunion(this.game,this.get('dog').root)
     this.talk('dog',[
-      {...prose('鐘野　｜　歸來','奶狗緊緊咬著鐘擺。剛才聽見的抓撓聲，是牠把鐘往回撥。','far'),beat:'striker'},
+      {...prose('鐘野　｜　歸來','奶狗咬住鐘擺，拚命往回撥。看起來非常開心。','far'),beat:'striker'},
       line('dog','汪！'),
-      line('frog','別怕。我來接你了。'),
-      {...prose('被咬花的銅牌','鐘擺下繫著一塊銅牌。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),beat:'plate'},
-      line('frog','原來你也在找我。'),
+      line('frog','你怎麼還笑得出來？'),
+      {...prose('被咬花的銅牌','「撿到奶狗，請送回日照祠。撿到奶蛙，請把我放開。」'),beat:'plate'},
+      line('frog','你是來救我的喔？'),
       {...line('dog','汪。'),choices:[
-        {label:'蹲下，伸出手',reply:[{...prose('奶狗','牠一本正經地笑了三聲，把下巴擱進你的掌心。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
-        {label:'把狗繩收起來',reply:[{...prose('奶狗','牠把繩子叼回來，纏住你的手腕。這回輪到牠牽你了。'),beat:'leash'}]},
+        {label:'蹲下，伸出手',reply:[{...prose('奶狗','牠把下巴放進你掌心。口水也放了。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
+        {label:'把狗繩收起來',reply:[{...prose('奶狗','牠把狗繩套在你手腕上。你可以去散步了。'),beat:'leash'}]},
       ]},
-      {...prose('銅牌背面','有個人用你的筆跡，刻下早飯的時間。七年後的今天。'),beat:'reverse'},
-      line('frog','走吧。先回日照祠，把飯端上桌。'),
+      {...prose('銅牌背面','你的字。「早飯。七年後的今天。」還畫了一顆荷包蛋。'),beat:'reverse'},
+      line('frog','走，回日照祠吃飯。慢一點，我跟不上。'),
     ],()=>{
       const g=this.game
       g.party.recruit('dog',true)
@@ -213,16 +209,16 @@ export class Village extends Locality {
     this.get('egg').root.visible=false
     this.game.director.stage=new Homecoming(this.get('table').root,this.ground)
     this.talk('table',[
-      prose('日照祠　｜　第三碗','河水沸騰的聲音小了。桌上三碗飯還冒著熱氣。每一雙筷子都朝著山門。','far'),
-      line('egg','那天夜裡，全家人一起在這裡等你。'),
-      line('frog','我去了哪裡？'),
-      line('egg','我不知道。進門的是你，說要去找你的也是你。'),
-      prose('山巔上的影子','你只把鐘停了一下。這次，能不能把它留給我？','summit'),
-      prose('打開信封','一根沾著霧水的羽毛飄出來。紙上寫著「森林裡的鳥，忘記了怎麼叫醒太陽。」','prop'),
-      line('frog','我先去把奶雞叫醒。'),
+      prose('日照祠　｜　第三碗','三碗熱飯。奶狗已經吃到第三碗。','far'),
+      line('egg','那天晚上，大家在這裡等你回來。'),
+      line('frog','我有回來嗎？'),
+      line('egg','有。你一進門就說你要出去找你。'),
+      prose('山巔上的影子','上次是你把鐘按停的。這次換我按。','summit'),
+      prose('打開信封','一根雞毛。信上只寫了「我叫不出來」。署名，迷霧森林的奶雞。','prop'),
+      line('frog','我去森林叫奶雞。'),
       line('dog','汪。'),
-      line('egg','吃完再去。'),
-      prose('第一章　｜　少了一聲','你們很安靜地吃完早飯。吃了整整七分鐘。這一次，鐘走了七分鐘。','far'),
+      line('egg','先把飯從牠嘴裡拿回來。'),
+      prose('第一章　｜　少了一聲','七分鐘後，鐘走了七分鐘。飯沒拿回來。','far'),
     ],()=>{
       this.game.party.gain(3,'dog');this.game.party.gain(3,'egg');this.game.party.gain(3,'frog')
       this.reward('chapter0',50,'第一章完成　·　少了一聲')
@@ -249,20 +245,20 @@ export class Village extends Locality {
   well(){
     if(this.book.has('rescued0')){
       this.talk('well',[prose('陶伯',this.book.has('r6/meal')?
-        '井水清了。昨天掉下去的茶杯，今天早上連茶都還在。':
-        '那隻狗每天把頭探進來叫一聲。說是怕我想牠。')]);return
+        '水清了。找到了我的茶杯。裡面都是水。':
+        '奶狗每天來對著井叫。下面那隻也很準時。')]);return
     }
     if(!this.book.has('met')){
-      this.talk('well',[prose('陶伯','我聽見一顆蛋在坡下叫你。沒有耳朵的好處，是不必假裝沒聽見。')]);return
+      this.talk('well',[prose('陶伯','坡下那顆蛋在找你。找半天了，一步都沒走。')]);return
     }
     if(this.book.has('well')){
-      this.talk('well',[prose('陶伯','水底的狗叫停了。風車往北吹，你可以問問阿轉。')]);return
+      this.talk('well',[prose('陶伯','井底不叫了。去問風車下的阿轉。你別對著井喊。')]);return
     }
     this.talk('well',[
-      prose('陶伯','白河失去了自己的聲音。水把昨晚的事忘光了，只記得一隻狗。'),
-      line('frog','能請水想一想嗎？'),
-      prose('陶伯','沿岸有三座風鈴。先聽河，再看葉，最後才有風。'),
-      prose('陶伯','照順序敲。敲錯也沒關係，水的記性很差。'),
+      prose('陶伯','昨晚河水變白了。剛剛我打了一桶上來，會汪。'),
+      line('frog','整桶嗎？'),
+      prose('陶伯','我沒分開裝。你去敲岸邊那三個鈴。'),
+      prose('陶伯','先敲河，再敲葉，最後敲風。敲錯就從河開始。'),
     ],()=>this.book.mark('bellStart'))
   }
   ring(code:typeof bellSequence[number]) {
@@ -278,36 +274,36 @@ export class Village extends Locality {
     const good=next>this.tone
     this.tone=next
     if(next<3){
-      this.game.ui.toast(good?`水聲回來了　${next} / 3`:'河水忘了曲子。從「河」鈴開始。')
+      this.game.ui.toast(good?`水聲回來了　${next} / 3`:'順序錯了。從「河」鈴開始。')
       this.refresh();this.game.status()
     }else{
       this.talk(code,[
-        prose('回聲','水裡浮出一截磨舊的狗繩。末端被什麼東西咬斷了。','prop'),
+        prose('回聲','一截狗繩浮出來了。上面有兩排牙印。','prop'),
         line('dog','汪！汪……'),
-        line('frog','牠把繩子咬斷了。牠在追什麼？'),
-        prose('陶伯的回音','那一夜，風車倒著轉。去找風車下的阿轉。'),
+        line('frog','是奶狗。牠上次也這樣咬我的鞋。'),
+        prose('陶伯的回音','昨晚風車倒著轉。去找風車下的阿轉。'),
       ],()=>this.reward('well',28,'找回白河的聲音'))
     }
   }
   mill(){
     if(this.book.has('rescued0')){
       this.talk('mill',[prose('阿轉',this.book.has('r6/meal')?
-        '山上那個人，終於下來了。上面空了一小塊。我還是會往那裡看。':
-        '風帶回來一張紙條。上面說，點一盞燈，河就多記起一個人。')]);return
+        '山上那個終於下來了。他叫人帶的椅子還在上面。':
+        '每戶都有一盞河燈。我點過一次，風車把它吹熄了。')]);return
     }
     if(!this.book.has('well')){
-      this.talk('mill',[prose('阿轉','我轉不動了。這是個比喻。我其實還在轉。'),prose('阿轉','井邊的陶伯正找人幫忙。')]);return
+      this.talk('mill',[prose('阿轉','我有點暈。先不要跟著我轉。'),prose('阿轉','井邊的陶伯正找人幫忙。')]);return
     }
     if(this.book.has('mill')){
-      this.talk('mill',[prose('阿轉','風把腳印帶到西北方的鐘野。奶狗追得很急。')]);return
+      this.talk('mill',[prose('阿轉','西北方，鐘野的石臺。跟著爪印走，別跟著我轉。')]);return
     }
     this.talk('mill',[
-      prose('阿轉','昨晚，奶狗追著一口長了腿的鐘，從這裡跑過去。'),
-      line('frog','那不是村鐘嗎？'),
-      prose('阿轉','我也覺得眼熟。但村鐘平常不太走路。'),
-      {...prose('阿轉','我記得牠背著日出跑向北方。鐘野應該在哪一邊？'),choices:[
-        {label:'東北方的山門',reply:[prose('阿轉','那是太陽升起的地方。牠背對日出啊。')]},
-        {label:'西北方的草地',reply:[prose('阿轉','對！牠在石臺上留下了爪印。帶上這截狗繩，別讓牠以為沒人在找牠。')],onChoose:()=>this.book.mark('tracks')},
+      prose('阿轉','昨晚奶狗在追一口鐘。鐘跑得比較快。'),
+      line('frog','村鐘會跑？'),
+      prose('阿轉','平常用走的。'),
+      {...prose('阿轉','牠往北跑，背對日出。鐘野在哪邊？'),choices:[
+        {label:'東北方的山門',reply:[prose('阿轉','那邊是日出。牠是背對日出。你再猜一次。')]},
+        {label:'西北方的草地',reply:[prose('阿轉','對。帶著狗繩，去西北方石臺找爪印。鐘的腳比較大。')],onChoose:()=>this.book.mark('tracks')},
       ]},
     ],()=>{if(this.book.has('tracks'))this.reward('mill',24,'發現奶狗的蹤跡')})
   }
@@ -328,14 +324,14 @@ export class Village extends Locality {
       return
     }
     if(this.book.has('echo')){
-      this.talk('echo',[prose('奶蛙的手札','我把繩子留在石臺上。這樣牠回來時，就知道我來過了。','prop')]);return
+      this.talk('echo',[prose('奶蛙的手札','狗繩放在石臺上了。希望鐘不會叼走。','prop')]);return
     }
     this.talk('echo',[
-      prose('鐘野','你把狗繩放進爪印裡。鐘聲從地下傳來，遲了整整一拍。','prop'),
+      prose('鐘野','狗繩一放下去，地底的鐘就響了。慢一拍。','prop'),
       line('dog','汪！'),
       line('frog','是牠。'),
-      prose('山巔上的影子','上一回，你到這裡的時候，牠已經不叫了。','summit'),
-      line('frog','……上一回？'),
+      prose('山巔上的影子','上次你來晚了。牠都叫到沒聲音了。','summit'),
+      line('frog','我來過？'),
     ],()=>this.reward('echo',36,'委託完成　·　少了一聲'))
   }
   openChest(id:string,i:number) {
@@ -439,7 +435,7 @@ export class Village extends Locality {
   }
   journal(){
     return `<div id="questNotes">
-      <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯說，先聽河，再看葉，最後才有風。</p>':''}</div>
+      <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯那桶水會汪。風鈴照「河、葉、風」的順序敲。</p>':''}</div>
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
       ${this.fetch?.journal()??''}
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}

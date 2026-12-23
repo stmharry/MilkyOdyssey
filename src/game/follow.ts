@@ -12,7 +12,8 @@ export class CompanionPath {
 
   target(out:Vector3,p:Vector3,yaw:number,width:number,tail:number,world:Collision,diving:boolean,snap:boolean){
     if(snap){this.side=-1;this.singleFile=false}
-    const eye=this.eye.copy(p);eye.y+=.88
+    const eye=this.eye.copy(p)
+    eye.y=diving?p.y+.88:(world.land?.floor(p.x,p.z)??p.y)+.54
     const sin=Math.sin(yaw),cos=Math.cos(yaw),span=Math.hypot(width,tail)
     const ray=this.ray.set(this.side*cos*width+sin*tail,0,-this.side*sin*width+cos*tail).normalize()
     let reach=world.clearLength(eye,ray,span,diving)

@@ -74,16 +74,22 @@ export function lake():Prop{
       void main(){
         vec3 eye=normalize(cameraPosition-p);
         vec4 body=texture2D(atlas,p.xz*.062);
-        vec4 grain=texture2D(atlas,p.xz*vec2(.073,.502)+.03*body.rg);
+        vec4 grain=texture2D(atlas,p.xz*vec2(.103,.39)+.049*body.rg);
+        // The same sheet reads as clear blue at the feet and catches
+        // warm sky near the horizon. Break the rim into banks of hoar.
+        vec2 streak=mat2(.87,-.5,.5,.87)*p.xz;
+        vec4 dust=texture2D(atlas,streak*vec2(.18,.49)+.057*grain.rb);
         vec2 shore=(p.xz-vec2(1.5,11.))*vec2(.77,1.);
-        float shelf=smoothstep(6.6,9.7,length(shore)+body.r*1.7);
-        float frost=smoothstep(.55,.81,body.r+grain.b*.13+shelf*.22);
+        float shelf=smoothstep(6.1,9.4,length(shore)+body.r*1.7+grain.b*.46);
+        float frost=smoothstep(.58,.91,body.r+grain.b*.09+shelf*.19+.09*(dust.r-.5));
         float rim=pow(1.-max(0.,eye.y),3.);
-        vec3 glass=mix(vec3(.09,.361,.57),vec3(.32,.802,.873),body.g*.83+shelf*.17);
-        glass=mix(glass,vec3(.812,.952,.98),frost*.58+grain.r*.12+shelf*.18);
-        glass=mix(glass,vec3(.98,.875,.831),rim*.48);
+        vec3 glass=mix(vec3(.035,.235,.42),vec3(.23,.697,.807),body.r*.91+shelf*.09);
+        glass=mix(glass,vec3(.812,.952,.98),frost*.43+grain.r*.11+shelf*.24);
+        glass=mix(glass,vec3(.98,.875,.831),rim*.37);
+        float crust=smoothstep(.54,.8,dust.r+.23*grain.b);
+        glass+=vec3(.081,.092,.097)*crust*(frost+.52*shelf+.26);
         float glint=pow(max(0.,dot(eye,normalize(vec3(-.5,.286,.94)))),21.);
-        glass+=vec3(1.,.93,.85)*glint*(.115+.35*smoothstep(.59,.84,grain.g+body.a*.18+.06*sin(clock+31.*body.r)));
+        glass+=vec3(1.,.93,.85)*glint*(.071+.247*smoothstep(.59,.84,grain.g+body.a*.18+.06*sin(clock+31.*body.r)));
         gl_FragColor=vec4(glass,1.);
       }`,
   }))

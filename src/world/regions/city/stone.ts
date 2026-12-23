@@ -3,7 +3,7 @@ import { landmark } from '../../../art/landmarks/3.ts'
 import { around, Craft, cos, finish, PI, random, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
-import { Masonry } from './masonry.ts'
+import { Masonry, Watchtowers } from './masonry.ts'
 import { clockTower } from './clock.ts'
 
 const bone=0xffe7c8,ash=0x98b5c4,shadow=0x375773,slate=0x19394e
@@ -22,6 +22,14 @@ const arches=[
   [0,1.8,7.8,2.65,.68,.39],[-30,-6.55,6.4,6.78,.76,1.08],
   [19,15,2.96,4.49,1.15,.69],[-5,-24,3.62,6.15,.36,1.16],
 ]
+// Match the luminous panes and pier jewels, just proud of the glass.
+const litBay=(i:number,y:number)=>(i+Math.floor(y))%3!==0
+export const harbourLights:Point[]=[
+  ...domes.flatMap(([x,z,r,y])=>Array.from({length:10},(_,i)=>i)
+    .filter(i=>litBay(i,y)).map(i=>around(i*TAU/10,r+.19,y-1.53,x,z))),
+  ...arches.flatMap(([x,z,r,y])=>[-1,1].map((s):Point=>[x+s*r,y-.82,z+.68])),
+]
+
 // Share just the pier centres with the kelp batch.
 export const arcadeFeet=arches.flatMap(([x,z,r])=>[[x-r,z],[x+r,z]])
 export const precincts:[number,number,number][]=[
@@ -38,7 +46,11 @@ function rotunda(b:Craft,l:Craft,x:number,z:number,r:number,y:number) {
   if(b instanceof Masonry){
     b.drum(x,z,[[-6,r,slate],[y-3.46,r,ash],[y-3.04,r,ash],[y-2.91,r,shadow],
       [y-2.84,r*1.038,green],[y-2.77,r*1.04,brass],[y-2.63,r*1.04,bone]],sides,sides)
-  }else b.stack(x,z,[[-6,r,shadow],[y-2.84,r,ash],[y-2.63,r*1.04,bone]],sides)
+  }else{
+    const first=b.positions.length
+    b.stack(x,z,[[-6,r,shadow],[y-2.84,r,ash],[y-2.63,r*1.04,bone]],sides)
+    if(b instanceof Watchtowers)b.facade(first,x,z,y-2.63)
+  }
   b.stack(x,z,[[y-2.63,r*1.04,bone],[y-2.49,r,slate],
     [y-.46,r,slate],[y-.23,r*1.08,bone],[y,r*1.13,green],[y+.13,r*1.13,brass]],sides)
   for(let i=0;i<n;i++){
@@ -59,7 +71,7 @@ function rotunda(b:Craft,l:Craft,x:number,z:number,r:number,y:number) {
         b.quad(m,m+1,m+5,m+4)
       }
     }
-    if((i+Math.floor(y))%3!==0)l.box(around(a,r,y-1.53,x,z),[r*.113,1.29,.072],lit,[0,a,0])
+    if(litBay(i,y))l.box(around(a,r,y-1.53,x,z),[r*.113,1.29,.072],lit,[0,a,0])
     if(!far) {
       b.box(around(a,r,y-.83,x,z),[.28,.28,.14],brass,[0,a,.785])
       b.box(around(a,r,y-2.5,x,z),[r*.41,.17,.31],green,[0,a,0])
@@ -197,7 +209,7 @@ function arcade(b:Masonry,l:Craft,land:Land,walls:Wall[],x:number,z:number,r:num
 
 // Paving follows the analytic slope. Beyond the last dry flags the
 // staircase breaks into short, progressively more scattered flights.
-function stair(b:Craft,land:Land){
+function stair(b:Masonry,land:Land){
   const rng=random(6834)
   for(let j=0;j<31;j++){
     const z=33-j*.83
@@ -220,8 +232,10 @@ function stair(b:Craft,land:Land){
           const u=sx*(.73-edge)
           const v=sz*(.4025-edge)/cos(angle)
           const w=v*cos(angle)+dy*sin(angle)
-          b.vertex(x+u*cos(yaw)+w*sin(yaw),top+dy*cos(angle)-v*sin(angle),
-            z+w*cos(yaw)-u*sin(yaw),tint(tone,c))
+          // Preserve the inlay in each paving stone's local frame, even
+          // where the submerged flags have tipped off the original stair.
+          b.tile([x+u*cos(yaw)+w*sin(yaw),top+dy*cos(angle)-v*sin(angle),
+            z+w*cos(yaw)-u*sin(yaw)],tint(tone,c),40+i*1.53+u,v*cos(angle))
         }
       }
       for(let m=0;m<8;m++){
@@ -275,13 +289,15 @@ function quay(b:Craft,walls:Wall[]){
 }
 
 function skyline(land:Land):Prop{
-  const b=new Craft(),l=new Craft(),rng=random(land.seed+244)
+  const b=new Watchtowers(),l=new Craft(),rng=random(land.seed+244)
   for(let j=0;j<26;j++){
     const a=TAU*(j+rng(-.24,.24))/26,r=rng(51,57)
     const [x,,z]=around(a,r,0),h=land.ground(x,z)
     const y=h+rng(2,11)+(j%3===1?5:0)
     if(j%3===0){
+      const first=b.positions.length
       b.box([x,(y-5)*.5,z],[7,y+5,6],shadow,[0,a,0])
+      b.facade(first,x,z,y,a)
       for(const k of [-1,1])b.box(around(a+k*PI/2,2.6,y,x,z),[1.1,4,6.5],ash,[0,a,0])
       b.box([x,y,z],[7.26,.41,6.7],bone,[0,a,0])
     }else{

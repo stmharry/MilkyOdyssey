@@ -33,6 +33,7 @@ export class Enemy {
   zone:Zone={origin:new T.Vector3(),strike:attacks.bite,yaw:0}
   private push=new T.Vector3()
   private hit=false
+  private missedBite=false
   private age=0
   private ready=0
   private target=new T.Vector3()
@@ -92,7 +93,7 @@ export class Enemy {
   }
   private windup(attack:Pattern,target:T.Vector3){
     const {game}=this.fight
-    this.hit=false
+    this.hit=this.missedBite=false
     this.attack=attack
     const spec=attacks[attack]
     this.yaw=heading(this.position,target)
@@ -110,6 +111,7 @@ export class Enemy {
     if(this.refrain?.dodge(p,height))return true
     if(this.wind&&this.delay<evadeWindow&&inside(this.zone,p,height)){
       this.hit=true
+      this.missedBite=this.attack==='bite'
       this.warning.mesh.visible=false
       f.perfect()
       return true
@@ -239,9 +241,27 @@ export class Enemy {
           }
         }else if(!this.hit&&this.part>=.093){
           this.hit=true
-          if(inside(this.zone,g.motor.position,f.altitude))this.harm()
+          const m=g.motor,height=f.altitude
+          if(inside(this.zone,m.position,height))this.harm()
+          else if(!this.diverted){
+            this.missedBite=this.attack==='bite'
+            if((this.attack==='crush'||this.attack==='quake')&&height<1.35&&!m.grounded&&!m.roll&&inside(this.zone,m.position,0))
+              g.awards.earn('fight-floor')
+            if(s.shape==='cone'&&m.grounded&&distance(this.zone.origin,m.position)<this.radius+1.6&&
+              Math.cos(heading(this.zone.origin,m.position)-this.zone.yaw)<0)
+              g.awards.earn('fight-behind')
+          }
         }
-        if(!this.delay)this.transition('recover',s.recovery*(this.phase===2?.74:1))
+        if(!this.delay){
+          this.transition('recover',s.recovery*(this.phase===2?.74:1))
+          // The snap finishes on time. A beat later the scout realises
+          // what it bit. Even a jab will now break the remaining guard.
+          if(this.kind==='scout'&&this.missedBite&&this.guard>1){
+            this.guard=1
+            this.hurt=.142
+            f.float(this.position,'咬到舌頭','hurt',this.top+.55)
+          }
+        }
         break
       }
       case 'exposed':case 'rage':case 'recover':

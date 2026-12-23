@@ -14,7 +14,29 @@ const tabs=(options:string[],i:number,go:string)=>
 const pips=(n:number,max:number)=>`<span class="pips" aria-label="第 ${n} 階">${Array.from({length:max},(_,i)=>`<i class="${i<n?'lit':''}"></i>`).join('')}</span>`
 const cta=(id:string,label:string,allowed=true,extra='')=>`<button class="trade ${extra}" data-do="${id}" ${allowed?'':'disabled'}>${label}</button>`
 const coin=(n:number)=>`${icon('coin')}${n}`
-const craft=['磨坊送來了第一袋麵粉。旁邊還有一袋風。','今日早飯供應至日落。明日的，另算。','第一封信寄給了這座山。山已簽收。']
+const craft=['磨輪轉一圈，奶豆就跟著跑一圈。到現在沒換邊。','早餐賣到晚上。晚來的麻煩說早安。','第一封信寄到對街。奶兔繞了兩座山才煞住。']
+
+// The preview, equipped and put-away lines follow the actual inventory.
+const fitting:Record<string,[string,string,string]>={
+  reed:['剛好碰得到隔壁桌的醬油。','隔壁桌把醬油移遠了。','隔壁桌把醬油放回來了。'],
+  ladle:['試舀一口。','整碗湯沒了。','碗還在勺子裡。'],
+  blade:['連蔥都能切得很細。','砧板也切得很細。','老闆把剩下的砧板藏好了。'],
+  shell:['貼著聽，是海嗎？','「老闆，兩碗乾麵。」','裡面還在叫號。'],
+  bell:['搖一下。','「哪一桌？」','「好，等你。」'],
+  star:['說七點到。','準時七點。晚了七年。','還在跟昨天道歉。'],
+  wick:['床底下亮了。','找到左腳的襪子。','又一隻左腳的。'],
+  scarf:['奶蛋織的。哪邊是正面？','奶蛋看了一下午。','奶蛋還在看。'],
+  straw:['很遮陽。','一隻麻雀開始量尺寸。','麻雀說它再想想。'],
+  chef:['戴上就有人來點菜。','「一份炒飯，飯另外放。」','「那我改外帶。」'],
+  'veil:scarf':['要圍上面還是下面？','圍在一樓。二樓說冷。','二樓自己帶了一條。'],
+  'egg:chef':['主廚，今天吃什麼？','主廚看著空盤。','空盤也看著主廚。'],
+  'dog:bell':['先別笑。','噹哈哈哈哈哈！','哈哈哈哈哈！'],
+}
+const lessons=[
+  ['師父叫你打他手心。他收回去了。','沙包往後挪了一點。','沙包說剛剛那下算兩拳。'],
+  ['先練挨打。師父躲好了。','閃過一拳。後面的鐘響了。','師父敲了兩下，問有人在嗎。'],
+  ['師父說跑兩圈。他走內圈。','師父還在起點喊預備。','跑完才發現兩個人都在等對方。'],
+]
 
 /** One interface for touch, keyboard and pad. Inspecting an item on the
  * turntable never changes the loadout or spends anything. */
@@ -51,6 +73,7 @@ export class Workshop {
     const on=s.gear[item.slot]===item.id
     const discount=hasMember(s,'mouse')
     const has=s.inventory.includes(item.id)
+    const lines=fitting[s.lead+':'+item.id]??fitting[item.id]
     const choices=items.filter(p=>p.slot===item.slot).map(p=>{
       const wearing=s.gear[p.slot]===p.id
       const note=wearing?'已裝備':s.inventory.includes(p.id)?'已持有':locked(s,p)?icon('lock'):p.price?coin(price(s,p)):'贈禮'
@@ -59,13 +82,14 @@ export class Workshop {
     this.open('gear','旅裝舖',`
       ${tabs([...slots],item.slot,'rack')}
       <div class="wares">${choices}</div>
-      <p class="flavour">${item.desc}</p>
+      <p class="flavour" role="status">${item.desc}${lines?.[on?1:has?2:0]??''}</p>
       ${this.pay(has?0:price(s,item),'wear:'+item.id,has?on?'卸下':'裝備':item.price?'購入並裝備':'領取並裝備',locked(s,item))}
       <small class="try">${on?'目前裝備':'試穿中'}　·　拖曳角色轉動視角${discount?'　·　奶鼠折扣':''}</small>`,names[s.lead])
     this.g.party.album.draw(.016)
   }
   school(){
     const s=this.s,i=this.discipline,level=s.skills[i],branch=s.talents[i],tree=disciplines[i],cost=rankCost[level]
+    const hint=level<2?'二階可選心法。':!this.safe?'脫離戰鬥後可換心法。':branch?'心法可免費換。':'選一種心法，可免費換。'
     const paths=tree.talents.map(([name,text],j)=>{
       const learned=branch===j+1
       return `<button data-do="path:${i}:${j+1}" aria-pressed="${learned}" ${!this.safe||level<2||learned?'disabled':''}>
@@ -76,7 +100,7 @@ export class Workshop {
       <div class="method">${pips(level,5)}<span>${tree.base}</span></div>
       ${cost?this.pay(cost,'study:'+i,'修習第 '+(level+1)+' 階'):cta('max','修習圓滿',false)}
       <section class="branches"><div>${paths}</div></section>
-      <small class="try">${level<2?'修至第二階，選擇一種心法。':!this.safe?'脫離戰鬥後可換心法。':'輕觸選擇心法。可隨時免費更換。'}</small>`,'修習')
+      <small class="try">${hint}${lessons[i][branch]}</small>`,'修習')
   }
   town(message=''){
     const s=this.s,i=this.lot,project=projects[i],rank=s.houses[i],rate=incomeRate(s)
@@ -112,8 +136,11 @@ export class Workshop {
       case 'wear':
         if(!this.safe||key!==this.selected)return true
         if(s.inventory.includes(key)?wear(s,key):buy(s,key)){
+          g.awards.wear(key,s.gear.includes(key))
           g.party.costume()
-          g.audio.play('chime');g.save()
+          g.audio.play('chime')
+          if(key==='bell'&&s.gear[1]===key&&s.lead==='dog')g.audio.voice('dog')
+          g.save()
         }
         this.gear();return true
       case 'study':case 'path':
@@ -134,7 +161,7 @@ export class Workshop {
       case 'collect':{
         if(!this.safe)return true
         const n=collect(s)
-        if(n){g.audio.play('coin');g.save();this.town('村裡的謝禮　＋'+n+' 蛙幣')}
+        if(n){g.audio.play('coin');g.save();this.town('收了 '+n+' 蛙幣。奶鼠把空袋子也數了一遍。')}
         return true
       }
       default:return false

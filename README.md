@@ -2,9 +2,13 @@
 
 一款免費、單人的繁體中文 3D 動作冒險。建議把手機橫過來玩。
 
-[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md)
+[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md)
 
-## 並肩同行 · v0.9.2
+## 還沒開始就玩起來了 · v0.9.3
+
+還沒按「啟程」也可以玩。在標題畫面的空白處拖曳讓奶蛙走動，點一下揮拳，往下快滑翻身，往上快滑試飛。鍵盤用 WASD、J、Shift、Q，手把用左搖桿、攻擊、閃避和技能。方向鍵仍可切換選項，確認照常開始。開啟設定後，牠會先乖乖站好。
+
+旅途手札裡的「成就」可以看線索、分類和最近達成的項目。每位家人都有一個專屬動作。舊存檔裡能確認的事會自動補登。例外是照片裡的表情、動作和角度，要親自拍到才算。成就跟著存檔備份，也能帶去新旅程＋。
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -18,7 +22,7 @@
 
 打空對手的架勢條，靠近時拳頭鍵會變成「終結」。按下後就算破綻快消失了，這一擊也來得及。想保留原本的追蹤視角，可以到遊戲設定開啟「減少鏡頭晃動」。
 
-第二章從村子北邊的山門開始。調查森林的聽音石，和奶雞在乘風崖跳起後按住跳躍滑翔。試試奶屎的陷阱、小奶蛙的模仿技，再前往月棲之印。手札中的「山河驛路」可以返回村子或事先下載旅程。
+第二章從村子北邊的山門開始。調查森林的聽音石，和奶雞在乘風崖跳起後按住跳躍滑翔。答應去看奶屎的個展。引一隻巡邏獸踏進綠圈，或自己跳進去出拳落地。再讓小奶蛙模仿你的動作，前往月棲之印。第二章過關後，帶奶雞回乘風崖，穿過溪谷上的八個鐘面。手札中的「山河驛路」可以返回村子或事先下載旅程。
 
 第三章穿過荒漠。在白珠進入鏡頂的金弧時按下鏡扣。讓奶粉同行，站上斷橋南岸的金圈後拋索。白沙速降沿著三道旗門轉向，完成後可以回起跑線挑戰紀錄。
 
@@ -87,6 +91,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
+
+Use `LOGIC_ONLY=1 node tests/title-play.mjs` for input checks, including touch cancellation in Chromium. Add `SMALL=1 STILL=1` for a reduced-motion journey with 奶蛋 in the lead. Omit `LOGIC_ONLY` to use the renderer. On the release preview, `node tests/offline-awards.mjs` verifies a previous journey, title controls, the achievement album and an offline reload. The tests use fresh profiles.
 
 Run `node tests/forecast.mjs` for the shape cues, a touch dodge and damage at the boundary of a charge. Use `DESKTOP=1` to exercise the keyboard and a simulated controller, or `TINY=1 RIGHT_STICK=1 LARGE=1` for the mirrored controls. `node --import tsx tests/arena-sight.mjs` checks animated guardian meshes during a camera orbit. `WARNINGS_ONLY=1 node tests/sound.mjs` measures the warning sounds.
 

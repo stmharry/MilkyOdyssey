@@ -37,6 +37,9 @@ import { reward,unclaimed } from './economy.ts'
 import { Journal } from './save.ts'
 import { shortName } from './parcel.ts'
 import { selectionKey } from './library.ts'
+import { TitleActing } from './title-acting.ts'
+import { Achievements } from './awards.ts'
+import { AwardAlbum } from '../ui/awards.ts'
 import { Backups } from '../ui/backups.ts'
 
 const DT=1/60
@@ -52,12 +55,16 @@ export class Adventure {
   trail=new StrikeTrail()
   tracks=new Footprints()
   private side=1
+  private cover=new TitleActing()
+  private shuffle=0
   audio=new Soundscape()
   life:Breeze
   motor:Motor
   input:Input
   ui:Shell
   book=new Journal()
+  awards=new Achievements(this)
+  stamps=new AwardAlbum(this)
   chimes=new Chimes(this)
   workshop=new Workshop(this)
   photo=new Photo(this)
@@ -160,6 +167,7 @@ export class Adventure {
     const {display:d,fight:f}=this
     const next=pack?.region
     if(this.world.land.id===(next?.land.id??0))return
+    this.awards.reset()
     f.clear(true)
     this.clearEffects()
     this.party.reset()
@@ -201,11 +209,17 @@ export class Adventure {
     this.ui.syncVolume(cfg.sound)
   }
   start(){
+    this.cover.reset()
+    this.shuffle=0
+    this.input.clear()
+    this.hero.root.rotation.y=-.977
+    this.hero.root.position.copy(this.motor.position)
     const {at,started,region}=this.saveData
     if(region!==this.here){
       void this.travel.go(region,true)
       return
     }
+    this.awards.reset()
     if(started)this.motor.reset(this.physics.resume(at))
     this.camera.reset(at.yaw)
     if(!started&&!this.saveData.settings.reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.camera.enter()
@@ -229,6 +243,7 @@ export class Adventure {
     this.saveData.seconds+=Math.floor(this.played)-Math.floor(this.played-this.elapsedSinceSave)
     this.elapsedSinceSave=0
     this.nextSave=this.played+7
+    if(this.ui.mode!=='title')this.awards.reconcile()
     if(!this.book.write())this.storageWarning()
   }
   private storageWarning(){
@@ -249,18 +264,22 @@ export class Adventure {
   }
   pause(page='menu') {
     this.display.pace.pause()
+    if(page==='map'||this.ui.mode==='playing')this.awards.pause(page==='map')
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
-      this.ui.panel('map',this.place,'小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective,this.book.has('chapter0')))
+      this.ui.panel('map',this.place,'北在上面。沒拿反。',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective,this.book.has('chapter0')))
       return
     }
     const state=this.saveData
+    const waiting=this.motor.diving?'這口氣先留著':!this.motor.grounded?'先別落地':
+      this.party.leadId==='egg'?'奶蛋還在看':this.party.leadId==='dog'?'奶狗還在笑':
+      this.party.leadId==='frog'?'奶蛙還在想':'大家都在等你'
     this.ui.panel('menu','旅途手札',`${this.place}　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
       this.book.stale?option('reconnect','讀取新進度','book'):'',
-      option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play'),option('map','區域地圖','map'),
+      option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play',this.book.stale?'':waiting),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
-      option('journal','委託與回憶','scroll'),this.photo.menu(),this.chimes.menu(),
+      option('journal','委託與回憶','scroll'),this.stamps.menu(),this.photo.menu(),this.chimes.menu(),
       this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
       option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
       option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
@@ -269,9 +288,13 @@ export class Adventure {
     ].join(''))
   }
   command(id:string) {
+    if(id==='menu'||id==='close'||id==='title')this.awards.close()
+    if(this.ui.mode==='title'&&(id==='settings'||id==='changes')){
+      this.cover.reset();this.shuffle=0
+    }
     if(this.chimes.command(id))return
     if(id!=='snap')this.audio.play('ui',0,.7)
-    if(this.backups.command(id)||this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
+    if(this.stamps.command(id)||this.backups.command(id)||this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
       this.draw(0)
@@ -286,7 +309,7 @@ export class Adventure {
         if(document.fullscreenElement)void document.exitFullscreen()
         else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
         break
-      case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
+      case 'journal':this.ui.panel('journal','委託與回憶','剛剛說要做什麼？',this.village.journal(),'menu');break
       case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.interact();break
       case 'invite':{
         const role=this.village.objective.invite
@@ -307,6 +330,7 @@ export class Adventure {
       case 'menu':case 'map':this.pause(id);break
       case 'center':if(!this.village.fetch?.center())this.camera.reset(this.motor.facing-Math.PI);break
       case 'return':
+        this.awards.reset()
         this.village.fetch?.reset()
         this.fight.clear()
         this.motor.reset(this.world.land.spawn);this.camera.reset();this.clearEffects()
@@ -339,6 +363,7 @@ export class Adventure {
   motion(e:MotionEvent,contact?:FootContact) {
     const p=this.motor.position
     this.village.event(e)
+    this.awards.motion(e,contact==='land')
     if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回到小路上吧。');return}
     const m=this.motor
     if(contact||e==='step'||e==='land'){
@@ -370,7 +395,7 @@ export class Adventure {
     if(this.saveData.settings.guides){
       if(this.played<7)hint=input.labels?`左搖桿移動　右搖桿環視　${input.labels.jump} 跳躍　${input.labels.dodge} 閃避`:
         input.touch?(input.rightStick?'右側移動　·　左側環視':'左側移動　·　右側環視'):'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
-      else if(this.played<12&&!this.dew.count)hint='沿著金光，尋找晨露。'
+      else if(this.played<12&&!this.dew.count)hint='沿著金光找晨露。先找一滴。'
       if(this.village.active||this.book.has('met')||this.fight.activeFight)hint=''
     }
     if(el('guide').textContent!==hint)el('guide').textContent=hint
@@ -403,6 +428,7 @@ export class Adventure {
       }else this.ui.toast(`${label}的晨露　+${reward(this.saveData,8)} 蛙幣`,1850,true)
       this.save()
     })
+    this.awards.tick(dt)
     if(this.played>=this.nextSave)this.save()
   }
   tick=(now:number)=>{
@@ -416,6 +442,7 @@ export class Adventure {
     const h=this.input
     h.frame(dt)
     this.ui.controller(h.labels)
+    this.awards.present(dt)
     if(this.ui.page==='finder'){
       this.photo.frame(dt);h.end();return
     }
@@ -423,6 +450,24 @@ export class Adventure {
       this.director.tick(dt);h.end();this.draw(dt);return
     }
     if(this.ui.mode!=='playing'){
+      // The cover consumes its own gestures. D-pad, Back, and confirm
+      // retain ordinary menu semantics whenever a panel owns focus.
+      if(this.ui.mode==='title'&&!this.ui.page){
+        const hit=h.pressed('attack'),roll=h.pressed('dodge'),flap=h.pressed('skill')
+        this.ui.navigate(h)
+        if(this.ui.mode==='title'&&!this.ui.page){
+          const hint=el('playHint')
+          const keys=h.titleDevice==='pad'&&h.labels
+          const tip=keys?`左搖桿走走　${keys.attack} 揮拳　${keys.dodge} 翻身　${keys.skill} 飛`:
+            h.titleDevice==='touch'?'拖著走走　點一下揮拳　上下滑試試':'WASD 走走　J 揮拳　Shift 翻身　Q 飛'
+          if(tip!==hint.textContent)hint.textContent=tip
+          if(Math.hypot(h.x,h.z)>.34)this.shuffle+=dt
+          if(this.shuffle>.17&&(hit||roll||flap))this.awards.earn('play-before')
+          this.draw(dt,hit,roll,flap)
+        }
+        h.end()
+        return
+      }
       this.ui.navigate(h)
       h.end()
       if(this.ui.page==='chimes')this.chimes.frame(dt)
@@ -452,7 +497,7 @@ export class Adventure {
     this.hints()
     this.draw(dt)
   }
-  draw(dt:number) {
+  draw(dt:number,attack=false,dodge=false,skill=false) {
     this.elapsed+=dt
     const d=this.display,m=this.motor,p=m.position,t=this.elapsed
     const cover=this.ui.mode==='title'
@@ -466,6 +511,8 @@ export class Adventure {
     if(cover){
       this.camera.cover(p,t)
       pose.stance='ponder';pose.look=.12
+      if(!this.ui.page)this.cover.apply(this,pose,dt,this.input.x,this.input.z,attack,dodge,skill)
+      else this.hero.root.rotation.y=-.977
     }else if(this.ui.mode==='scene'){
       this.director.frame(dt)
       pose.stance='ponder';pose.speed=0
@@ -499,14 +546,15 @@ export class Adventure {
     this.hero.conform?.(dt,this.physics,m.diving)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
     const land=this.world.land
-    const shadowAt=pose.contact?this.hero.root.position:p
+    const shadowAt=cover||pose.contact?this.hero.root.position:p
     const floor=Math.max(land.water,land.floor(shadowAt.x,shadowAt.z))
     this.shadow.position.set(shadowAt.x,floor+.059,shadowAt.z)
-    const hx=(land.floor(p.x+.1,p.z)-land.floor(p.x-.1,p.z))*5
-    const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
+    const {x,z}=shadowAt
+    const hx=(land.floor(x+.1,z)-land.floor(x-.1,z))*5
+    const hz=(land.floor(x,z+.1)-land.floor(x,z-.1))*5
     if(m.grounded&&m.roll===0&&p.y>=land.water&&this.hero instanceof Hero)this.hero.incline(hx,hz)
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),this.normal.set(-hx,1,-hz).normalize())
-    this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,shadowAt.y-floor))
+    this.shadow.scale.setScalar(this.hero.root.scale.x*(1-.46*smooth(.02,2.5,shadowAt.y-floor)))
     this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher?.root.position??p:p)
     this.life.update(t)
     this.village.animate(t,dt)

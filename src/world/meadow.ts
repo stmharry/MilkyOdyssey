@@ -7,12 +7,12 @@ import { clamp, mix, noise, random, smooth, TAU } from '../engine/math.ts'
 import type { Climate } from './sky.ts'
 import { trail, type Land } from './valley.ts'
 
-function blades() {
+function blades(broad:boolean) {
   const blade=new MeshBuilder()
   const rng=random(19)
   for(let b=0;b<5;b++){
     const a=b*2.4, r=rng(.01,.245),x=Math.cos(a)*r,z=Math.sin(a)*r
-    const h=rng(.78,1.25),w=rng(.014,.029)
+    const h=rng(.78,1.25),w=rng(.014,.029)*(broad?1.44:1)
     const lean=rng(.085,.219)
     for(let i=0;i<5;i++){
       const k=Math.floor(i/2)*.5,dx=Math.cos(a),dz=Math.sin(a)
@@ -157,7 +157,8 @@ export class Meadow {
   tiles:{origin:T.Vector3;grass:T.Mesh<T.InstancedBufferGeometry>;count:number;detail?:T.Mesh;far:boolean}[]=[]
   constructor(land:Land,c:Climate,readonly time:T.IUniform<number>,canopy:CanopyShade) {
     const r=random(land.seed*196)
-    const blade=blades(),mat=vergeMaterial(this.time,this.hero)
+    const valley=land.id===0||land.id===1
+    const blade=blades(valley),mat=vergeMaterial(this.time,this.hero)
     const detailMat=undergrowth(time,this.hero)
     const shade=new T.Color(),tip=new T.Color(c.grassTip)
     const width=12
@@ -178,10 +179,21 @@ export class Meadow {
         if(t<r(-.69,.28))continue
         if(land.lots.some(l=>l.radius && (x-l.x)**2+(z-l.z)**2<(l.radius*.78)**2))continue
         const patch=noise(x*.47,z*.47), height=r(.14,.4)*(.91+patch*.46)*mix(.28,1,smooth(-.5,1.24,t))
-        roots.push(x,y-.056,z,height)
         shade.set(c.grass).lerp(tip,clamp(.28+noise(.139*x,.139*z)*.27+patch*.22+r(-.12,.12)))
           .multiplyScalar(r(.78,1.12))
         const cover=canopy.sample(x,z,0)*.42+canopy.sample(x,z,1)*.38
+        // Reuse the same instances for long ribbons of sunlit grass.
+        // Keep short turf by the path, at the hero’s feet and where seed
+        // heads would cross the first close-up of the village.
+        let tuft=height
+        if(valley){
+          const away=smooth(1.27,2.74,Math.hypot(x-land.spawn.x,z-land.spawn.z))
+          const ripple=noise(x*.68-z*.26,z*.87)
+          const rank=away*smooth(-.28,.71,t)*smooth(-.49,.71,ripple)
+          tuft=Math.min(.61,height*(1+.81*rank))
+          shade.lerp(tip,.33*rank*(1-cover))
+        }
+        roots.push(x,y-.056,z,tuft)
         colors.push(shade.r*(1.-.81*cover),shade.g*(1.-.71*cover),shade.b*(1.-.355*cover),r(0,TAU))
         const start=builder.colors.length
         if(k%18===0 && noise(x*.24+31,z*.24+14)>.18 && lusher) {

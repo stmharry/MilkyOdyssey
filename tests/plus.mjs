@@ -60,7 +60,7 @@ try{
   const plus=await change('morning:begin:2',2)
   assert.equal(plus.region,0)
   assert.deepEqual(plus.visits,[0])
-  assert.deepEqual(plus.found,[])
+  assert.deepEqual(plus.found,['award/home-supper','award/home-seat','award/home-again'])
   assert.deepEqual(plus.flags,[])
   for(const prop of ['party','lead','partner','bonds','gear','inventory','skills','talents','houses','trials','fastest','times','coins','settings']){
     assert.deepEqual(plus[prop],before[prop],prop)

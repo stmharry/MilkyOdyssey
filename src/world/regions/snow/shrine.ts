@@ -13,7 +13,9 @@ export function lantern({body:b,glow:g,land,solid,rng:r}:Pass,x:number,z:number)
   const y=land.ground(x,z)-r(0,.37)
   b.stack(x,z,[[y-.69,.46,ink],[y+.3,.38,stone],[y+.39,.26,ink],[y+.86,.21,stone],
     [y+.96,.44,stone],[y+1.06,.4,snow],[y+1.09,.28,wood]],6)
-  g.pillar([x,y+1.34,z],.28,.25,.53,light,6)
+  // Amber paper darkens at the frame, brightest just above the wick.
+  g.stack(x,z,[[y+1.075,.28,0xb64921],[y+1.18,.276,0xffb846],
+    [y+1.32,.268,0xfff4b3],[y+1.49,.257,light],[y+1.605,.25,0xcb5c27]],6)
   for(let i=0;i<6;i++)b.pillar(around(TAU*i/6,.27,y+1.34,x,z),.036,.036,.56,ink,4)
   b.stack(x,z,[[y+1.57,.28,wood],[y+1.62,.56,ink],[y+1.69,.57,ice],
     [y+1.77,.54,snow],[y+1.97,.2,snow],[y+2,.09,gold],[y+2.22,.003,gold]],6)

@@ -5,7 +5,7 @@ import { spawn } from '../world/valley.ts'
 import {archiveKey,profileKey,selected,selectionKey,uniqueId} from './library.ts'
 export {SAVE_KEY} from './library.ts'
 export const SCHEMA=6
-const timedTrials=['race','ledge','clock',
+const timedTrials=['race','ledge','clock','dawn',
   ...Array.from({length:6},(_,i)=>'echo'+(i+1)),
   ...Array.from({length:7},(_,i)=>'perfect'+i)]
 export interface Settings {
@@ -108,7 +108,7 @@ export function migrate(input:unknown,now=Date.now()):Save {
 export function anotherMorning(old:Save,now=Date.now()):Save {
   if(!old.flags.includes('chapter6')||!old.flags.includes('r6/meal')||old.run>=999)throw new Error('先和大家一起吃過早飯。')
   const pass=migrate(old,now)
-  return {...fresh(now),run:old.run+1,found:pass.found.filter(id=>/^(?:photo\/(?:[0-6]|set)|garden\/(?:[0-6]|eighth))$/.test(id)),
+  return {...fresh(now),run:old.run+1,found:pass.found.filter(id=>/^(?:photo\/(?:[0-6]|set)|garden\/(?:[0-6]|eighth)|award\/[a-z0-9-]+)$/.test(id)),
     party:pass.party,lead:pass.lead,partner:pass.partner,
     coins:pass.coins,bonds:pass.bonds,skills:pass.skills,talents:pass.talents,
     kits:pass.kits,inventory:pass.inventory,gear:pass.gear,houses:pass.houses,reserve:pass.reserve,

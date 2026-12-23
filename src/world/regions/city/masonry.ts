@@ -97,7 +97,25 @@ const weather=`
     vec2 footprint=fwidth(uv);
     float aa=max(.018,max(footprint.x,footprint.y)*.55);
     float visible=1.-smoothstep(.09,.32,aa);
-    if(courseUV.x>.5){
+    if(courseUV.x>35.){
+      // Tessellated bands turn into paired wave crests along the stairs.
+      // The central stripe wears back to bare stone underfoot.
+      float x=abs(uv.x-40.);
+      float border=abs(x-1.46);
+      float crest=abs(border+.49*abs(uv.y)-.34);
+      float chip=.075*grain+.042*stain;
+      float width=.023+aa;
+      float tile=1.-smoothstep(.53-width,.53+width,border+chip);
+      float line=min(abs(border-.47),crest);
+      float trimming=1.-smoothstep(.034,.055+width,line+chip);
+      float loss=clamp(.79+.63*stain+.57*grain,0.,1.);
+      vec3 ink=mix(vec3(.024,.126,.18),vec3(.026,.34,.31),smoothstep(.08,.28,border));
+      vec3 gilding=mix(ink,vec3(.95,.49,.125),trimming*visible);
+      paint=mix(paint,gilding,tile*loss);
+      paint*=1.+.46*stain+.37*grain;
+      height+=.012*tile*(trimming-1.)*visible;
+      polish=.25*tile;
+    }else if(courseUV.x>.5){
       float side=fract(uv.x)-.5;
       uv.y-=.94*side*side;
       uv.x+=.5*mod(floor(uv.y),2.);
@@ -106,7 +124,9 @@ const weather=`
       float seam=1.-smoothstep(.02,.06+aa,edge);
       float lip=1.-smoothstep(.0,.22+aa,1.-tile.y);
       float glaze=kiln(floor(uv));
-      paint*=1.+visible*(.47*(glaze-.5)-.58*seam+.45*lip);
+      paint*=1.+visible*(.59*(glaze-.5)-.63*seam+.51*lip);
+      float oxide=smoothstep(.48,.86,glaze+.46*stain+.33*grain);
+      paint=mix(paint,vec3(.042,.32,.285)*(.68+.44*lip),oxide*.8*visible);
       height+=visible*(.018*lip-.013*seam);
       polish=.21;
     }else if(courseUV.x<-.5){
@@ -131,3 +151,45 @@ const weather=`
     return vec2(height+.012*weed,max(polish,.4*damp));
   }
 `
+
+// Give the distant watchtowers a human scale without building another
+// ring of windows. UVs span one bay horizontally and one storey vertically.
+export class Watchtowers extends Craft {
+  private panes:number[]=[]
+  facade(first:number,x:number,z:number,top:number,angle?:number){
+    for(let i=first;i<this.positions.length;i+=3){
+      const u=this.positions[i]-x,v=this.positions[i+2]-z
+      const bay=angle===undefined ? Math.abs(Math.atan2(u,v))*10/TAU : (u*cos(angle)-v*Math.sin(angle))/1.68
+      this.panes[2*i/3]=Math.round(bay*512)
+      this.panes[2*i/3+1]=Math.round((top-this.positions[i+1])*512/3.15)
+    }
+  }
+
+  override mesh(material:T.Material,shadows=true){
+    const mesh=super.mesh(material,shadows)
+    this.panes.length=this.positions.length/3*2
+    mesh.geometry.setAttribute('uv',new T.Int16BufferAttribute(this.panes,2))
+    material.customProgramCacheKey=()=>'harbour-watch'
+    material.onBeforeCompile=shader=>{
+      const attr='varying vec2 bay;\n'
+      shader.vertexShader=attr+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n bay=uv/512.;')
+      shader.fragmentShader=attr+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float x=abs(fract(bay.x)-.5),y=fract(bay.y);
+        float aa=min(.16,.44*fwidth(bay.y));
+        float arch=max(x-.235,max(.13+.68*x-y,y-.78));
+        float opening=1.-smoothstep(-aa,.018+aa,arch);
+        float reveal=1.-smoothstep(.04,.112+aa,abs(arch));
+        float sill=1.-smoothstep(.017,.062+aa,abs(y-.825));
+        float glass=1.-smoothstep(.074,.128+aa,x);
+        float light=step(.66,fract(dot(floor(bay),vec2(.382,.63))));
+        float facade=smoothstep(0.,.12,bay.y);
+        vec3 trim=diffuseColor.rgb*(1.+.39*reveal-.47*smoothstep(.86,.94,y));
+        trim=mix(trim,vec3(.047,.19,.21),.76*sill);
+        vec3 recess=vec3(.008,.029,.048)+glass*light*vec3(1.,.5,.12);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(trim,recess,opening),facade);`)
+    }
+    return mesh
+  }
+}

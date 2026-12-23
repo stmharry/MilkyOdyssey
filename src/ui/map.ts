@@ -43,7 +43,7 @@ export function chart(land:Land,player:XZ,yaw:number,dew:Dew,shops=false,region?
         ${key(arrow,'鏡頭朝向')}${key(drop,'未採晨露')}
         ${doors.map(([, , name],i) => key(doorArt[i],name)).join('')}
       </div>
-      <div class="atlasDew">${key(taken,'已採晨露')}<small>${dew.count} / ${dew.items.length}</small></div>
+      <div class="atlasDew">${key(taken,dew.count===dew.items.length?'晨露一滴沒漏':'已採晨露')}<small>${dew.count} / ${dew.items.length}</small></div>
       ${shops ? '<button data-do="routes" class="atlasOpen">查看山河驛路</button>' : ''}
     </div>
   </div>`

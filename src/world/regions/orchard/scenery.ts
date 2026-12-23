@@ -1,11 +1,13 @@
+import * as T from 'three'
 import { around, cos, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { landmark } from '../../../art/landmarks/5.ts'
 import type { Prop } from '../../../art/contracts.ts'
 import { tint } from '../../../art/mesh.ts'
-import { mix } from '../../../engine/math.ts'
+import { mix, random } from '../../../engine/math.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { spores, wineStream } from './effects.ts'
 import { Garden, bark, claret, gold } from './garden.ts'
+import { weather } from './surfaces.ts'
 import { shelter } from './shelter.ts'
 
 // Tilted organ pipes. Build the ember faults from the very edges of their
@@ -19,16 +21,20 @@ function column(g:Garden,x:number,z:number,r:number,h:number,angle:number,hot:bo
     const [v,w]=strata[j],a=base+k*TAU/sides
     const d=Math.max(0,v/h)
     // Chip the upper rim inward without expanding the pillar footprint.
-    const chip=j<4?1:1-.15*sin(a*5+base)**2
-    return around(a,r*w*chip,y+v+r*.22*sin(2*a)*d,x+.42*r*d*sin(angle),z+.42*r*d*cos(angle))
+    const chip=j<4?1:1-.24*sin(a*5+base)**2
+    return around(a,r*w*chip,y+v+r*(.26*sin(2*a)+.13*cos(3*a+base))*d,x+.42*r*d*sin(angle),z+.42*r*d*cos(angle))
   }
   if(Math.hypot(x,z)<47+r)g.trunk(x,z,r*.938,h+r)
   for(let k=0;k<sides;k++){
     const i=b.positions.length/3,shade=.76+.36*cos(5*k+base)
+    const heat=hot&&k%3===0
     for(let j=0;j<=6;j++){
       const color=[0x2c203d,0x392947,0x5c4361,0x33253e,0x544062,0x4a405c,0x947185][j]
-      b.vertex(...corner(j,k),tint(color,shade))
-      b.vertex(...corner(j,k+1),tint(color,shade*.91))
+      // Carry a little of the fissure light into the adjoining stone.
+      const rock=tint(color,shade)
+      if(heat)rock.r+=[.03,.12,.23,.12,.057,.02,0][j]
+      b.vertex(...corner(j,k),rock)
+      b.vertex(...corner(j,k+1),rock.multiplyScalar(.91))
       const p=i+j*2
       if(j)b.quad(p-2,p-1,p+1,p)
     }
@@ -37,7 +43,7 @@ function column(g:Garden,x:number,z:number,r:number,h:number,angle:number,hot:bo
     b.vertex(...corner(6,k+1),0x765d79)
     b.vertex(...around(angle,.42*r,y+h+.1*r,x,z),0xb27a70)
     b.indices.push(p,p+1,p+2)
-    if(!hot||k%3!==0)continue
+    if(!heat)continue
     const start=fire.positions.length/3
     for(let j=0;j<=6;j++){
       const a=corner(j,k),d=corner(j,k+1)
@@ -85,6 +91,10 @@ function bloom(g:Garden,x:number,z:number,h:number,r:number){
   const p=around(a,.44,y+h,x,z)
   g.body.sweep([[x,y-.33,z,.46],[...around(a+1.75,.35,y+h*.56,x,z),.23],[...p,.19]],bark,claret,7,3)
   for(let i=0;i<8;i++)g.blade([x,y+.24,z],a+i*2.4,r*1.04,.32*r,r*.59,g.rng(-.24,.68)*r,bark,0x92284c)
+  for(let j=0;j<3;j++){
+    const [u,,v]=around(a+j*2.4,r*.71,0,x,z)
+    if(!g.land.clear(u,v,.4))g.shoots([u,g.land.ground(u,v)-.09,v],r*.38,a+j,8,0xff954a)
+  }
   g.orchid(p,r)
 }
 
@@ -103,6 +113,7 @@ function understory(g:Garden){
     if(!mirror&&ground<.08)continue
     const y=mirror?land.water+.054:ground-.092
     const r=mirror?.46:rng(.53,1.18)
+    if(!nursery&&!mirror)g.shoots([x,y,z],r*.97,a+1,6,0xf78356)
     const tip=mirror?0x8adae3:nursery?0xbacf58:i%2?0xf46558:0xd53b55
     for(let j=0;j<7;j++){
       const h=mirror?rng(.03,.19):rng(.37,.87)*r
@@ -111,6 +122,17 @@ function understory(g:Garden){
     }
     if(nursery||mirror)g.fire.jewel([x,y+r*.51,z],.076,r*.69,mirror?0xffead4:gold,4)
   }
+  // Low colonies on the irregular high water line. Leave both springs
+  // and the paths clear, including the return track from the ford.
+  const seed=random(7381)
+  for(let i=0,placed=0;i<720&&placed<67;i++){
+    const x=seed(-35,34),z=seed(-5,11)
+    if(land.bank(x,z)>2||land.clear(x,z,.42))continue
+    const y=land.ground(x,z)
+    if(y<.15)continue
+    placed++
+    g.shoots([x,y-.12,z],seed(.46,.95),seed(0,TAU),7,i%3?0xf56345:0xffae58)
+  }
 }
 
 export function decorate(land:Land,walls:Wall[]):Prop[]{
@@ -118,6 +140,9 @@ export function decorate(land:Land,walls:Wall[]):Prop[]{
   const props:Prop[]=[]
   function place(kind:'monument'|'ruin',x:number,z:number,scale:number){
     const prop=landmark(kind,Math.round(land.seed+z))
+    prop.root.traverse(o=>{
+      if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial)weather(o.material,false)
+    })
     prop.root.name=kind
     prop.root.position.set(x,land.ground(x,z)-.34,z)
     prop.root.scale.setScalar(scale)

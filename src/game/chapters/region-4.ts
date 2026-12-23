@@ -7,31 +7,31 @@ import type { Chapter, Expedition, Story } from '../expedition.ts'
 import { clamp } from '../../engine/math.ts'
 
 const letters=['hare1','hare2','hare3']
-const slips=['致河流　·　請不要在橋上等我','致橋　·　河流今天請假','致我　·　請把自己送回家']
+const slips=['給河　·　別在橋上等我。你在橋下就好。','給橋　·　河今天請假。你不用跟著請。','給我　·　下班記得把我送回家。']
 
 function mountain(r:Expedition):Story{
   const g=r.g,m=g.motor,f=g.fight,land=g.world.land,powers=g.party.powers
   const count=()=>letters.filter(k=>r.has(k)).length
   const hare=r.friend('rabbit',()=>{
-    if(r.joined('rabbit'))return r.say('rabbit',[line('rabbit','先往前跑，跳起來。等到風停一下，鬆手，再跳第二次。如果沒過去，風還在。')])
+    if(r.joined('rabbit'))return r.say('rabbit',[line('rabbit','往前跑，跳起來就鬆手。快到最高點再跳一次。別等耳朵。')])
     if(count()===3)return r.say('rabbit',[
-      line('rabbit','我是最後一封的收件人。那我自己簽收。'),
-      line('frog','你有家了。','hero'),
-      line('rabbit','嗯。走，去迎風臺。第一步踩雪，第二步踩月亮。你只要跳兩次。'),
-      line('rabbit','往前跑，跳起後鬆手，在快到最高點時再按一次跳躍。想練習，可以請風帶路。'),
+      line('rabbit','最後一封寄給我。麻煩你看著我簽收。'),
+      line('frog','你簽在寄件人那格了。','hero'),
+      line('rabbit','也是我。走，去迎風臺。要跳兩次。'),
+      line('rabbit','助跑起跳，鬆手。快到最高點再按跳躍。也能選「請風帶路」。'),
     ],()=>r.recruit('rabbit'))
     r.say('rabbit',[
-      line('rabbit','收件人不在。'),
-      line('frog','哪一位？','hero'),
-      line('rabbit','整座山。雪把地址全蓋住了。我試著挖出來，一不小心，風把信都送走了。'),
-      line('rabbit','順著我的腳印，把三封信收回來。我在斷崖那邊接手。'),
+      line('rabbit','請問，這座山有人在家嗎？'),
+      line('frog','山在啊。','hero'),
+      line('rabbit','雪把門牌都蓋住了。我蹲下去挖，風把三封信吹走了。'),
+      line('rabbit','跟著腳印撿那三封信。我在斷崖等你。看到兩隻耳朵就是了。'),
     ],()=>{r.mark('wind');r.update()})
   })
   const home=hare.root.position.clone(),clues:ReturnType<typeof postmark>[]=[],roads:T.Group[]=[]
   let last=home
   for(const [i,id] of letters.entries()){
     const art=postmark()
-    const at=r.spot(id,'收起飛信',()=>{
+    const at=r.spot(id,'撿起信',()=>{
       r.award(id,13,slips[i]);g.audio.play('page',0,1.14,.79)
       if(i===2)g.audio.play('chime')
     },art,()=>r.has('wind')&&!r.has(id)&&count()===i,.99)
@@ -45,13 +45,13 @@ function mountain(r:Expedition):Story{
   const send=lip(false),catcher=lip(true)
   let jumping=0,assisted=false,time=0,failed=false
   const tryWind=()=>{
-    if(!r.travelling('rabbit')){r.notice('帶上奶兔，才能踩到第二陣風。');return}
+    if(!r.travelling('rabbit')){r.notice('帶奶兔同行，才能在空中再跳一次。');return}
     powers.stopMotion()
     assisted=true
     failed=false;jumping=0
     m.reset(jump.root.position,Math.PI)
     g.camera.reset(0);g.camera.pitch=.222
-    r.notice('風會帶你往前。跳起後鬆手，聽到鈴聲再跳一次。')
+    r.notice('風會帶你往前。原地跳起，鬆手，鈴響再跳一次。')
     r.refresh();g.status();r.near(m.position)
   }
   const jump=r.spot('jump','請風帶路',tryWind,send,()=>r.joined('rabbit')&&!r.has('fly')&&!jumping&&!assisted,.37,2.41)
@@ -62,17 +62,17 @@ function mountain(r:Expedition):Story{
   g.camera.forget(retry.root)
   for(const p of [jump,ledge])g.camera.forget(p.root)
   const cat=r.friend('cat',()=>{
-    if(r.joined('cat'))return r.say('cat',[line('cat','把爪尖放在我留下來的小洞裡。上坡很慢，下坡很快。你自己決定。')])
-    if(!r.has('fly'))return r.say('cat',[line('cat','這條路沒有郵戳。和奶兔從迎風臺跳過來，風會替你蓋一個。')])
+    if(r.joined('cat'))return r.say('cat',[line('cat','爪子勾進小洞就好。上面那塊圓的幫我留著。')])
+    if(!r.has('fly'))return r.say('cat',[line('cat','跟奶兔從迎風臺跳過來。落地的時候，挑一塊沒貓的。')])
     r.say('cat',[
-      line('cat','別動。你身上有一封很舊的信。'),
-      line('frog','我沒有口袋。','hero'),
-      line('cat','所以我一直在你後面拿著。'),
-      line('cat','松風驛在冰壁上面。到爪印下叫我，按住跳躍攀爬。鬆手可以停一停，按閃避會下來。'),
+      line('cat','你的舊信我幫你拿著。你讓一下。'),
+      line('frog','你在我後面看了那麼久，是想過去嗎？','hero'),
+      line('cat','我想坐你站的地方。剛好圓的。'),
+      line('cat','松風驛在上面。到爪印下叫我。按住跳躍爬，鬆手停，閃避下來。'),
     ],()=>r.recruit('cat'))
   })
   cat.root.rotation.y=.1
-  const start=r.spot('foot','跟著奶貓攀爬',startClimb,{root:new T.Group()},
+  const start=r.spot('foot','跟奶貓爬冰壁',startClimb,{root:new T.Group()},
     ()=>r.joined('cat')&&!powers.moving,.64,2.83)
   const top=r.spot('peak','冰壁上緣',()=>{},{root:new T.Group()},()=>false,.93)
   g.camera.forget(start.root);g.camera.forget(top.root)
@@ -80,30 +80,30 @@ function mountain(r:Expedition):Story{
   const prints=paws(route)
   r.root.add(prints.root)
   function startClimb(){
-    if(!r.travelling('cat')){r.notice('帶上奶貓，才能沿著爪印攀登。');return}
+    if(!r.travelling('cat')){r.notice('帶奶貓同行，沿著爪印往上爬。');return}
     if(powers.moving)return
     powers.climb=ascend(g,route,ok=>{
       if(ok){
-        if(!r.has('climb'))r.award('climb',31,'飛霜壁　·　登頂')
-        else r.notice('腳步比初雪還輕。')
-      }else r.notice('已回到冰壁下方。')
+        if(!r.has('climb'))r.award('climb',31,'爬上飛霜壁了')
+        else r.notice('又上來了。圓的那塊有人坐了。')
+      }else r.notice('回到冰壁底下了。')
       r.refresh();g.status()
     })
-    r.notice('按住跳躍攀爬　·　鬆手停留　·　閃避下山')
+    r.notice('按住跳躍往上爬　·　鬆手停住　·　閃避下來')
     r.refresh();g.status()
   }
   const mail=postbox()
-  r.spot('letter','投遞最後一封信',()=>{
+  r.spot('letter','寄出最後一封信',()=>{
     r.say('letter',[
-      prose('松風驛','信封上貼了七張郵票。每張都有一個很小的齒痕。','prop'),
-      prose('收件人　·　七年後的我','「哥起床很慢。天亮的時候，把我的那份早餐留下，他會替我吃完。」','prop'),
-      line('frog','為什麼我一點都不記得？','hero'),
-      {...prose('回郵','信封裡還有一張空白明信片。','prop'),choices:[
-        {label:'寫下「我醒了」',onChoose:()=>r.mark('awake'),reply:[line('frog','我醒了。這次換我去叫你。','hero')]},
-        {label:'畫一張餐桌',onChoose:()=>r.mark('table'),reply:[line('frog','我把你的位置畫在門口。這樣，你一來我就會看見。','hero')]},
+      prose('松風驛','信封上有七張郵票。每張都被咬了一小口。','prop'),
+      prose('收件人　·　七年後的我','「哥很晚才起床。天亮了先留著我的早餐。他吃得下兩份。」','prop'),
+      line('frog','我吃了兩份？我怎麼不記得？','hero'),
+      {...prose('回郵','裡面還附了一張空白明信片。要回什麼？','prop'),choices:[
+        {label:'寫「我醒了」',onChoose:()=>r.mark('awake'),reply:[line('frog','我醒了。換我去叫你。等我坐起來。','hero')]},
+        {label:'畫張餐桌',onChoose:()=>r.mark('table'),reply:[line('frog','靠門的位子給你。我把門畫開，試試看會不會撞到。','hero')]},
       ]},
-      prose('松風驛','明信片從投遞口滑進去。遠處一頭氂牛抬起了頭，嘴裡咬著同一張明信片。','prop'),
-    ],()=>r.award('post',39,'郵資已付　·　七年前'))
+      prose('松風驛','明信片滑進信箱。遠處一頭氂牛抬起頭，嘴裡咬著剛剛那張。','prop'),
+    ],()=>r.award('post',39,'郵資七年前就付了'))
   },mail,()=>r.has('climb')&&!r.has('post'),1.55)
   const wall=avalanche(),c=r.region.arena.center
   r.root.add(wall.root)
@@ -111,20 +111,20 @@ function mountain(r:Expedition):Story{
   const gust=()=>clamp((ice-4.02)/1.12)
   return {
     objective(){
-      if(powers.climb)return ['按住跳躍攀爬　·　閃避返回','peak']
-      if(!r.has('wind'))return ['找山路上的奶兔','rabbit']
-      if(count()<3)return ['循著腳印收回飛信　'+count()+'/3',letters[count()]]
-      if(!r.joined('rabbit'))return ['到斷崖接應奶兔','rabbit']
+      if(powers.climb)return ['按住跳躍往上爬　·　閃避下來','peak']
+      if(!r.has('wind'))return ['沿山路找奶兔','rabbit']
+      if(count()<3)return ['跟著腳印撿信　'+count()+'/3',letters[count()]]
+      if(!r.joined('rabbit'))return ['到斷崖把信交給奶兔','rabbit']
       if(!r.has('fly')){
-        if(!r.travelling('rabbit'))return ['邀奶兔同行，連跳過崖','jump','rabbit']
-        if(jumping)return [jumping===1?'鬆手，再按一次跳躍':'越過冰崖，降落到飛雪臺','ledge']
-        if(assisted)return ['原地跳起，鈴響再跳一次','ledge']
-        if(failed&&r.range('jump:retry')<4.65)return ['回到迎風臺，讓風助跑','jump:retry']
-        return ['從迎風臺連跳兩次，越過冰崖','jump']
+        if(!r.travelling('rabbit'))return ['帶奶兔去迎風臺連跳兩次','jump','rabbit']
+        if(jumping)return [jumping===1?'鬆手，再按跳躍':'跳過冰崖，落在飛雪臺','ledge']
+        if(assisted)return ['原地起跳，鈴響再跳一次','ledge']
+        if(failed&&r.range('jump:retry')<4.65)return ['回迎風臺，請風幫忙助跑','jump:retry']
+        return ['在迎風臺連跳兩次過冰崖','jump']
       }
-      if(!r.joined('cat'))return ['找雪松旁的奶貓','cat']
-      if(!r.has('climb'))return [r.travelling('cat')?'在飛霜壁下找金色爪印':'邀奶貓同行，攀上冰壁','foot','cat']
-      if(!r.has('post'))return ['到松風驛，投遞最後一封信','letter']
+      if(!r.joined('cat'))return ['到雪松旁找奶貓','cat']
+      if(!r.has('climb'))return [r.travelling('cat')?'找飛霜壁下的金色爪印':'帶奶貓去爬冰壁','foot','cat']
+      if(!r.has('post'))return ['到松風驛寄最後一封信','letter']
     },
     event(action){
       if(action!=='jump'||r.has('fly')||!r.travelling('rabbit'))return
@@ -162,10 +162,10 @@ function mountain(r:Expedition):Story{
           assisted=false;jumping=0
           if(ok){
             failed=false;g.effects.burst('bell',p,0,1.12,0xffdf8a)
-            r.award('fly',33,'踏月　·　飛雪臺')
+            r.award('fly',33,'踏月　·　跳上飛雪臺')
           }else{
             failed=true
-            r.notice('再試一次。從冰崖下可以直接回到迎風臺。')
+            r.notice('沒跳過去。從崖下可以直接回迎風臺。')
             r.refresh();g.status()
           }
         }
@@ -176,7 +176,7 @@ function mountain(r:Expedition):Story{
         if(ice-dt<2.56&&ice>=2.56){
           const x=clamp(m.position.x,c.x-6.21,c.x+6.21)
           wall.root.position.set(x,land.floor(c.x,c.z)+.16,c.z)
-          f.signal('雪崩　·　往左右閃',1.41)
+          f.signal('雪崩　·　往左或往右閃',1.41)
           g.audio.play('charge',0,1.17,.66)
           triggered=false
         }
@@ -206,8 +206,8 @@ function mountain(r:Expedition):Story{
       if(wall.root.visible)wall.update(t,(ice-4.02)/1.12)
     },
     record(){
-      return letters.map((id,i)=>r.has(id)?'<div class="record"><h3>風裡的信　'+(i+1)+'</h3><p>'+slips[i]+'</p></div>':'').join('')+
-        (r.has('post')?'<div class="record"><h3>回郵</h3><p>'+(r.has('table')?'我畫了一張餐桌，靠門的座位還空著。':'我寫下了三個字。我醒了。')+'</p></div>':'')
+      return letters.map((id,i)=>r.has(id)?'<div class="record"><h3>撿到的信　'+(i+1)+'</h3><p>'+slips[i]+'</p></div>':'').join('')+
+        (r.has('post')?'<div class="record"><h3>回郵</h3><p>'+(r.has('table')?'我畫了餐桌。靠門那個位子空著，門開了也撞不到。':'我寫了「我醒了」。底下畫了一條線。')+'</p></div>':'')
     },
   }
 }
@@ -215,23 +215,23 @@ function mountain(r:Expedition):Story{
 export const chapter:Chapter={
   id:4,keepsake:postcard,title:'七年前寄出的信',start:'rabbit',
   intro:[
-    {...prose('第五章　｜　凝乳雪山','山上每天送兩次信。一次在天亮前，一次在天亮的七年後。','far'),view:[2,11.23,31,-2,10.71,-11,57]},
-    line('rabbit','麻煩抬一下腳。你踩到三月十七號了。'),
+    {...prose('第五章　｜　凝乳雪山','山上一天送兩趟信。第一趟天亮前送。第二趟要等七年。','far'),view:[2,11.23,31,-2,10.71,-11,57]},
+    line('rabbit','腳借過一下。你踩到三月十七號那封了。'),
   ],
   boss:[
-    prose('霜峰之印','牠把明信片深深埋進雪裡。山巔響起了開信刀割開紙面的聲音。','boss'),
-    prose('霜峰氂牛','小心牠的衝鋒。雪崩時，往紅色雪道的兩側閃避。','boss'),
+    prose('霜峰之印','氂牛把明信片埋進雪裡。山頂傳來開信刀割紙的聲音。割了兩次。','boss'),
+    prose('霜峰氂牛','小心氂牛衝過來。雪崩時，往左或往右閃出紅色雪道。','boss'),
   ],
   outro:[
-    prose('收件回條','融雪打濕了墨水。落款只剩一個「弟」字。','prop'),
-    line('frog','弟弟。小時候我怕黑，所以你每天都比我早起。','hero'),
-    prose('氂牛腳邊','一股茶香從雪下冒了出來。明信片背面，添了一行小字。','prop'),
-    prose('回信','「先別喝。河裡的東西，不是牛奶。」','prop'),
+    prose('收件回條','雪水沖掉了簽名，只剩一個「弟」字。','prop'),
+    line('frog','弟弟。我小時候怕黑，你每天都先起來開燈。我又叫你關掉。','hero'),
+    prose('氂牛腳邊','雪底下冒出一股茶味。明信片背面多了一行小字。','prop'),
+    prose('回信','「先別喝。河裡的東西，不是牛奶。」奶蛙把嘴閉上了。','prop'),
   ],
   memories:[
-    '奶兔的郵差日記。上坡用走的，下坡用跳的。平地只留給那些等在門口的人。',
-    '半張收據寫著「寄雪一罐」。背面抄了一百遍地址，最後一行只剩一個家字。',
-    '在雲寺前把掌心攤開，會接到一個昨天的夢。奶蛙夢到有人在床腳敲了兩下，自己也回敲了兩下。',
+    '奶兔的日記寫著「我人還在一樓，二樓的太太就把回信放進我耳朵了。」',
+    '半張收據。寄雪一罐。背面抄了一百遍地址，最後一行只寫「家」。罐子在漏水。',
+    '奶蛙在雲寺前攤開手，接到昨天的夢。有人敲了兩下床腳。牠敲兩下回去。床底下說「借過」。',
   ],
   play:mountain,
 }

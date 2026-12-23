@@ -150,6 +150,7 @@ export class Chimes {
       this.describe()
     }
     if(!record(this.g.saveData,i))return
+    if(manual)this.g.awards.ring(i)
     this.sound(i)
     key.dataset.pulse=key.dataset.pulse==='a'?'b':'a'
   }

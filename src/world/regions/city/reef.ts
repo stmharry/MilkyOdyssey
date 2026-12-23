@@ -3,7 +3,8 @@ import { Craft, around, cos, finish, random, sin, TAU, type Point } from '../../
 import type { Prop } from '../../../art/contracts.ts'
 import { tint } from '../../../art/mesh.ts'
 import { ScenicMaterial } from '../../../engine/lens.ts'
-import { arcadeFeet } from './stone.ts'
+import { noiseAtlas } from '../../sky.ts'
+import { arcadeFeet, harbourLights } from './stone.ts'
 import type { Land, Wall } from '../../valley.ts'
 
 const gardens=[
@@ -45,8 +46,8 @@ function grasses(land:Land,time:{value:number}){
       const y=land.ground(u,v)-.09
       const size=h*r(.23,.78),width=r(.05,.116)
       const k=blades.positions.length/3
-      for(let j=0;j<=4;j++){
-        const t=j*.25,w=width*(.61+.68*sin(t*3.5)-.34*t)
+      for(let j=0;j<=3;j++){
+        const t=j/3,w=width*(.61+.68*sin(t*3.5)-.34*t)
         const twist=a+sin(5*t+i)*.86
         const arc=size*t*(.46*t+.14*sin(t*6+a))
         for(const s of [-1,1]){
@@ -105,6 +106,8 @@ function particles(land:Land,time:{value:number}){
     index.push(k,k+1,k+2,k+1,k+3,k+2)
   }
   for(const [x,z] of floats)sprite(x,.54,z,-1)
+  for(const p of harbourLights)sprite(...p,-2)
+  sprite(-1,9.93,-9.92,-3)
   for(const [x,z] of gardens){
     const y=land.ground(x,z)
     if(y>-.84)continue
@@ -123,9 +126,10 @@ function particles(land:Land,time:{value:number}){
       attribute float phase;
       uniform float tideTime;
       varying vec2 corner;
-      varying float bright;
+      varying float bright,pearl;
       void main(){
         corner=uv;
+        pearl=step(2.5,-phase);
         vec3 p=position;
         float size=1.24;
         bright=-.43-.05*sin(3.*p.x+tideTime*2.2);
@@ -135,19 +139,27 @@ function particles(land:Land,time:{value:number}){
           p.xz+=vec2(.23,.09)*sin(12.*t+phase*45.);
           size=(.037+.058*phase)*(.62+t);
           bright=smoothstep(0.,.18,t)*(1.-smoothstep(.89,1.,t));
+        }else if(phase< -2.5){
+          size=3.9;
+          bright=-.57*smoothstep(.05,.46,normalize(cameraPosition-position).z);
+        }else if(phase< -1.5){
+          size=1.75;
+          bright=-.55*mix(.32,1.,smoothstep(-1.4,.25,cameraPosition.y));
         }else p.y+=.068*sin(tideTime*1.79);
         vec4 v=modelViewMatrix*vec4(p,1.);
-        bright*=1.-smoothstep(20.,49.,-v.z);
+        if(phase< -1.5)bright*=smoothstep(2.,7.,-v.z)*(1.-smoothstep(42.,64.,-v.z));
+        else bright*=1.-smoothstep(20.,49.,-v.z);
         v.xy+=corner*size;
         gl_Position=projectionMatrix*v;
       }`,
     fragmentShader:`
       varying vec2 corner;
-      varying float bright;
+      varying float bright,pearl;
       void main(){
         float d=length(corner);
         if(bright<0.){
-          gl_FragColor=vec4(1.,.48,.13,-bright*pow(max(0.,1.-d),2.4));
+          vec3 glow=mix(vec3(1.,.43,.086),vec3(.29,.95,1.),pearl);
+          gl_FragColor=vec4(glow,-bright*pow(max(0.,1.-d),2.4));
         }else{
           float ring=1.-smoothstep(.02,.19,abs(d-.78));
           float shine=1.-smoothstep(.08,.29,length(corner-vec2(-.36,.41)));
@@ -168,7 +180,7 @@ export function reef(land:Land,walls:Wall[]):Prop{
       const u=i*.175,v=r(.83,1.14)-u*u,w=r(-.17,.17)
       const base=point(u*.12,0,0),elbow=point(u*.68,v*.44,w),tip=point(u,v,w)
       b.sweep([[...base,.074*h],[...elbow,.042*h],[...point(u,v*.67,w),.034*h],[...tip,.019*h]],
-        tint(coral,.47),0xffcf8a,5,1)
+        tint(coral,.51),0xffa05e,4,1)
       const fork=u+(i>0?.118:-.118)
       b.sweep([[...elbow,.035*h],[...point(fork,v*.63,w+.067),.026*h],
         [...point(fork,v*.83,w+.09),.009*h]],coral,0xff9e87,4,1)
@@ -177,10 +189,65 @@ export function reef(land:Land,walls:Wall[]):Prop{
   }
   const time={value:0}
   const prop=finish(b,l),buoys=lanterns(walls)
-  prop.root.add(grasses(land,time),particles(land,time),buoys.root)
+  prop.root.traverse(o=>{
+    if(!(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial))return
+    // The polyps have a dim fluorescence of their own below the surface.
+    o.material.onBeforeCompile=(shader:T.WebGLProgramParametersWithUniforms)=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.29,.14,.22);`)
+    }
+  })
+  prop.root.add(grasses(land,time),particles(land,time),caustics(land,time),buoys.root)
   prop.update=t=>{
     time.value=t
     buoys.root.position.y=.068*sin(t*1.79)
   }
   return prop
+}
+
+// Refract two crossing wave fronts onto the bed of the central lagoon.
+// Match the terrain grid exactly and taper the light at the outer reef.
+function caustics(land:Land,time:{value:number}){
+  const b=new Craft(),step=124/172
+  for(let j=0;j<=28;j++)for(let i=0;i<=28;i++){
+    const x=(i-14)*step,z=(19-j)*step
+    b.vertex(x,land.ground(x,z),z,0xffffff)
+    const k=j*29+i
+    if(i&&j)b.quad(k-30,k-29,k,k-1)
+  }
+  const material=new ScenicMaterial({
+    uniforms:{tideTime:time,atlas:{value:noiseAtlas()}},
+    transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    vertexShader:`
+      varying vec2 bed;
+      varying float fade;
+      void main(){
+        bed=position.xz;
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        fade=smoothstep(.05,1.,-cameraPosition.y)*(1.-smoothstep(7.,19.,-p.z));
+        gl_Position=cameraPosition.y<0.?projectionMatrix*p:vec4(2.,2.,2.,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D atlas;
+      uniform float tideTime;
+      varying vec2 bed;
+      varying float fade;
+      void main(){
+        vec2 p=bed*vec2(.064,.082);
+        vec2 drift=tideTime*vec2(.012,.006);
+        vec2 ripple=texture2D(atlas,p*.54-drift).gb-.5;
+        vec2 wave=texture2D(atlas,p+drift+.041*ripple).gb;
+        float bend=texture2D(atlas,p.yx*.91-drift+.031*wave).g;
+        vec2 arc=abs(vec2(wave.x,bend)-.5+.117*ripple+.072*(wave.y-.5));
+        float focus=1.-smoothstep(.002,.064,min(arc.x,arc.y));
+        focus+=.38*(1.-smoothstep(.015,.16,max(arc.x,arc.y)));
+        float pool=smoothstep(-.22,.48,ripple.x+.22*wave.y);
+        vec2 edge=smoothstep(vec2(6.3),vec2(10.),abs(bed-vec2(0.,3.6)));
+        float light=fade*(1.-edge.x)*(1.-edge.y)*(.17+.83*pool);
+        gl_FragColor=vec4(.23,.94,.93,light*(.145+.27*focus));
+      }`,
+  })
+  return b.mesh(material,false)
 }

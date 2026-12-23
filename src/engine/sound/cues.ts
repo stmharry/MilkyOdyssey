@@ -2,7 +2,7 @@ import { vowelLength } from '../voice.ts'
 import type { Role } from '../../game/roster.ts'
 import type { Note } from './synth.ts'
 
-export type Cue = 'step'|'splash'|'pour'|'bamboo'|'sift'|'ferry'|'boards'|'midnight'|'seal'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
+export type Cue = 'step'|'splash'|'pour'|'bamboo'|'morning'|'sift'|'ferry'|'boards'|'midnight'|'seal'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
   'drawStar'|'starfall'|'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
@@ -59,6 +59,13 @@ export function effect(cue: Cue, note: Note) {
         note('skin',93,1.2,.102*gain,{delay,attack:.178,end:92})
       }
       note('noise',489,1.7,.068,{delay:.16,attack:.472,end:1181})
+      break
+    case 'morning':
+      // One tentative call. The only answer is its own distant echo.
+      note('vowel',204,.196,.177,{attack:.012,end:381,slide:.088})
+      note('wood',391,.14,.092,{end:441})
+      note('noise',1790,.076,.046,{end:1120})
+      note('vowel',239,.28,.043,{delay:.572,attack:.046,end:355,slide:.101,pan:.52})
       break
     case 'boards':
       note('wood',226,.133,.193,{end:173})

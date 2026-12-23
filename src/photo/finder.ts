@@ -5,6 +5,7 @@ import type { ViewSite } from '../game/viewsites.ts'
 import { clamp } from '../engine/math.ts'
 import { el, round } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
+import { subjects } from './subjects.ts'
 import { bearing, direction, field, lensHeight, sight } from './framing.ts'
 
 type Pointer={x:number;y:number}
@@ -162,7 +163,7 @@ export class Finder{
     if(this.dirty||g.display.dirty)this.render()
     if(h.pressed('jump')||h.pressed('accept'))g.command('snap')
   }
-  render(){
+  render(shutter=false){
     const {g,site}=this,d=g.display,c=d.camera,t=g.elapsed
     const forward=direction(this.yaw,this.pitch)
     c.fov=field(this.zoom)
@@ -179,12 +180,18 @@ export class Finder{
     const hide=site?[g.village.get('tripod').root,g.shadow,...g.party.portraitLayers(),g.effects.root,g.trail.root]:[]
     hide.push(g.dew.root)
     const hidden=hide.filter((item):item is T.Object3D=>!!item?.visible)
+    let shots:ReturnType<typeof subjects>=[]
     try{
       for(const item of hidden)item.visible=false
       g.world.update(t,g.motor.position,c,d.quality,0,g.motor.position)
       if(!g.motor.diving)g.world.mirror.render(d.renderer,c,d.quality,t)
       d.renderer.shadowMap.needsUpdate=true
       d.draw(distance,this.portrait?.98:0)
+      if(shutter&&!site){
+        const m=g.motor
+        const jumping=g.party.leadId==='frog'&&!m.grounded&&!m.diving&&!m.gliding&&m.airTime>0
+        shots=subjects(d.scene,c,jumping?g.party.lead.root:undefined)
+      }
     }finally{
       for(const item of hidden)item.visible=true
     }
@@ -192,6 +199,7 @@ export class Finder{
     if(site){
       const a=sight(c,this.target)
       this.ready=a.inside
+      if(shutter&&a.inside&&g.here===0&&this.zoom===3)shots.push('photo-fan')
       const star=el('aimStar')
       star.style.left=50+50*a.x+'%'
       star.style.top=50+50*a.y+'%'
@@ -205,6 +213,7 @@ export class Finder{
     const soft=el('overlay').querySelector('[data-do=softLens]')
     soft?.setAttribute('aria-pressed',String(this.portrait))
     this.dirty=false
+    return shots
   }
   detach(){
     this.stop.abort()

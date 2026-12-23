@@ -3,9 +3,10 @@ import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
-import { clamp, mix, noise, random, TAU } from '../engine/math.ts'
+import { clamp, mix, noise, random, smooth, TAU } from '../engine/math.ts'
+import { sunward } from './skyline.ts'
 import type { Climate } from './sky.ts'
-import type { Land, Wall } from './valley.ts'
+import { trail, type Land, type Wall } from './valley.ts'
 
 import { BlossomFall } from './petalDrift.ts'
 import { Sprays } from './leaves.ts'
@@ -67,6 +68,15 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
           base.lerp(new T.Color(0xffe8cd),Math.max(0,(by-y)/h-.54)*r(.18,.91))
           base.multiplyScalar(1.13)
         }
+        if(land.id===0||land.id===1){
+          // Shade a whole bough before lighting the individual leaves.
+          // The low, leeward clusters see mostly sky through the crown.
+          const reach=(bx-x-lean*.7)*sunward.x+(bz-z)*sunward.z
+          const sun=smooth(.37,.82,(by-y+.65*reach)/h)
+          base.r*=mix(.23,1.13,sun)
+          base.g*=mix(.38,1.04,sun)
+          base.b*=mix(.58,.97,sun)
+        }
         const s=h*r(.126,.223)*(i===8?1.242:1.)
         for(let j=0;j<3;j++){
           const spin=ray+.74+j*1.047
@@ -90,13 +100,18 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     if(land.id===4)col.lerp(new T.Color(0xdefaff),r(.38,.84))
     const a=r(0,TAU)
     if(far&&land.bank(x,z)<4.74&&Math.abs(land.ground(x,z+.31)-land.ground(x,z-.31))>.56)return
-    for(let j=0;j<(far?2:3);j++)conifers.card(x,y+h*.478,z,a+j*Math.PI/(far?2:3),w,h*.526,col,0,a+j*.917,.39)
+    // The interior pines have shed their lowest branches in the shade
+    // of the giants. Lift the skirt off the path, keeping the same leader.
+    const tall=land.id===1&&!far
+    const lift=tall?.128:0
+    for(let j=0;j<(far?2:3);j++)
+      conifers.card(x,y+h*(.478+lift),z,a+j*Math.PI/(far?2:3),w*(tall?.8:1),h*(.526-lift),col,0,a+j*.917,.39)
     const steep=Math.abs(land.ground(x+.32,z)-land.ground(x-.32,z))+Math.abs(land.ground(x,z+.32)-land.ground(x,z-.32))>.69
     if(far&&steep)branches.pillar([x,y+h*.09,z],h*.024,h*.014,h*.694,bark,4)
     if(!far){
-      shade.crown(x,y+.407*h,z,w*.923,.668)
+      shade.crown(x,y+(.407+lift)*h,z,w*(tall?.75:.923),.668)
       shade.crown(x,y+.722*h,z,w*.599,.558)
-      branches.pillar([x,y+h*.24,z],h*.031,h*.009,h*.71,bark,6)
+      branches.pillar([x,y+h*.24,z],h*(tall?.043:.031),h*.009,h*.71,bark,6)
       walls.push({x,z,y:y+h*.37,width:h*.079,height:h*.86,depth:h*.079,round:true})
     }
     limbs.add(x,z)
@@ -154,6 +169,54 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       if(!wall.round||wall.width<1.3||wall.height>4.34)continue
       const a=bushes(0,TAU)
       shrub(wall.x+Math.sin(a)*wall.width*.51,wall.z+Math.cos(a)*wall.width*.51,bushes(.62,1.57))
+    }
+  }
+  // In the valley the far bank is visible all the way from the opening
+  // ridge. Stagger small stands along its contour, leaving breaks at the
+  // bridge, the bells and the ford. Keep the same cards through grass LOD.
+  if(land.id===0||land.id===1){
+    const rng=random(land.seed+1867),forest=land.id===1
+    const cool=new T.Color(forest?0x105649:0x245736)
+    const warm=new T.Color(forest?0x85ad45:0xa9bd48)
+    function thicket(x:number,z:number,s:number){
+      const y=land.ground(x,z)
+      if(y<land.water-.08||trail(land.roads,x,z)<.24+s*.48)return
+      const paint=cool.clone().lerp(warm,rng(.04,forest?.26:.39))
+      shade.crown(x,y+s*.58,z,s*.94,.92)
+      for(let i=0;i<5;i++){
+        const a=2.4*i+x,d=i?rng(.32,.98)*s:0
+        const u=x+Math.cos(a)*d,v=z+Math.sin(a)*d
+        const foot=land.ground(u,v)
+        if(foot<land.water-.13)continue
+        const h=s*rng(.35,.66)*(i?1:1.37),w=s*rng(.52,.87)
+        const dye=tint(paint,rng(.65,1.24)*(i?1:1.23))
+        for(const side of [a,a+1.47])canopy.card(u,foot+h*.35,v,side,w,h,dye,-h*.44,a,.57)
+      }
+    }
+    const stands=forest?[
+      [-4.8,32.4,1.08],[-4,29.8,.84],[4.6,30.7,1.21],[3.6,27,.86],
+      [-4.7,19,1.43],[4.9,18.8,1.28],[-17.4,18.9,1.7],[-12.2,18,.98],
+      [-27.8,22.9,1.43],[-13.3,-3.2,1.3],[-17.6,-1.8,1.56],[2.4,-8.7,1.62],
+      [4.6,-10.4,1.28],[20,9.5,1.45],[18,10.7,1.27],[20,-3.4,1.88],
+    ]:[
+      [-9.5,24.1,1.24],[-6.2,23.2,.85],[-9.6,12.4,1.38],[-12.8,11.2,1.22],
+      [10.5,24.1,1.57],[8.34,24.6,1.1],[12.41,14.32,1.13],[15.43,14.8,1.5],
+      [-14,-5.2,1.53],[-18,-3.7,1.33],[-10.45,-4.27,1.09],[-7.72,-3.91,.88],
+      [7.84,-3.21,.97],[10.5,-3.73,1.32],[12.62,-3.64,.92],[15.2,-4.61,1.41],
+      [16.6,-6.87,1.67],[18.7,-5.71,1.42],[19.85,-2.36,1.18],[22.32,-2,1.52],
+      [-2.29,-20.73,1.36],[-.45,-19.41,1.68],[1.67,-18.9,.89],[8.7,-19,1.16],
+    ]
+    for(const [x,z,s] of stands)thicket(x,z,s)
+    // Follow both shores by elevation. The forest's launch cliff and the
+    // flatter village shallows have very different slopes at the same depth.
+    for(let x=-36;x<36;x+=rng(.65,1.71)){
+      if(Math.abs(x)<3.2||forest&&(Math.abs(x+6)<2.9||Math.abs(x-10)<3))continue
+      for(let z=-10;z<17;z+=.55){
+        if(land.bank(x,z)>2)continue
+        const y=land.ground(x,z)
+        if(y<.03||y>.58||noise(x*.27,z*.22)<-.27||rng()<.39)continue
+        thicket(x,z,rng(.45,1.02))
+      }
     }
   }
   if(branches.positions.length){

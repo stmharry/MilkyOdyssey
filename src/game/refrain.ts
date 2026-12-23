@@ -5,13 +5,13 @@ import { attacks, evadeWindow, inside, type Strike, type Zone } from './attacks.
 import type { XZ } from '../engine/math.ts'
 
 export const counsels=[
-  '跳起避開地震。',
-  '樹根會追著你剛才的腳步。看見腳下發光就移動。',
-  '蠍尾掠過後，日光會橫切你的退路。迎向或背離牠，穿出窄帶。',
-  '潮水在守護者身邊圍成一圈。靠近牠或跳過去。',
-  '牛角落地，面前的雪就會裂開。跳過裂痕或繞到背後。',
-  '花粉在你原來的位置綻開，站在花心裡是安全的。',
-  '鐘會重敲上一次的招式。留意腳邊的第二道光。'
+  '地面要震了。跳起來躲。',
+  '樹根會鑽出來抓腳。腳底一亮就換個地方站。',
+  '蠍尾掃完，日光會橫切過來。朝蠍子或背對牠跑出光帶。',
+  '水會圍成一圈。貼近守護者，或跳過那圈水。',
+  '牛角落地，前面的雪會裂開。跳過去或繞到牛屁股後面。',
+  '花粉會在你剛站的地方炸開。留在花心裡，別急著跑。',
+  '鐘會再打一次上一招。別站回去，先躲紫光。'
 ]
 
 /** Geometry of a second, independently dodgeable hit. Freeze the
@@ -21,18 +21,18 @@ export function response(i:number,origin:XZ,p:XZ,yaw:number,first:Zone,previous?
     ...base,name,radius,depth,air,wind:1.2,power:14,active:0,
   })
   switch(i){
-    case 1:return {origin:{...p},yaw,strike:strike(attacks.seal,'回聲　·　纏根',2.47,0)}
+    case 1:return {origin:{...p},yaw,strike:strike(attacks.seal,'回聲　·　抓腳',2.47,0)}
     case 2:{
       const side=yaw+Math.PI/2
       return {origin:{x:p.x-6*Math.sin(side),z:p.z-6*Math.cos(side)},yaw:side,
-        strike:strike(attacks.bolt,'回聲　·　割日',1.22,12)}
+        strike:strike(attacks.bolt,'回聲　·　日光橫切',1.22,12)}
     }
-    case 3:return {origin:{...origin},yaw,strike:strike(attacks.nova,'回聲　·　退潮',8.18,3.47,true)}
-    case 4:return {origin:{...origin},yaw,strike:strike(attacks.hook,'回聲　·　崩雪',7.87,1.03,true)}
-    case 5:return {origin:{...p},yaw,strike:strike(attacks.nova,'回聲　·　花心',6.38,2.31)}
+    case 3:return {origin:{...origin},yaw,strike:strike(attacks.nova,'回聲　·　水圈',8.18,3.47,true)}
+    case 4:return {origin:{...origin},yaw,strike:strike(attacks.hook,'回聲　·　雪裂了',7.87,1.03,true)}
+    case 5:return {origin:{...p},yaw,strike:strike(attacks.nova,'回聲　·　花粉圈',6.38,2.31)}
     case 6:{
       const from=previous??first
-      return {origin:{...from.origin},yaw:from.yaw,strike:strike(from.strike,'返刻　·　'+from.strike.name,
+      return {origin:{...from.origin},yaw:from.yaw,strike:strike(from.strike,'再打一次　·　'+from.strike.name,
         from.strike.radius,from.strike.depth,from.strike.air)}
     }
     default:throw new RangeError('No second voice here')

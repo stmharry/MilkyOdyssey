@@ -86,7 +86,7 @@ export class Travel {
     g.ui.screen('paused',g.input)
     const caption=i===0&&g.book.has('r6/meal')?
       g.book.has('nightfall')?'河上有一條銀河':'白河又見了底':subtitles[i]
-    g.ui.panel('crossing',regions[i],caption,`<div class="passage">${icon('hill')}<span>正在翻過山嶺</span></div>`)
+    g.ui.panel('crossing',regions[i],caption,`<div class="passage">${icon('hill')}<span>過山口，肚子收一下。</span></div>`)
     let pack:Passage|undefined
     try{
       // Paint the intertitle before parsing or building the next world.

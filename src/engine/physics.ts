@@ -13,6 +13,9 @@ export class Collision {
   shape:R.Collider
   controller:R.KinematicCharacterController
   lens=new R.Ball(.22)
+  private companion=new R.Ball(.392)
+  private start=new T.Vector3()
+  private shift=new T.Vector3()
   constructor(readonly land:Land,walls:Wall[]){
     this.world.timestep=1/60
     for(const w of walls)this.add(w)
@@ -63,6 +66,40 @@ export class Collision {
     this.body.setNextKinematicTranslation({x:pos.x,y:pos.y+waist,z:pos.z})
     this.world.step()
     return {onGround,hitCeiling}
+  }
+  // Keep the companion's feet on the same side of low walls as their
+  // previous step, even while their jump animation rises over the rail.
+  // Sweeping the actual displacement also protects the arc between two
+  // perfectly safe shoulders when the leader runs directly at a tree.
+  guideCompanion(previous:T.Vector3,next:T.Vector3,lead:T.Vector3){
+    const pos=this.start.copy(previous)
+    pos.y=this.land.floor(pos.x,pos.z)+.49
+    const delta=this.shift.subVectors(next,pos)
+    delta.y=0
+    for(let i=0;i<2;i++){
+      const length=delta.length()
+      if(length<.0001)break
+      delta.divideScalar(length)
+      const hit=this.world.castShape(pos,identity,delta,this.companion,.016,length,false,R.QueryFilterFlags.ONLY_FIXED)
+      if(!hit){pos.addScaledVector(delta,length);break}
+      const moved=Math.max(0,hit.time_of_impact-.004)
+      pos.addScaledVector(delta,moved)
+      const {x,z}=hit.normal1
+      const normal=Math.hypot(x,z)
+      if(normal<.001)break
+      const tx=-z/normal,tz=x/normal
+      let along=delta.x*tx+delta.z*tz
+      const dx=lead.x-pos.x,dz=lead.z-pos.z
+      const offset=dx*tx+dz*tz
+      // If the arc runs into the wrong face of a corner, slide back
+      // towards the leading actor until there's room to turn again.
+      const gap=Math.hypot(dx,dz)
+      if(gap>1.84&&Math.abs(offset)>.03)along=Math.sign(offset)
+      else if(gap<1.33&&Math.abs(offset)>.01)along=-Math.sign(offset)
+      const lift=gap>1.84||gap<1.33?.23:.01
+      delta.set(tx*along+x*lift,0,tz*along+z*lift).multiplyScalar((length-moved)/Math.hypot(1,lift))
+    }
+    next.x=pos.x;next.z=pos.z
   }
   solidLength(from:T.Vector3,ray:T.Vector3,max:number){
     const hit=this.world.castShape(from,identity,ray,this.lens,.024,max,true,R.QueryFilterFlags.ONLY_FIXED)

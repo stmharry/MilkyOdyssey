@@ -135,11 +135,11 @@ export class Studio {
     const pose={stance:'proud' as const}
     this.actor!.animate(.07,pose)
     this.wardrobe?.update(.07,pose)
-    model.position.y=.019
+    model.position.y=.019*model.scale.y
     model.updateMatrixWorld(true)
     let r2=0,top=this.height
     model.traverse(o=>{
-      if(!(o instanceof T.Mesh)||!o.name.startsWith('gear.'))return
+      if(!(o instanceof T.Mesh)||!(o.name.startsWith('gear.')||o.parent?.name.startsWith('gear.')))return
       const attr=o.geometry.getAttribute('position')
       for(let i=0;i<attr.count;i++){
         const {x,y,z}=sample.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld)
@@ -158,9 +158,15 @@ export class Studio {
     this.glyph.add(actor.root)
     this.role=role
     actor.animate(.1,{})
+    // Refresh the skin bind inverse before Box3 samples the scaled bones.
+    actor.root.updateMatrixWorld(true)
     const box=new T.Box3().setFromObject(actor.root)
-    const h=this.height=Math.max(1.53,box.max.y)
-    this.podium.scale.setScalar(.22+h*.369)
+    // Keep the solo portrait in the rig's own proportions, including the
+    // minimum framing height for a round body and the gap below its feet.
+    const scale=actor.root.scale.y
+    const h=this.height=Math.max(1.53*scale,box.max.y)
+    this.podium.scale.setScalar(.22*scale+h*.369)
+    this.dust.scale.setScalar(scale)
   }
   draw(display:T.WebGLRenderer,dt:number,reduced:boolean){
     const {camera,area,center,actor}=this
@@ -190,7 +196,7 @@ export class Studio {
     const rise=reduced||this.fitted?0:Math.exp(-11*age)
     const still=reduced||this.role==='egg'
     actor.root.rotation.y=this.facing+(still?0:Math.sin(1.4*this.clock)*.063-rise*.45)
-    actor.root.position.y=.019+rise*.22
+    actor.root.position.y=(.019+rise*.22)*actor.root.scale.y
     const outfit=this.slot!==-1
     const pose:Pose={
       stance:outfit||this.role==='powder'?'proud':this.role==='frog'?'ponder':'walk',
@@ -205,7 +211,7 @@ export class Studio {
     this.wardrobe?.update(reduced?0:dt,pose)
     this.dust.visible=!reduced
     this.dust.rotation.y=this.clock*.064
-    this.dust.position.y=Math.sin(this.clock*.73)*.21
+    this.dust.position.y=Math.sin(this.clock*.73)*.21*this.dust.scale.y
     this.podium.rotation.y=this.facing*.4
     camera.fov=32
     const height=this.fitted?Math.max(this.height*.54,this.top*.48):this.height*.48

@@ -34,9 +34,28 @@ export function shell(started:boolean,profile='') {
       <div class="brand">
         <div class="cloudSeal" aria-hidden="true"><i></i>
           <svg viewBox="0 0 160 48" stroke-width="1.55" stroke-linecap="round">
-            <path d="M5 35h35Q58 33 80 9Q101 33 120 35h35M34 39h29l17-12 17 12h28M64 15a17 17 0 0 1 32 0M76 42h8M45 28h9m-7-5h13m46 5h9m-15-5h13"/>
+            <path d="M5 35h35Q58 33 80 9Q101 33 120 35h35M34 39h29l17-12 17 12h28M76 42h8M45 28h9m-7-5h13m46 5h9m-15-5h13"/>
             <path d="M80 15l-7 12 7-5 7 5zM9 31l4 4-4 4-4-4zM151 31l-4 4 4 4 4-4z" fill="currentColor"/>
-          </svg><i></i></div>
+          </svg>
+          <svg class="sunEgg" viewBox="-38 -8 76 70" stroke="none">
+            <defs>
+              <radialGradient id="yolk" cx=".38" cy=".22" r=".81">
+                <stop stop-color="#ffef9a"/><stop offset=".71" stop-color="#ffca43"/><stop offset="1" stop-color="#de921f"/>
+              </radialGradient>
+            </defs>
+            <path fill="url(#yolk)" stroke="#ffedaf" stroke-width="1.3" d="M0 2C16 2 26 24 26 39Q26 60 6 60H-6Q-26 60-26 39C-26 24-16 2 0 2Z"/>
+            <g stroke="#629331" stroke-width="2.4" fill="#182317">
+              <circle cx="-8.6" cy="15" r="3.3"/><circle cx="8.6" cy="15" r="3.3"/>
+            </g>
+            <path fill="none" stroke="#61381f" stroke-width="1.7" stroke-linecap="round" d="M-5 23Q0 24.3 5 23"/>
+            <g class="earmuffs" stroke="#542c23" stroke-width="2" fill="#cb4d31">
+              <path d="M-29 35C-29-17 29-17 29 35" stroke-width="4.5" fill="none"/>
+              <path d="M-29 35C-29-17 29-17 29 35" stroke="#ffdb85" stroke-width="1.4" fill="none"/>
+              <rect x="-36" y="25" width="15" height="24" rx="6"/><rect x="21" y="25" width="15" height="24" rx="6"/>
+              <path d="M-31 31v12m62-12v12" stroke="#ffb477" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <i></i></div>
         <h1 aria-label="奶蛙傳說"><b>奶</b><b>蛙</b><b>傳</b><b>說</b>${stamp}</h1>
         <div class="roman">THE MILKY ODYSSEY</div>
         <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span><b id="startKey" hidden></b>${icon('arrow')}</button>
@@ -44,6 +63,7 @@ export function shell(started:boolean,profile='') {
       <div class="toolbar">${round('sound','切換聲音','sound')}${round('settings','設定','settings')}${round('fullscreen','全螢幕','expand')}</div>
       ${profile?`<small class="activeCopy">${profile}</small>`:''}
       <button class="version" data-do="changes">${icon('scroll')} 旅途紀錄　v${__VERSION__}</button>
+      <small id="playHint"></small>
       <div id="portrait">橫放手機，視野更開闊</div>
     </section>
     <section id="hud" hidden>
@@ -71,6 +91,7 @@ export class Shell {
   mode:'title'|'playing'|'paused'|'scene'='title'
   page=''
   private navigation:Navigation
+  private input?:Input
   private toastId=0
   private reveal=1
   constructor(readonly dom:HTMLElement,readonly handle:(id:string)=>void){
@@ -130,7 +151,9 @@ export class Shell {
     if(pad)note.insertAdjacentHTML('beforeend',`<span class="padKeys">　${pad.name} · ${pad.jump} 確認　${pad.dodge} 返回</span>`)
   }
   syncVolume(sound:boolean) {
-    this.dom.querySelector('[data-do=sound]')!.innerHTML=icon(sound?'sound':'muted')
+    const button=this.dom.querySelector('[data-do=sound]')!
+    button.innerHTML=icon(sound?'sound':'muted')
+    button.setAttribute('aria-pressed',String(sound))
   }
   arrive(phase:number) {
     if(this.reveal===phase)return
@@ -141,6 +164,7 @@ export class Shell {
   screen(mode:Shell['mode'],input:Input) {
     const returning=mode==='title'&&this.mode==='title'&&!!this.page
     if(mode!==this.mode)this.navigation.clear()
+    this.input=input
     this.mode=mode;this.page=''
     input.menuKey=mode==='title'||mode==='paused'?this.navigation.keydown:undefined
     if(mode!=='playing')el('toast').hidden=true
@@ -153,6 +177,7 @@ export class Shell {
     if(returning)this.navigation.restore('')
   }
   panel(id:string,name:string,tag:string,html:string,back='close') {
+    if(this.mode==='title'&&!this.page)this.input?.clear()
     if(this.page===id)this.navigation.remember(id)
     this.page=id
     el('cover').inert=true
@@ -187,6 +212,7 @@ export class Shell {
     `,this.mode==='title'?'close':'menu')
   }
   layout(s:Settings){
+    el('cover').classList.toggle('still',s.reduced)
     for(const key of ['rightStick','largeActions','largeText'] as const)this.dom.classList.toggle(key,s[key])
   }
   hands(s:Settings) {
