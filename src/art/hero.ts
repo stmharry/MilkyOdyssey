@@ -12,6 +12,8 @@ export interface Pose {
   stance?: Stance
   climb?: number
   punch?: number
+  /** World-space contact during the final strike. */
+  contact?: T.Vector3
   swing?: number
   charge?: number
   slam?: number
@@ -362,6 +364,16 @@ export class Hero {
       this.spine.rotation.x+=.113*crouch
       this.head.rotation.x-=.176*crouch
     }
+    if(pose.contact){
+      // Load the rear shoulder, drive the hip first and keep looking at
+      // the jewel. Pink plants in a wider, straighter martial stance.
+      this.hip.rotation.y+=.21*charge-.24*punch
+      this.hip.rotation.x+=(this.pink?.123:.209)*punch-.22*charge
+      this.spine.rotation.y+=.46*charge-.54*punch
+      this.spine.rotation.z+=.14*charge-.153*punch
+      this.head.rotation.y-=.5*charge-.327*punch
+      this.head.rotation.x-=.109*punch
+    }
     if(pose.climb!==undefined){
       this.hip.rotation.x=-.08
       this.hip.rotation.z=Math.sin(pose.climb)*.117
@@ -426,7 +438,28 @@ export class Hero {
       target.lerp(V(.32*side,.035,-.47),charge)
       target.lerp(V(side*.2,-.685,.75),slam)
       target.lerp(V(side*.15,-.26,.564),dodge)
-      target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
+      if(pose.contact){
+        const brace=side===1?charge:punch
+        thigh.rotation.x-=.29*brace-.164*side*punch
+        thigh.rotation.z+=side*(this.pink?.241:.169)*punch
+        calf.rotation.x+=.35*brace
+        foot.rotation.x-=.093*brace
+        if(side===1){
+          target.lerp(V(.29,this.pink?.368:.577,-.43),charge)
+          if(strike>0){
+            const hit=this.spine.worldToLocal(pose.contact.clone()).sub(arm.position)
+            // The curled knuckles are in front of the palm socket.
+            hit.setLength(clamp(hit.length()-.17,.41,4.59))
+            target.lerp(hit,strike)
+            const arc=4*strike*(1-strike)
+            target.x+=arc*.44
+            target.y+=arc*(this.pink?.48:.74)
+          }
+        }else{
+          target.lerp(V(-.148,-.068,.788),charge)
+          target.lerp(V(-.39,-.186,-.473),punch)
+        }
+      }else target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
       const pole=V(side*(.62+.12*run),-.54,-.42+.68*strike)
       pole.lerp(this.pink?V(side*.183,-.232,.312):V(side*.118,-.3,.37),hold)

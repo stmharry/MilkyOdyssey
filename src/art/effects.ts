@@ -6,10 +6,11 @@ export type Effect =
   | 'hit' | 'critical' | 'dodge' | 'perfect' | 'slash' | 'uppercut' | 'slam'
   | 'jump' | 'landing' | 'splash' | 'dust' | 'coin' | 'quest' | 'revive'
   | 'heal' | 'shield' | 'break' | 'fire' | 'frost' | 'shock' | 'portal'
-  | 'fusion' | 'vanish' | 'bell' | 'grapple' | 'petals'
+  | 'fusion' | 'vanish' | 'bell' | 'grapple' | 'petals' | 'starfall'
 
 // Seconds, body pigment, secondary pigment.
 const style:Record<Effect, [number,number,number]>={
+  starfall:[.59,0xffa726,0x84ffe2],
   hit:[.28,0xffac3e,0xffed9a], critical:[.44,0xff6137,0xffcf47],
   dodge:[.34,0xa2eee2,0xfff8d2], perfect:[.69,0x58eaff,0xffdf89],
   slash:[.31,0xffc039,0xfff1b4], uppercut:[.36,0xff9247,0xffdb65],
@@ -125,6 +126,9 @@ export class Effects {
         if (broken) this.debris(e,t,true)
         break
       }
+      case 'starfall':
+        this.starfall(e,t)
+        break
       case 'slash': case 'uppercut':
         this.sweep(e,t,kind==='uppercut')
         break
@@ -215,6 +219,36 @@ export class Effects {
     const w=(1-.7*t)*scale
     b.sprite(B.Star,a,flash,0,0,0,1.97*w,1.2*w,.41)
     b.sprite(B.Star,ivory,flash,0,0,0,.88*w,1.51*w,-.31)
+  }
+
+  // A short cross at the actual contact, then a fan of hot fragments
+  // in the plane of the struck jewel. The ring tips away from the fist.
+  private starfall(e:Burst,t:number){
+    const {color:c,accent:a,noise:n}=e,b=this.batch
+    const flash=fade(clamp(3.2*t),.035)
+    b.sprite(B.Glow,c,.79*flash,0,0,-.12,2.65)
+    b.sprite(B.Star,c,flash,0,0,-.16,2.64,1.62,.31)
+    b.sprite(B.Star,ivory,flash,0,0,-.18,.92,2.23,.31)
+    for(let i=0;i<13;i++){
+      const angle=TAU*(i+.42*n[i])/13,p=clamp(t*(1+.78*n[i+16]))
+      const length=(1-p)*(.37+.69*n[i+32])
+      const r=.22+out(p)*(.81+.94*n[i+48])+.41*length
+      b.sprite(B.Ray,i%3?c:a,fade(p,.1),0,0,-.151,.156*length,length,angle,
+        -sin(angle)*r,cos(angle)*r-.71*p*p)
+    }
+    const r=.179+2.02*out(t),width=(1-t)*.027
+    for(let i=0;i<=48;i++){
+      const x=sin(TAU*i/48),y=cos(TAU*i/48)
+      b.pair(!i,a,.77*fade(t,.16),x*r,y*r,.58*t-.18+y*r*.3,x*width,y*width,0)
+    }
+    for(let i=0;i<16;i++){
+      const age=clamp((t-n[i+17]*.12)*1.06)
+      const x=(n[i+38]-.5)*4.3*age
+      const y=(1.27+n[i+59]*3.4)*age-3.32*age*age
+      const z=-.19-(.46+n[i+76])*age
+      const size=(.082+n[i]*.082)*fade(age,.53)
+      b.sprite(i%3?B.Mote:B.Diamond,i%4?c:a,fade(t),x,y,z,size,size*1.68,x*2)
+    }
   }
 
   private sweep(e:Burst,t:number,rising:boolean) {

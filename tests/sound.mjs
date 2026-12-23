@@ -54,19 +54,24 @@ try{
       const surfaces=['grass','earth','stone','wood','water','sand','snow']
       const steps=mood==='footsteps'
       const bells=mood==='bells'
-      const warnings=mood==='warnings'
+      const warnings=mood==='warnings',finish=mood==='starfall'
       // Five isolated signals, then a sweep, impact, echo and clean dodge
       // at their real offsets using the same compressor as gameplay.
-      const sequence=[
+      // Two isolated articulation checks, then a break and an actual
+      // finishing strike. A hit lands 26 simulation frames after input.
+      const sequence=finish?[
+        [0,'drawStar',0,1],[.88,'starfall',.22,.94],
+        [2.26,'break',-.17,.93],[2.71,'drawStar',0,1],[2.71+26/60,'starfall',-.11,.94],
+      ]:[
         [0,'windArc',-.64,.97],[.7,'windLine',.65,.88],[1.4,'windWell',0,.97],
         [2.1,'windEcho',-.2,.97],[2.8,'evade',0,.93],
         [3.63,'windArc',.35,.97],[4.276,'evade',0,.93],[4.49,'heavy',.35,1],
         [4.49,'windEcho',.35,.97],[5.48,'evade',0,.93],[5.56,'perfect',0,1],
       ]
-      const part=steps||bells||warnings?{eighth:.277}:score(region,mood)
+      const part=steps||bells||warnings||finish?{eighth:.277}:score(region,mood)
       let step=0,cue=.025
       function schedule(through){
-        if(warnings){
+        if(warnings||finish){
           while(step<sequence.length&&sequence[step][0]+.025<through){
             const [t,name,pan,gain]=sequence[step++]
             effect(name,patch(synth,'effects',t+.025,pan,gain))
@@ -129,7 +134,7 @@ try{
         for(let i=0;i<view.length;i+=8192)bin+=String.fromCharCode(...view.subarray(i,i+8192))
         wav=btoa(bin)
       }
-      if(warnings)for(const [t,name,pan] of sequence.slice(0,5)){
+      if(warnings||finish)for(const [t,name,pan] of sequence.slice(0,5)){
         let left=0,right=0
         for(let k=Math.floor(hz*t);k<hz*(t+.43);k++){left+=l[k]**2;right+=r[k]**2}
         if(Math.sqrt((left+right)/(.86*hz))<.001)throw Error('Silent '+name)
@@ -166,11 +171,11 @@ try{
     [0,'title'],[2,'story'],[3,'battle'],[6,'boss'],[6,'fury'],[6,'ending'],[0,'home'],[0,'night'],
     [6,'fury',true],[0,'title',false,true],
   ]
-  const reel=process.env.WARNINGS_ONLY?[[0,'warnings']]:process.env.BELLS_ONLY?[[0,'bells']]:process.env.STEPS_ONLY?[[0,'footsteps']]:[...clips,[0,'footsteps'],[0,'bells'],[0,'warnings']]
+  const reel=process.env.FINISH_ONLY?[[0,'starfall']]:process.env.WARNINGS_ONLY?[[0,'warnings']]:process.env.BELLS_ONLY?[[0,'bells']]:process.env.STEPS_ONLY?[[0,'footsteps']]:[...clips,[0,'footsteps'],[0,'bells'],[0,'warnings'],[0,'starfall']]
   for(const [region,mood,effects=false,mute=false] of reel){
     const include=!!folder&&!mute&&!effects&&mood!=='story'&&mood!=='battle'
     const name=region+'-'+mood+(effects?'-hits':mute?'-mute':'')
-    const duration=mood==='warnings'?6.76:mood==='bells'?13.4:mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
+    const duration=mood==='starfall'?4.6:mood==='warnings'?6.76:mood==='bells'?13.4:mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
     const {wav:audio,...stats}=await page.evaluate(o=>perform(o),{region,mood,duration,effects,mute,include})
     const {peak,rms,side,clipped,hz}=stats
     console.log(name,'peak',peak.toFixed(4),'rms',rms.toFixed(4),'side',side.toFixed(4),'clipped',clipped)

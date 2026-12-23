@@ -4,7 +4,7 @@ import type { Note } from './synth.ts'
 
 export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
-  'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
+  'drawStar'|'starfall'|'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
 
 // The bright partials die first, leaving a warmer bronze tail.
@@ -55,6 +55,19 @@ export function effect(cue: Cue, note: Note) {
     case 'jump':
       note('wood', 129, .27, .122, { end: 348, slide: .154 })
       note('noise', 310, .31, .112, { end: 2350, attack: .047 })
+      break
+    case 'drawStar':
+      // Wind gathers over a bowed fifth. Leave a short gap for the
+      // actual contact, which is scheduled by the combat simulation.
+      note('noise',322,.378,.16,{attack:.2,end:3640,slide:.317,q:1.32})
+      note('bow',147,.295,.092,{attack:.122,end:293.66,slide:.263})
+      note('wood',440,.183,.078,{attack:.072,delay:.153,end:587.33})
+      break
+    case 'starfall':
+      strike(note,1.65)
+      note('bow',123,.49,.201,{end:50,slide:.16,delay:.011})
+      bell(note,293.66,.046,.119,.82)
+      note('skin',880,.48,.069,{delay:.128,pan:.21})
       break
     case 'punch':
     case 'dash': {

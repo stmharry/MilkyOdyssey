@@ -14,6 +14,7 @@ import { counsels } from './refrain.ts'
 import { Incoming } from './incoming.ts'
 import { Trial } from './trial.ts'
 import { Enemy } from './enemy.ts'
+import { closeStep, drive, framing, opening, plant, strikePoint, windBack } from './finisher.ts'
 import { prose } from './director.ts'
 import { el, option } from '../ui/shell.ts'
 
@@ -74,6 +75,7 @@ export class Combat {
   private counter=0
   private wind=false
   private finisher?:Enemy
+  private mark=new T.Vector3()
   private breakWindow=0
   private jumpWindow=0
   private interruption=0
@@ -112,7 +114,10 @@ export class Combat {
   }
   get maxHP(){return 100+this.game.saveData.skills[1]*10}
   get altitude(){const p=this.game.motor.position;return p.y-this.game.world.land.floor(p.x,p.z)}
-  get canFinish(){return !!this.finisher?.alive&&this.finisher.state==='exposed'&&distance(this.finisher.position,this.game.motor.position)<4.55}
+  get canFinish(){return this.active!=='finish'&&this.finisher?.state==='exposed'&&this.game.motor.grounded}
+  holding(foe:Enemy){return this.active==='finish'&&this.finisher===foe&&!this.used}
+  get finishTarget(){return this.active==='finish'?this.finisher:undefined}
+  get finishWeight(){return this.active==='finish'?framing(this.progress):0}
   get activeFight(){return !!this.boss?.alive||this.danger>0}
   get damageMultiplier(){
     const s=this.game.saveData
@@ -344,10 +349,13 @@ export class Combat {
     this.aim=target?heading(m.position,target.position):yaw
     m.facing=this.aim
     if(kind==='air')m.velocity.y=-24
-    if(kind==='finish'){
+    if(kind==='finish'&&target){
       this.immune=1.07;this.slowTime=.43
+      strikePoint(m.position,target,this.mark,g.saveData.lead)
+      m.push(this.aim,plant(m.position,target))
       this.signal('終式　·　落星',.81)
-      g.audio.play('boss',0,.54,1.5)
+      g.audio.play('drawStar')
+      return
     }
     if(kind==='skill'){
       this.skillTime=5.35*this.cooldownScale;this.immune=.47;g.audio.play('spell')
@@ -373,8 +381,8 @@ export class Combat {
     const reach=this.reach(kind)
     const power=this.damageMultiplier*this.power*(g.saveData.gear[0]==='blade'?1.18:1)
     const finish=kind==='finish'
-    const effect=kind==='air'||kind==='skill'?'slam':kind==='rise'?'uppercut':finish?'fusion':'slash'
-    g.effects.burst(effect,m.position,this.aim,finish?1.51:kind==='skill'?1.55:strong?1.17:.83)
+    const effect=kind==='air'||kind==='skill'?'slam':kind==='rise'?'uppercut':'slash'
+    if(!finish)g.effects.burst(effect,m.position,this.aim,kind==='skill'?1.55:strong?1.17:.83)
     let landed=false
     for(const foe of this.foes){
       if(!foe.alive||!this.canTouch(foe.position,reach+foe.radius*.54,spec.arc))continue
@@ -386,10 +394,15 @@ export class Combat {
       g.party.fusion.earn(strong?17:11)
       this.hits++;this.comboTimer=2.21
       this.float(foe.position,String(hit),strong?'strong':'',foe.top*.83)
-      const impact=this.pulse.copy(foe.position)
-      impact.y+=foe.top*.47
-      g.effects.burst(strong?'critical':'hit',impact,this.aim,strong?1.36:1)
-      this.soundAt(strong?'heavy':'hit',impact,.93,.87+(this.hits%4)*.08)
+      if(actualFinish){
+        g.effects.burst('starfall',this.mark,this.aim,foe.boss?1:.83)
+        this.soundAt('starfall',this.mark,.94)
+      }else{
+        const impact=this.pulse.copy(foe.position)
+        impact.y+=foe.top*.47
+        g.effects.burst(strong?'critical':'hit',impact,this.aim,strong?1.36:1)
+        this.soundAt(strong?'heavy':'hit',impact,.93,.87+(this.hits%4)*.08)
+      }
     }
     for(const c of this.crates){
       if(!c.model.visible||!this.canTouch(c.model.position,reach+.5,spec.arc))continue
@@ -438,6 +451,11 @@ export class Combat {
     if(this.active){
       const kind=this.active,s=blows[kind]
       this.progress+=dt
+      if(kind==='finish'&&!this.used&&this.finisher?.alive){
+        this.aim=heading(m.position,this.finisher.position)
+        strikePoint(m.position,this.finisher,this.mark,g.saveData.lead)
+        closeStep(m,this.finisher,g.saveData.lead,g.here,this.aim,this.progress,dt)
+      }
       if(!this.used&&this.progress>=s.contact&&(kind!=='air'||m.grounded||this.altitude<.31)){
         this.used=true;this.connect(kind)
       }
@@ -461,10 +479,11 @@ export class Combat {
     const crest=s?blows[s].contact/blows[s].duration:.35
     const pulse=s?(t<crest?smooth(.02,crest,t):1-smooth(crest,.926,t)):0
     this.pose={
-      punch:s==='cross'||s==='heavy'?-pulse:s==='rise'||s==='jab'||s==='finish'?pulse:0,
+      punch:s==='finish'?drive(this.progress):s==='cross'||s==='heavy'?-pulse:s==='rise'||s==='jab'?pulse:0,
+      contact:s==='finish'?this.mark:undefined,
       swing:s==='wheel'?pulse:0,
       slam:s==='air'||s==='skill'?pulse:0,
-      hurt:this.red*.68,charge:s?0:smooth(.18,.68,this.charge),
+      hurt:this.red*.68,charge:s==='finish'?windBack(this.progress):s?0:smooth(.18,.68,this.charge),
       stance:this.flinch>0?'stun':'walk',
     }
   }
@@ -500,7 +519,7 @@ export class Combat {
     if(this.comboTimer<=0)this.hits=0
     if(this.lock&&(!this.lock.alive||distance(this.lock.position,m.position)>19.8))this.lock=undefined
     if(h.pressed('lock'))this.toggle()
-    this.finisher=this.foes.find(f=>f.state==='exposed'&&distance(m.position,f.position)<4.56)
+    if(this.active!=='finish')this.finisher=opening(this.foes,m.position,m.facing,this.lock)
     const fused=g.party.fusion.active||g.party.powers.moving
     if(fused){
       this.active=undefined;this.charge=this.queued=this.flinch=this.skillBuffer=0
@@ -511,7 +530,7 @@ export class Combat {
     if(dodge&&m.dodgeCooldown<=0&&this.active!=='finish'){
       this.active=undefined;this.charge=this.queued=this.flinch=0;this.heavy=this.wind=this.wasHeld=false
     }
-    if(!dodge&&!fused&&!g.village.fetch?.occupied)this.advance(playerTime,dx,dz)
+    if((!dodge||this.active==='finish')&&!fused&&!g.village.fetch?.occupied)this.advance(playerTime,dx,dz)
     if(h.pressed('jump')&&!fused)this.jumpWindow=.135
     const jump=this.jumpWindow>0&&!this.active&&!fused
     if(jump||fused)this.jumpWindow=0

@@ -76,6 +76,7 @@ export class Rig implements EnemyArt {
   signal = new T.MeshStandardMaterial({vertexColors:true,roughness:.29})
   moves:Move[] = []
   private motion:Motion = {t:0,run:0,step:0,breath:0,gather:0,charge:0,strike:0,follow:0,stun:0,fury:0,hurt:0}
+  private contact = new T.Vector4(0,0,0,0)
   private stride = 0
   private loaded = false
   private transforming = false
@@ -84,6 +85,21 @@ export class Rig implements EnemyArt {
     this.boss = boss
     this.root.add(this.model)
     this.model.add(this.body)
+    // Light the faces nearest the actual contact. Use the regular surface
+    // shader, without adding a dynamic light to the rest of the valley.
+    this.paint.onBeforeCompile=shader=>{
+      shader.uniforms.spark={value:this.contact}
+      shader.fragmentShader='uniform vec4 spark;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        if(spark.w>0.){
+          vec3 delta=(viewMatrix*vec4(spark.xyz,1.)).xyz+vViewPosition;
+          float d2=dot(delta,delta);
+          float facing=saturate(dot(normal,delta)*inversesqrt(.01+d2));
+          float hot=spark.w*(.118+.882*facing)/(1.+1.16*d2);
+          outgoingLight+=hot*(diffuseColor.rgb+vec3(.44,.18,.04))*vec3(2.34,1.77,1.04);
+        }
+        #include <opaque_fragment>
+      `)
+    }
   }
   part(parent:T.Object3D, p:Point, draw:Draw, lit=false) {
     const b = new MeshBuilder()
@@ -168,14 +184,19 @@ export class Rig implements EnemyArt {
     }
     this.loaded = active && p.windup>.8
     for (const move of this.moves) move(m)
-    this.paint.emissive.setRGB(p.hit*.94+.13*m.charge+.08*m.fury,p.hit*.36,p.hit*.2)
+    // Preserve the shadow side, eyes and bronze inlay during hit stop.
+    if(p.contact)this.contact.set(p.contact.x,p.contact.y,p.contact.z,p.hit)
+    else this.contact.w=0
+    const hit=p.hit*(p.contact ? .05 : 1)
+    this.paint.emissive.setRGB(hit*.94+.13*m.charge+.08*m.fury,hit*.36,hit*.2)
     // Amber while winding up, mint only during exposure. Switch on the
     // combat edge even when hit stop freezes the body's easing.
     const open = Number(p.stagger)
     const warm = active && !this.transforming ? m.charge : 0
     this.signal.color.setRGB(1,1-.57*warm,1-.79*warm)
     this.signal.emissive.setRGB(.04+1.27*warm+.22*m.fury*(1-open),
-      .2+.07*m.breath+1.13*open,.12+.7*open+Number(this.transforming)*m.charge)
+      .2+.07*m.breath+(p.contact ? .522 : 1.13)*open,
+      .12+(p.contact ? .36 : .7)*open+Number(this.transforming)*m.charge)
     const scale = 1-.999*smooth(.18,1,p.death)
     this.model.scale.set(scale,scale*(1-.21*m.stun),scale)
     const pitch = -.105*p.hit+.065*m.stun

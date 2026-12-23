@@ -14,6 +14,7 @@ const labels={scout:'裂盞',brute:'石舂',caster:'燭魘',boss:''}
 export class Enemy {
   state:EnemyState='idle'
   actor
+  readonly core?:T.Object3D
   root=new T.Group()
   shadow=dropShadow()
   home:T.Vector3
@@ -46,6 +47,7 @@ export class Enemy {
     if(region&&this.boss&&fight.trial)this.refrain=new Refrain(this)
     this.health=this.max=hpFor(kind,region,saveData.run)
     this.actor=enemyArt(kind,region)
+    this.core=this.actor.root.getObjectByName('core')
     this.position.copy(this.home)
     this.root.add(this.actor.root,this.warning.mesh,this.shadow)
     this.shadow.scale.setScalar(this.boss?2.71:1.11)
@@ -180,7 +182,10 @@ export class Enemy {
     this.slow=Math.max(0,this.slow-dt)
     this.hurt=Math.max(0,this.hurt-dt)
     if(this.slow>0)dt*=.45
-    this.delay=Math.max(0,this.delay-dt)
+    // Freeze only the stagger that accepted a finisher. Other opponents
+    // still run their clocks. A cancelled move releases it immediately.
+    const held=this.state==='exposed'&&f.holding(this)
+    if(!held)this.delay=Math.max(0,this.delay-dt)
     if(!this.alive){
       if(!this.delay)this.root.visible=false
       return
@@ -192,7 +197,7 @@ export class Enemy {
     if(this.state==='idle'&&(this.boss||dist<8.35))this.transition('chase')
     if(!this.boss&&dist>15.7&&this.state!=='idle')this.transition('idle')
     if(this.push.lengthSq()>.01){
-      this.position.addScaledVector(this.push,dt)
+      if(!held)this.position.addScaledVector(this.push,dt)
       this.push.multiplyScalar(Math.exp(-dt*7.2))
     }
     switch(this.state){
@@ -264,6 +269,7 @@ export class Enemy {
       speed:this.speed,windup:this.state==='wind'?this.part:this.state==='rage'?Math.sin(Math.PI*this.part):0,
       attack:this.state==='strike'?this.part:0,hit:clamp(this.hurt/.142),phase:this.phase,
       stagger:this.state==='exposed',death:this.alive?0:this.part,
+      contact:this.fight.finishTarget===this?this.fight.pose.contact:undefined,
     })
     this.frameTimer=0
   }

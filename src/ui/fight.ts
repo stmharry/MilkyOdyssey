@@ -157,7 +157,7 @@ export class FightHUD {
     }
     this.count.hidden=f.hits<2||f.comboTimer<=0
     if(!this.count.hidden&&this.count.firstElementChild?.textContent!==String(f.hits))this.count.innerHTML=`<strong>${f.hits}</strong> 連擊`
-    if(f.lock?.alive){
+    if(f.lock?.alive&&f.active!=='finish'){
       this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56))
     }else this.focus.hidden=true
     const key=el('hud').querySelector<HTMLElement>('[data-do=lock]')!
@@ -166,7 +166,13 @@ export class FightHUD {
     const label=f.skillTime>0?String(Math.ceil(f.skillTime)):''
     if(this.move.dataset.remain!==label)this.move.dataset.remain=label
     this.move.classList.toggle('charging',f.active==='skill')
-    const punch=el('actions').querySelector<HTMLElement>('[data-action=attack]')!
+    const controls=el('actions')
+    // Keep every target under the same finger. On small displays let
+    // the close shot show through the control cluster for a moment.
+    const cut=f.game.camera.companionStep
+    if(cut&&f.game.input.touch)controls.style.opacity=(1-cut*(innerWidth<740?.67:.38)).toFixed(3)
+    else if(controls.style.opacity)controls.style.removeProperty('opacity')
+    const punch=controls.querySelector<HTMLElement>('[data-action=attack]')!
     const meadow=f.game.village.fetch
     const aim=meadow?.aiming
     const waiting=!!meadow?.occupied&&!aim

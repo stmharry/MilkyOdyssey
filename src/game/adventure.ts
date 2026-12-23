@@ -13,6 +13,7 @@ import { Display } from '../engine/display.ts'
 import { Soundscape } from '../engine/audio.ts'
 import { Input } from '../engine/input.ts'
 import { Chase } from '../engine/camera.ts'
+import { meetStrike } from './finisher.ts'
 import { Collision, Motor, type FootContact, type MotionEvent } from '../engine/physics.ts'
 import { clamp, smooth } from '../engine/math.ts'
 import { Landscape } from '../world/world.ts'
@@ -469,11 +470,14 @@ export class Adventure {
     }else{
       const arc=this.party.powers.arc
       this.camera.yaw+=arc
-      this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
+      const f=this.fight,target=f.finishTarget
+      this.camera.follow(dt,m,this.physics,f.lock?.position,this.saveData.settings.reduced,!!f.lock?.boss,
+        target?{actor:target.position,height:target.top,weight:f.finishWeight}:undefined)
       this.camera.yaw-=arc
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
+      if(pose.contact)this.hero.root.rotation.y=meetStrike(this.party.leadId,this.hero.root.position,m.facing,pose.contact,pose.punch??0)
       if(this.party.leadId==='egg')pose.glance=this.party.rescueLean
       if(m.gliding||m.diving)pose.stance='glide'
       if(this.party.powers.climb){
@@ -489,13 +493,14 @@ export class Adventure {
     this.hero.animate(dt,pose)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
     const land=this.world.land
-    const floor=Math.max(land.water,land.floor(p.x,p.z))
-    this.shadow.position.set(p.x,floor+.059,p.z)
+    const shadowAt=pose.contact?this.hero.root.position:p
+    const floor=Math.max(land.water,land.floor(shadowAt.x,shadowAt.z))
+    this.shadow.position.set(shadowAt.x,floor+.059,shadowAt.z)
     const hx=(land.floor(p.x+.1,p.z)-land.floor(p.x-.1,p.z))*5
     const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
     if(m.grounded&&m.roll===0&&p.y>=land.water&&this.hero instanceof Hero)this.hero.incline(hx,hz)
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),this.normal.set(-hx,1,-hz).normalize())
-    this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
+    this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,shadowAt.y-floor))
     this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher?.root.position??p:p)
     this.life.update(t)
     this.village.animate(t,dt)

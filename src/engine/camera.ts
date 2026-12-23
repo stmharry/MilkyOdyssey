@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, decay, mix, smooth, turn } from './math.ts'
 import type { Collision, Motor } from './physics.ts'
+import { StrikeView, type StrikeFrame } from './strike-view.ts'
 
 const homePitch=.139, homeZoom=7.36
 export class Chase {
@@ -11,6 +12,7 @@ export class Chase {
   direction=new T.Vector3()
   distance=homeZoom
   shake=0
+  private strike=new StrikeView()
   private fov=51
   private lift=0
   private probe=new T.Vector3()
@@ -27,6 +29,8 @@ export class Chase {
   private sightlines=new Map<T.Object3D,{height:number,radius:number,host:boolean,moving:boolean}>()
   constructor(readonly view:T.PerspectiveCamera){}
   get opening(){return this.blend}
+  get companionYaw(){return this.strike.yaw??this.yaw}
+  get companionStep(){return this.strike.amount}
   cover(pos:T.Vector3,t:number) {
     const portrait=this.view.aspect<1.05
     this.view.fov=portrait?56:45.5
@@ -44,7 +48,7 @@ export class Chase {
     this.startPos.copy(this.view.position);this.startView.copy(this.view.quaternion)
     this.startFov=this.view.fov;this.blend=0
   }
-  reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=this.turning=0}
+  reset(yaw=0) {this.strike.reset();this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=this.turning=0}
   /** Short props need a line of sight to the waist as well as the focus.
    * Ease over the prop without changing the player's chosen orbit. */
   lookPast(node:T.Object3D,height:number,radius:number,host=false,moving=false) {
@@ -116,14 +120,15 @@ export class Chase {
   orbit(dx:number,dy:number) {
     this.yaw-=dx
     this.pitch=clamp(this.pitch+dy,-.32,1.155)
-    if(Math.abs(dx)+Math.abs(dy)>.002)this.blend=1
+    if(Math.abs(dx)+Math.abs(dy)>.002){this.blend=1;this.strike.release()}
   }
   private ray(tilt:number,out=this.direction,yaw=this.yaw){
     const horiz=Math.cos(tilt)
     return out.set(Math.sin(yaw)*horiz,Math.sin(tilt),Math.cos(yaw)*horiz)
   }
-  follow(dt:number,hero:Motor,physics:Collision,lock?:T.Vector3,reduced=false,boss=false) {
+  follow(dt:number,hero:Motor,physics:Collision,lock?:T.Vector3,reduced=false,boss=false,shot?:StrikeFrame) {
     const p=hero.position
+    if(!shot||reduced||hero.diving)this.strike.reset()
     if(hero.diving&&p.y<physics.land.water-1.63){
       this.focus.set(p.x,p.y+1.04,p.z)
       const rise=physics.land.water-.21-this.focus.y
@@ -246,6 +251,7 @@ export class Chase {
       this.view.quaternion.slerp(this.startView,a)
       this.view.fov=mix(this.view.fov,this.startFov,a)
     }else this.blend=1
+    if(shot&&!reduced&&!hero.diving&&this.blend===1)this.strike.apply(this.view,this.focus,p,physics,shot,dt,this.shake)
     this.view.updateProjectionMatrix();this.view.updateMatrixWorld(true)
     this.initialized=true
   }

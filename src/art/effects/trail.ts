@@ -92,6 +92,9 @@ export class StrikeTrail {
   update(dt:number,actor:Actor,pose:Pose,blow:Blow|undefined,weapon:string,camera:T.Camera):void {
     if(this.disposed)return
     const root=actor.root
+    // The equipped weapon stays in the bracing hand for the finisher.
+    // Draw the line from the side that actually makes contact.
+    if(pose.contact)weapon=''
     if(!blow||!root.visible||pose.climb!==undefined||pose.roll||pose.stance==='stun'||!(dt>=0&&dt<life)){
       this.clear()
       return
@@ -141,6 +144,11 @@ export class StrikeTrail {
     if(pulse>=this.peak){
       this.peak=pulse
       this.point.copy(this.anchor).applyMatrix4(socket.matrixWorld)
+      // An elastic fist reaches the shell in person. With shorter limbs,
+      // the tip of the stroke completes the last part of the arc.
+      if(pose.contact&&!('pink' in actor)){
+        this.point.lerp(pose.contact,smooth(.16,.928,pulse))
+      }
       if(!Number.isFinite(this.point.x+this.point.y+this.point.z+pulse)){
         this.clear()
         return

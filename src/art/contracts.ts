@@ -15,6 +15,7 @@ export interface EnemyPose {
   windup: number // 0..1 anticipation
   attack: number // 0..1 through attack. 0 when idle
   hit: number // 1 flash..0 normal
+  contact?: T.Vector3 // world position of a finishing strike
   phase: number // 1 or 2
   stagger: boolean
   death: number // 0..1

@@ -4,13 +4,15 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md)
 
-## 再丟一次 · v0.8.6
+## 落星 · v0.8.7
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
 讀過第三封信，也吃完早餐後，讓奶狗同行並按支援嗅跡。再嗅一次就能繼續找晨露與木匣。到風起坡西南的樹樁旁找牠，接下第四封信。跟著紅緞帶跑，把樹枝帶回樹樁。輪到你丟時，轉動鏡頭，點一下攻擊鍵丟近，按久一點丟遠。支援鍵會請奶狗提示下一種花。手札裡的「委託與回憶」會記下找到的花。
 
 在手札裡打開旅裝舖試穿，也能到山風道場修習。吃完第一章的早飯後，可以在白河重建修復三處建築，收取村莊收益。回鐘野的石臺，還能再次挑戰鐘獸。
+
+打空對手的架勢條，靠近時拳頭鍵會變成「終結」。按下後就算破綻快消失了，這一擊也來得及。想保留原本的追蹤視角，可以到遊戲設定開啟「減少鏡頭晃動」。
 
 第二章從村子北邊的山門開始。調查森林的聽音石，和奶雞在乘風崖跳起後按住跳躍滑翔。試試奶屎的陷阱、小奶蛙的模仿技，再前往月棲之印。手札中的「山河驛路」可以返回村子或事先下載旅程。
 
@@ -79,6 +81,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
 
 Run `node tests/forecast.mjs` for the shape cues, a touch dodge and damage at the boundary of a charge. Use `DESKTOP=1` to exercise the keyboard and a simulated controller, or `TINY=1 RIGHT_STICK=1 LARGE=1` for the mirrored controls. `node --import tsx tests/arena-sight.mjs` checks animated guardian meshes during a camera orbit. `WARNINGS_ONLY=1 node tests/sound.mjs` measures the warning sounds.
+
+Run `SHOTS=test-results/comet LATE=.016 node tests/comet.mjs` to capture the finisher at the last moment of stagger. Add `CAST=1 CLEAN=1 COMPACT=1` for all seventeen leaders on the lighter meshes with effects and companions hidden. `FINISH_ONLY=1 AUDIO_DIR=test-results/impact node tests/sound.mjs` records the wind-up and impact. Run `node tests/starfall.mjs` against the production preview to trigger the finisher with offline touch controls.
 
 Run `node tests/portable.mjs` against the production preview to check two separate browser profiles. The test installs an offline copy, downloads JSON files, previews a transfer, checks seven postcard images, opens a second run, restores the original and deletes only the imported test copy. Use `LOGIC_ONLY=1 node tests/parcel-failure.mjs` on the development port to exercise blocked storage and a late quota failure.
 

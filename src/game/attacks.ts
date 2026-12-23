@@ -88,7 +88,7 @@ export const blows={
   heavy:{duration:.52,contact:.186,power:33,poise:39,reach:4.26,arc:1.23,travel:7.5},
   air:{duration:.481,contact:.111,power:26,poise:31,reach:4.58,arc:Math.PI,travel:0},
   skill:{duration:.675,contact:.27,power:31,poise:32,reach:5.65,arc:Math.PI,travel:0},
-  finish:{duration:.658,contact:.32,power:60,poise:1,reach:4.82,arc:1.37,travel:6},
+  finish:{duration:.658,contact:.32,power:60,poise:1,reach:4.82,arc:1.37,travel:0},
 } as const
 export const chain:Blow[]=['jab','cross','wheel','rise']
 export const chargeReady=.396,chargeFull=1.02

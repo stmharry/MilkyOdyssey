@@ -376,9 +376,11 @@ export class Party {
       this.shadow.scale.setScalar(.74)
       return
     }
-    const a=g.camera.yaw
-    const side=m.diving?1.89:g.fight.activeFight?2.06:1.65
-    const tail=m.diving?-.24:g.fight.activeFight?.83:.74
+    // Give both actors room as the camera swings around a finisher.
+    // Movement input and the lead's heading keep their original axes.
+    const a=g.camera.companionYaw
+    const side=m.diving?1.89:g.fight.activeFight?2.06+1.68*g.camera.companionStep:1.65
+    const tail=m.diving?-.24:g.fight.activeFight?.83-1.29*g.camera.companionStep:.74
     const v=this.offset.set(-Math.cos(a)*side+Math.sin(a)*tail,0,Math.sin(a)*side+Math.cos(a)*tail)
     const sight=this.last.copy(p);sight.y+=.88
     const length=v.length()
