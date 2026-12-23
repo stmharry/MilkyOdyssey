@@ -45,26 +45,41 @@ function stepBoot(r:Rig,s:number,careful:boolean,stocking:number,shoe:number) {
 }
 
 function mortar(r:Rig,mint:number,jade:number,plum:number) {
-  const x=.704,y=.59,z=.548
-  const shoulder:Point=[.331,.964,.027], crook:Point=[.583,.482,.179]
+  const x=.814,y=.59,z=.548
+  const shoulder:Point=[.354,.936,.028], crook:Point=[.61,.435,.101]
   const sleeve=r.positions.length
   const arm=r.joint('arm.1',shoulder,r.body)
-  r.beam(shoulder,crook,.144,mint,.105,12)
+  r.oval(shoulder,[.131,.135,.133],mint)
+  r.beam(shoulder,crook,.13,mint,.081,12)
   const elbow=r.joint('elbow.1',crook,arm)
-  r.oval(crook,[.108,.113,.112],mint)
-  r.beam(crook,[x,y,z],.11,mint,.086,12)
-  r.beam([.659,.551,.411],[.683,.571,.482],.113,jade,.118,12)
+  r.oval(crook,[.086,.092,.089],mint)
+  r.beam(crook,[x,y,z],.091,mint,.071,12)
+  r.beam([.746,.538,.398],[.775,.56,.464],.099,jade,.108,12)
   r.coat(sleeve,'cloth')
+
+  // The thumb stands proud of the heel. The fingers turn up around
+  // the foot of the mortar, leaving a shallow cup even when it's gone.
   const hand=r.joint('hand.1',[x,y,z],elbow)
-  r.oval([x,y,z],[.144,.084,.133],plum)
-  r.oval([x-.107,y+.045,z+.034],[.051,.052,.082],plum)
+  const glove=r.positions.length
+  r.oval([x,y,z],[.154,.074,.146],plum,[0,.53,0])
+  r.oval([x-.116,y+.067,z+.052],[.054,.104,.053],plum,[-.49,0,.31],10)
+  for(const k of [-1,0,1]){
+    r.oval([x+.109+k*.06,y+.041,z+.118-k*.056],[.049,.045,.118],plum,
+      [-.39,.73+k*.12,0],10)
+  }
+  r.coat(glove,'leather')
+  const undo=arm.quaternion.clone()
   r.motion(({t,run,step,charge,action,air})=>{
-    const pulse=run*cos(2*step)
-    arm.rotation.set(.032*sin(t*3)-.03*pulse+.1*charge,.225*action,.067*air)
-    elbow.rotation.x=-.09*run-.294*charge-.065*action
-    // Counter-rotate at the palm. Even turning into a swing, the liquid
-    // stays level and the flasks remain below the eyes.
-    hand.quaternion.copy(r.body.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
+    // The shoulder drops towards the ground. Swing the upper arm out
+    // from under it, keeping a positive rise from crook to palm.
+    arm.rotation.set(.027*sin(3*t)-.03*run*cos(2*step),.13*action,
+      .063+.11*run+.62*action+.26*air)
+    elbow.rotation.set(.026*run*cos(2*step)-.16*charge,.21*action+.39*run*(1-action),-.047*air)
+    // Convert model-space rotations to local ones, wrist first so each
+    // parent still holds its intended orientation when the child reads it.
+    hand.quaternion.copy(elbow.quaternion).invert()
+    elbow.quaternion.premultiply(undo.copy(arm.quaternion).invert())
+    arm.quaternion.premultiply(undo.copy(r.body.quaternion).invert())
   })
 
   const tray=r.positions.length
@@ -95,114 +110,137 @@ function mortar(r:Rig,mint:number,jade:number,plum:number) {
   r.prop(tray)
 }
 
-/** A travelling herbalist with an underhand carry and a flying step. */
+/** The herbalist leans into the delivery while keeping a level gaze and bowl. */
 export function soyArt():Actor {
   const r=new Rig('soy',.531,1.134)
-  const jade=0x146163, mint=0x51cfac, honey=0xffbd53, plum=0x381d37, berry=0x763749
+  const jade=0x125659, mint=0x49b596, honey=0xffbd53, plum=0x331c33
   for(const s of sides) stepBoot(r,s,false,honey,plum)
-  r.motion(({run,step,action})=>{
-    r.body.position.x=-.046+.033*run*sin(step)
-    r.body.rotation.z+=.058-.045*action
-    r.body.rotation.y*=.59
-    r.head.rotation.z-=.041+.057*run*sin(step-.32)
-    r.head.rotation.x-=.055*action
+  const level=r.body.quaternion.clone()
+  r.motion(({run,step,action,charge,air,climb})=>{
+    const tip=.16+.14*run+.18*air+.69*action-.25*charge
+    r.body.position.x=.036+.052*run*sin(step)+.111*action
+    // A slam would otherwise drive the round flank through the floor.
+    r.body.position.y=max(r.body.position.y,.38+.23*action+.045*run*action)
+    r.body.rotation.z=.46*r.body.rotation.z-tip
+    r.body.rotation.y*=.46
+    if(climb===undefined)r.body.rotation.x*=.61
+    // Hold the stare as the shoulders bank. The feet are independent
+    // of this pivot, so the head travels right past the supporting boot.
+    r.head.rotation.x+=.12*run+.04*action
+    r.head.rotation.y+=.14*action
+    r.head.rotation.z=.49*r.head.rotation.z-.13*tip
+    r.head.quaternion.premultiply(level.copy(r.body.quaternion).invert())
   })
-  // Flared wrap coat, pale apron and a knotted sash at the small of the back.
+
+  // Round low belly under a short wrap. Cut the pale front into the
+  // cloth itself so the curved seam can't clip during the deep lean.
   const coat=r.positions.length
-  r.lathe([[.319,.01],[.366,.438,.379],[.43,.472,.406],[.747,.391,.354],
-    [.98,.36,.303],[1.11,.277,.235],[1.169,.17]],wash(jade,mint,.442,.632),24)
-  r.motif(coat,ivory,(x,y,z)=>max(.094-z,Math.abs(x)-.212+.118*(y-.55),.401-y))
-  r.lathe([[.592,.401,.365],[.623,.445,.401],[.727,.421,.375],[.742,.372,.322]],jade,22)
-  r.oval([0,1.113,0],[.343,.093,.31],jade)
-  for(const s of sides) {
-    r.oval([s*.124,.716,-.397],[.154,.091,.063],mint,[0,0,s*.34])
-    r.oval([s*.099,.54,-.409],[.068,.16,.041],mint,[0,0,s*.47],10)
-    r.oval([s*.312,.954,.016],[.147,.161,.169],jade)
+  r.lathe([[.215,.004],[.242,.278,.243,.039],[.352,.475,.414,.052],
+    [.544,.572,.497,.063],[.699,.557,.476,.058],[.896,.456,.384,.033],
+    [1.067,.312,.279],[1.144,.189,.178]],wash(jade,mint,.28,.69),28)
+  r.motif(coat,ivory,(x,y,z)=>max(.13-z,Math.hypot((x-.045*(y-.6))/.439,(y-.636)/.406)-1))
+  r.oval([0,1.073,0],[.342,.087,.314],jade)
+  // Let the two ends of the wrap lie flat against the curve of the back.
+  for(const s of sides){
+    r.lathe([[.637+s*.064,.037,.019,-.406,s*.217],[.752,.083,.027,-.388,s*.153],
+      [.908,.081,.034,-.36,s*.065],[1.013,.04,.026,-.298,0]],jade,12)
   }
+  r.oval([0,.976,-.323],[.104,.081,.058],jade,undefined,10)
   r.coat(coat,'cloth')
-  const clasp=r.positions.length
-  r.oval([0,.675,-.451],[.073,.074,.055],gold)
-  r.oval([0,.673,.387],[.099,.092,.032],gold)
-  r.coat(clasp,'brass')
-  for(const s of sides) r.oval([s*.029,.674,.417],[.026,.05,.013],jade,[0,0,-s*.59],8)
-  r.pillar([0,1.161,0],.177,.192,.182,honey,16)
-  const free=r.arm(-1,[-.335,.965,.03],[-.544,.551,.132],.111,mint,plum)
+  r.pillar([0,1.137,0],.169,.187,.19,honey,16)
+
+  const sleeve=r.positions.length
+  const free=r.arm(-1,[-.364,.938,.038],[-.661,.439,.032],.114,mint,plum)
   const shoulder=free.parent!.parent!
-  r.oval([-.482,.592,.195],[.058,.074,.054],plum,undefined,10)
+  r.oval([-.592,.456,.108],[.056,.08,.054],plum,undefined,10)
+  r.coat(sleeve,'cloth')
   r.motion(({run,step,action})=>{
-    const swing=-.36*run*cos(step)*(1-action)
-    shoulder.rotation.x+=swing
+    const swing=-.45*run*cos(step)*(1-action)
+    shoulder.rotation.x+=swing-.27*action
     free.rotation.x-=swing
   })
   mortar(r,mint,jade,plum)
   r.at(r.head)
-  r.oval([0,1.487,.048],[.427,.383,.372],wash(0xfa963e,0xffdb75,1.12,.452),undefined,24)
+  r.lathe([[1.118,.026,.026,.071],[1.158,.223,.199,.069],[1.258,.386,.32,.079],
+    [1.416,.455,.395,.074],[1.597,.433,.391,.055],[1.737,.352,.327,.037],
+    [1.839,.159,.174,.015],[1.864,.008]],wash(0xf39541,0xffdb79,1.129,.463),28)
 
-  // Fluted, turned-under hem and an off-centre crown. Hold the nape
-  // together while the longer lock on the pin side trails the head.
+  // One continuous cut from the heavy, slanting fringe over the ears
+  // to the blunt nape. A narrow folded-under edge gives it thickness.
   const hair=r.positions.length
-  const bob=r.joint('bob',[0,1.769,-.035])
-  const sections=[
-    [1.207,.032,.032,-.214],[1.197,.409,.237,-.183],[1.23,.463,.263,-.169],
-    [1.332,.484,.309,-.145],[1.511,.478,.373,-.099],[1.679,.455,.393,-.056],
-    [1.81,.379,.335,-.044],[1.904,.266,.257,-.036],[1.95,.15,.156,-.034],[1.966,.001,.001,-.033],
-  ]
-  r.rings(sections.length-1,36,(v,_,a)=>{
-    const [y,rx,rz,z]=sections[Math.round(v*(sections.length-1))]
-    const wave=(1-v)**2, lock=cos(9*a+1.6*v)
-    const flare=1+wave*.054*lock
-    return [rx*sin(a)*flare+.063*v**3,y+wave*(.048*sin(a)-.024*lock),z+rz*cos(a)*flare]
-  },wash(plum,berry,1.39,.576))
-  for(const s of sides) {
-    r.lathe([[1.265+.059*s,.004,.006,.196,s*.401],[1.35+.058*s,.057,.064,.207,s*.364],
-      [1.587,.086,.079,.215,s*.355],[1.751,.103,.086,.209,s*.283],
-      [1.875,.089,.076,.178,s*.156],[1.931,.008,.007,.104,.051]],plum,14)
-  }
-  r.lathe([[1.629,.004,.002,.239,-.339],[1.705,.119,.059,.303,-.229],
-    [1.795,.178,.082,.296,-.103],[1.878,.135,.081,.22,.011],
-    [1.93,.015,.022,.13,.076]],wash(0x57243c,0x9c4954,1.66,.192),18)
+  const bob=r.joint('bob',[0,1.784,-.03])
+  r.rings(9,48,(v,_,a)=>{
+    const side=sin(a),front=cos(a)
+    const fringe=smooth(.36,.77,front)
+    const hem=1.165+.072*side+fringe*(.573+.067*side-.082*side*side)
+    const row=Math.round(v*9)
+    const [y,width,depth]=[
+      [hem+.053,.32,.276],[hem,.528,.439],[hem+.04-.022*fringe,.544,.457],
+      [hem+.39*(1.836-hem),.524,.472],[hem+.74*(1.836-hem),.493,.445],
+      [1.836,.428,.383],[1.886,.359,.324],[1.939,.249,.225],[1.964,.143,.123],[1.977,.002,.002],
+    ][row]
+    const edge=1-smooth(1.47,1.83,y)
+    const sweep=.093*v*v-.035*edge
+    return [width*side*(1-.12*fringe*(1-v))+sweep,y,
+      depth*front*(1-.14*fringe*(1-v))-.024-.029*edge]
+  },wash(0x261427,0x663043,1.28,.697))
   r.coat(hair,'fur')
-  for(const s of sides) r.oval([-.161+s*.066,1.487,-.449-s*.018],
-    [.089,.036,.026],mint,[0,.31,s*.494],10)
-  r.oval([-.161,1.448,-.462],[.044,.053,.029],gold,undefined,10)
   r.motion(({run,step,t,action})=>{
-    bob.rotation.z=.024*sin(t*2)+.083*run*sin(step-.74)+.06*action
-    bob.rotation.x=.043*run*cos(2*step)
+    bob.rotation.z=.009*sin(t*2)+.048*run*sin(step-.74)+.048*action
+    bob.rotation.x=.023*run*cos(2*step)
   })
   r.at(r.head)
   for(const s of sides) {
-    r.oval([s*.414,1.421,.107],[.095,.103,.084],honey)
-    r.oval([s*.459,1.418,.163],[.042,.053,.029],0xf28341,[0,s*.52,0],10)
-    r.oval([s*.448,1.331,.158],[.036,.059,.036],gold)
-    r.oval([s*.251,1.357,.329],[.064,.033,.024],0xec794c,[.24,s*.62,0],10)
-    const brow=r.joint('brow.'+s,[s*.165,1.621,.365])
-    arc(r,[s*.165,1.621,.365],.081,.019,-.023,s*.028,plum)
+    r.oval([s*.468,1.39,.139],[.117,.128,.088],honey)
+    r.oval([s*.511,1.389,.198],[.054,.067,.034],0xe88539,[0,s*.52,0],10)
+    const brow=r.joint('brow.'+s,[s*.177,1.626,.406])
+    arc(r,[s*.177,1.626,.406],.078,.018,-.007,s*.032,plum)
     let last=-1
     r.motion(({t,talk,charge,action})=>{
       if(action>.48)last=t
       const lift=smooth(0,.12,t-last)*smooth(.42,.14,t-last)
-      const raise=(s>0?.028:.009)*(lift+talk)+s*.009-.021*charge
-      brow.position.y=.487+raise
-      brow.position.z=.365-.45*raise
-      brow.rotation.z=s*(.31*charge-.12*talk)
+      const raise=(s>0?.039:.008)*(lift+talk)+s*.007-.012*charge
+      brow.position.y=.492+raise
+      brow.position.z=.406-.45*raise
+      brow.rotation.z=s*(.17*charge-.08*talk)
     })
     r.at(r.head)
   }
+
+  // Round whites, small stationary pupils. A quick sideways check on
+  // the dose precedes the cast, then the stare goes straight ahead.
   const eyes=r.positions.length
-  r.eyes(.17,1.485,.38,.108,ivory,.13,1.07)
+  for(const s of sides){
+    const x=s*.176
+    const lid=r.joint('blink.'+s,[x,1.473,.43])
+    r.oval([x,1.473,.43],[.119,.119,.062],0xfff9dc,[0,s*.32,0],16)
+    const pupil=r.joint('gaze.'+s,[x,1.473,.485],lid)
+    r.oval([x,1.473,.485],[.049,.054,.025],ink,[0,s*.26,0])
+    r.oval([x-.012,1.49,.507],[.011,.012,.007],ivory,undefined,8)
+    r.motion(({t,charge,action})=>{
+      lid.scale.y=1-.94*smooth(.095,0,Math.abs(t%4.67-2.7))*(1-action)
+      pupil.position.x=.01+.039*charge
+      pupil.position.y=-.023*charge
+      pupil.position.z=.055-s*.014*charge
+    })
+  }
   r.coat(eyes,'glass')
-  const jaw=r.joint('mouth',[0,1.327,.387])
-  arc(r,[0,1.327,.387],.089,.039,.023,0,plum)
-  r.oval([0,1.309,.417],[.044,.014,.009],0xff8167,undefined,10)
-  r.motion(({talk,action,charge})=>{jaw.scale.y=.79+.82*talk+.24*action-.36*charge})
-  const pin=r.joint('sprig',[-.35,1.74,.209])
-  r.beam([-.285,1.678,.238],[-.514,1.936,.008],.019,gold)
-  for(const s of sides) r.oval([-.426+s*.091,1.925,.102],[.074,.155,.053],
-    s<0?jade:mint,[0,0,-s*.653])
-  r.oval([-.386,1.763,.232],[.091,.087,.069],gold)
-  r.oval([-.394,1.771,.286],[.056,.056,.043],mint)
+  const jaw=r.joint('mouth',[0,1.29,.428])
+  arc(r,[0,1.29,.428],.096,.026,.012,0,ink)
+  jaw.rotation.z=.077
+  r.motion(({talk,charge})=>{jaw.scale.y=.85+1.33*talk-.21*charge})
+
+  // Tuck the sprig into the cut, behind the ear and below the hat seat.
+  const sprig=r.positions.length
+  const pin=r.joint('sprig',[-.365,1.521,-.342],bob)
+  r.oval([-.438,1.601,-.273],[.047,.142,.072],jade,[.34,.6,.58],12)
+  r.oval([-.298,1.561,-.413],[.053,.115,.054],mint,[-.68,0,-.78],12)
+  r.coat(sprig,'cloth')
+  const stud=r.positions.length
+  r.oval([-.374,1.501,-.352],[.064,.066,.058],gold)
+  r.coat(stud,'brass')
   r.motion(({t,run,step,action})=>{
-    pin.rotation.z=.087*sin(t*3)+.26*run*cos(step)+.32*action
+    pin.rotation.z=.045*sin(t*3)+.11*run*cos(step)+.115*action
   })
   return r.finish(.52)
 }
