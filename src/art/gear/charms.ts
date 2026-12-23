@@ -47,17 +47,20 @@ export function charm(id:string,body:T.Object3D,anchor:Point,scale:number) {
   else if(id==='star') moon(b)
   else if(id==='bell') bell(b)
   else return
-  b.beam([0,0,.281],[0,0,0],.033,dark)
+  b.beam([0,0,.32],[0,0,0],.033,dark)
   b.ring([0,-.086,0],.071,.021,gold,[0,0,0],12)
   b.oval([0,0,0],[.071,.057,.061],coral)
   b.rock([0,0,-.052],[.036,.041,.016],pale)
   const root=b.finish(.34,id==='shell'?.04:.27)
-  root.position.set(...anchor)
-  root.scale.setScalar(scale)
   body.add(root)
-  function animate(t:number,pose:Pose,wind:number) {
-    root.rotation.set(.22+.11*sin(t*3.6)+.49*wind+.36*abs(pose.punch??0),.24+.14*sin(t*3),
-      -.16+.117*sin(3.88*t)+wind*.38*sin(12*t)+.56*(pose.swing??0))
+  const side=Math.sign(anchor[0])
+  const yaw=Math.atan2(-anchor[0],-anchor[2])
+  function animate(t:number,pose:Pose,wind:number,tuck:number) {
+    root.position.set(...anchor).multiplyScalar(1-.65*tuck)
+    root.scale.setScalar(scale*(1-.75*tuck))
+    // Yaw first so the pin points into the back (or the saddle flank).
+    root.rotation.set(.24+.09*sin(t*3.6)+.34*wind+.21*abs(pose.punch??0),
+      yaw+.09*sin(t*3),side*.17+.11*sin(3.88*t)+wind*.19*sin(12*t)+.27*(pose.swing??0),'YXZ')
     if(id==='star') root.material.emissive.set(0xffb746).multiplyScalar(.49+.21*sin(4*t))
   }
   return {root,animate}

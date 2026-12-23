@@ -1,10 +1,10 @@
 import * as T from 'three'
-import { TAU } from '../../engine/math.ts'
+import { smooth, TAU } from '../../engine/math.ts'
 import type { Pose } from '../hero.ts'
 import { tint, type Point } from '../mesh.ts'
 import { bronze, coral, Craft, dark, gold, ink, jade, pale, sides } from './craft.ts'
 
-const {sin,cos,PI,abs,max}=Math
+const {sin,cos,abs,max}=Math
 
 function reed(b:Craft) {
   const pine=0x14513b, bamboo=0x70c039
@@ -87,6 +87,8 @@ function blade(b:Craft) {
     b.star([0,.307,s*.082],.173,.059,gold)
     b.rock([0,.311,s*.136],[.058,.079,.032],jade)
   }
+  // Keep the curled tips close to the hand on narrow shoulders.
+  for(let i=0;i<b.positions.length;i+=3) if(b.positions[i+1]>.16) b.positions[i]*=.72
   const gem=new Craft()
   const sections=[
     [.292,.084,0],[.496,.159,0],[.59,.128,0],[1.13,.109,.016],
@@ -112,7 +114,7 @@ function blade(b:Craft) {
   return new T.Mesh(gem.geometry(),new T.MeshBasicMaterial({vertexColors:true}))
 }
 
-export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,scale:number) {
+export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,scale:number,buttScale?:number) {
   const b=new Craft()
   let fringe:T.Mesh|undefined, crystal:ReturnType<typeof blade>|undefined
   if(id==='reed') fringe=reed(b)
@@ -122,41 +124,67 @@ export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,sc
   for(let i=-3;i<=3;i++) {
     b.pillar([0,i*.061,0],.076,.076,.058,i%2?dark:0x923039,10,[0,0,.21])
   }
+  // The cat and dog plant their paws directly in model space. The torso
+  // pitches independently and must never enter that transform chain.
+  const planted=grip.parent===body.parent
+  const mount=planted?grip.parent!:body
+  const chain:T.Object3D[]=[]
+  for(let joint=grip;joint!==mount;joint=joint.parent!) chain.push(joint)
+
+  // Shorten only the butt below a low grip. Keep the socket and blade fixed.
+  const butt=buttScale??(planted?.45:body.name==='chest'?1:.75)
+  for(let i=1;i<b.positions.length;i+=3) if(b.positions[i]<0) b.positions[i]*=butt
   const root=b.finish(id==='ladle'?.24:.38,id==='ladle'?.48:.19)
   if(crystal) root.add(crystal)
   if(fringe) {
     fringe.position.set(-.067,1.666,-.036)
     root.add(fringe)
   }
-  body.add(root)
+  mount.add(root)
   const axis=new T.Vector3(),up=new T.Vector3(0,1,0)
   const aim=new T.Vector3(),torso=new T.Quaternion()
-  const chain:T.Object3D[]=[]
-  for(let joint:T.Object3D|null=grip;joint&&joint!==body;joint=joint.parent) chain.push(joint)
-  function animate(t:number,pose:Pose,wind:number) {
+  function animate(t:number,pose:Pose,wind:number,tuck:number) {
     // Follow the grip in torso space so IK stretch and fist squash don't shear the prop.
     root.position.set(...offset)
     for(const joint of chain) {
-      joint.updateMatrix()
-      root.position.applyMatrix4(joint.matrix)
+      root.position.multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position)
     }
-    const {punch=0,swing=0,slam=0,charge=0,roll=0}=pose
+    const {punch=0,swing=0,slam=0,charge=0}=pose
     const strike=max(abs(punch),abs(swing),slam)
-    const tuck=sin(PI*roll)
     const dazed=pose.stance==='stun'?1:0
-    const carry=.445+.17*wind+.07*sin(2.76*t)+.72*dazed
-    axis.set(-carry-.44*tuck,1-.45*tuck-.53*dazed,
-      -.18-.44*wind+.12*sin(3.2*t)-.67*charge-.61*dazed)
-    if(strike>0) {
-      // Aim in the actor's facing direction even as its torso twists or pitches down.
+    // Folded hands sit in front of the face on the frog, tea and Sigma.
+    // Rake out across the shoulder before the staff reaches eye height.
+    const front=smooth(-.56,-.23,root.position.x)*smooth(.16,.46,root.position.z)
+    const chin=body.name==='chest'?front*smooth(.29,.6,root.position.y)*smooth(1,.65,root.position.z):0
+    root.position.z+=.09*chin
+    const carry=.56+.17*wind+.07*sin(2.76*t)+.72*dazed+.95*front
+    axis.set(-carry-.44*tuck,1-.45*tuck-.53*dazed-.98*chin,
+      -.11-.32*wind+.1*sin(3.2*t)-.51*charge*(1-front)-.49*dazed+.56*front)
+    if(planted) axis.set(-.87-.23*wind,1,.24+.15*sin(3*t))
+    if(!planted&&(strike>0||tuck>0)) {
       torso.copy(body.quaternion)
       if(body.parent?.name==='pelvis') torso.premultiply(body.parent.quaternion)
-      aim.set(-.12-.29*swing-.29*punch,.14-.06*slam,1).applyQuaternion(torso.invert())
+      torso.invert()
+    }
+    if(strike>0) {
+      // Keep the thrust on the free side even at full torso twist.
+      aim.set(-.29-.24*swing-.16*punch,.27-.08*slam,1)
+      if(planted) aim.set(-.77-1.12*swing,.27-.25*smooth(.28,.67,root.position.y),1)
+      else {
+        aim.applyQuaternion(torso)
+        aim.x=Math.min(aim.x,-.4)
+      }
       axis.lerp(aim,strike)
+    }
+    if(tuck>0) {
+      // Present the narrow side to the ground as the hands roll underneath.
+      const a=(pose.roll??0)*TAU
+      aim.set(-1,.31*cos(a),-.31*sin(a)).applyQuaternion(torso)
+      axis.lerp(aim,smooth(0,.36,tuck))
     }
     root.quaternion.setFromUnitVectors(up,axis.normalize())
     root.rotateY(.21*sin(t*2.16)+1.13*swing+.53*punch)
-    root.scale.setScalar(scale*(1-.48*tuck+.16*strike))
+    root.scale.setScalar(scale*(1-.63*tuck+.16*strike))
     if(fringe) {
       fringe.quaternion.copy(root.quaternion).invert()
       fringe.rotateZ(-.48+.16*sin(t*5.8)+.23*swing)

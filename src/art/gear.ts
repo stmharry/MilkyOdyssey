@@ -1,45 +1,58 @@
 import * as T from 'three'
-import { clamp, decay, mix } from '../engine/math.ts'
+import { clamp, decay, mix, smooth } from '../engine/math.ts'
 import type { Role } from '../game/roster.ts'
 import type { Actor } from './contracts.ts'
 import type { Pose } from './hero.ts'
 import { disposeTree, type Point } from './mesh.ts'
 import { weapon } from './gear/weapons.ts'
 import { charm } from './gear/charms.ts'
-import { collar, hat } from './gear/outfits.ts'
+import { collar, hat, type EarFit } from './gear/outfits.ts'
 
-/** Local measurements from the chest/body and head pivots. The back hook
- * clears native equipment like the mouse's pack and the archivist's clock. */
+/** Body-local collar (height, radii, forward shift) and charm hook.
+ * Crown is relative to the head pivot, or the body on single-piece rigs. */
 interface Fit {
-  neck:Point // height and two radii
+  neck:[number,number,number,number?]
   crown:Point
   hook:Point
   size:number
   hat:number
+  ears?:EarFit
+  butt?:number
+  socket?:[string,Point]
 }
-const frog:Fit={neck:[.346,.482,.449],crown:[0,.436,.026],hook:[-.235,.265,-.492],size:1,hat:1}
+const hero:Fit={
+  neck:[.347,.397,.366,.058],crown:[0,.503,.105],hook:[-.279,.247,-.421],
+  size:.93,hat:.72,socket:['palm.-1',[0,-.064,.026]],
+}
+const paw:[string,Point]=['hand.-1',[-.147,.086,.074]]
 const fits:Record<Role,Fit>={
-  frog,
-  powder:{...frog,hook:[-.235,.265,-.54]},
-  egg:{neck:[.321,.549,.546],crown:[0,1.006,0],hook:[-.124,.251,-.687],size:.82,hat:.86},
-  dog:{neck:[.569,.568,.487],crown:[0,.706,.043],hook:[-.31,.487,-.426],size:.96,hat:1.11},
-  rooster:{neck:[.642,.439,.494],crown:[0,.729,.116],hook:[-.311,.513,-.615],size:.9,hat:.98},
-  fish:{neck:[.162,.524,.683],crown:[0,1.104,-.061],hook:[-.361,.339,-.563],size:.88,hat:1.04},
-  sigma:{neck:[.667,.513,.474],crown:[0,.699,-.059],hook:[-.268,.605,-.63],size:1,hat:1.12},
-  trickster:{neck:[.404,.532,.512],crown:[.019,1.102,0],hook:[-.275,.339,-.512],size:.84,hat:.99},
-  veil:{neck:[.669,.456,.432],crown:[0,.71,0],hook:[-.16,.593,-.481],size:.93,hat:1.03},
-  mouse:{neck:[.467,.329,.324],crown:[0,.607,.046],hook:[-.196,.491,-.593],size:.79,hat:.876},
-  little:{neck:[.506,.437,.408],crown:[0,.539,0],hook:[-.174,.448,-.423],size:.78,hat:.935},
-  bean:{neck:[.277,.704,.668],crown:[.11,.935,0],hook:[-.279,.242,-.728],size:.87,hat:1.04},
-  cat:{neck:[.612,.42,.373],crown:[0,.662,.038],hook:[-.159,.536,-.322],size:.96,hat:1.052},
-  rabbit:{neck:[.537,.391,.361],crown:[0,.592,.041],hook:[-.21,.479,-.429],size:.94,hat:1},
-  soy:{neck:[.608,.398,.399],crown:[0,.682,0],hook:[-.218,.494,-.449],size:.92,hat:1},
-  tea:{neck:[.291,.471,.471],crown:[0,1.124,0],hook:[-.183,.221,-.435],size:.9,hat:1.136},
-  bottle:{neck:[.331,.497,.499],crown:[0,1.292,0],hook:[-.181,.271,-.482],size:.91,hat:.889},
+  frog:hero,
+  powder:{...hero,neck:[.354,.39,.352,.044],crown:[0,.49,.11],hook:[-.28,.25,-.456]},
+  // Leave the rescue badge and the two scarf ends on the left exposed.
+  egg:{neck:[.291,.565,.563],crown:[0,1.067,0],hook:[.304,.256,-.607],size:.8,hat:.76},
+  dog:{neck:[.592,.521,.491,.055],crown:[0,.8,.123],hook:[-.558,.389,-.372],size:.83,hat:.87,ears:'floppy',socket:paw},
+  rooster:{neck:[.642,.451,.494],crown:[0,.838,.116],hook:[-.432,.399,-.458],size:.9,hat:.95,
+    socket:['wing.-1',[-.323,-.377,.198]]},
+  fish:{neck:[.162,.508,.68,-.09],crown:[0,1.104,-.061],hook:[-.411,.339,-.68],size:.88,hat:1,
+    socket:['paddle.-1',[-.307,-.284,.109]]},
+  sigma:{neck:[.936,.514,.419],crown:[0,.743,.072],hook:[-.318,.605,-.621],size:.97,hat:.79,butt:.39},
+  trickster:{neck:[.404,.585,.519],crown:[-.039,1.225,-.034],hook:[-.319,.373,-.584],size:.84,hat:.89},
+  // Attach to the outside edge of the moving guard, clear of its enamel.
+  veil:{neck:[.69,.469,.45],crown:[0,.782,0],hook:[-.269,.555,-.562],size:.88,hat:.93,
+    socket:['barrier.-1',[-.236,0,.021]]},
+  mouse:{neck:[.492,.364,.343],crown:[0,.535,.315],hook:[-.228,.454,-.662],size:.79,hat:.38,ears:'upright'},
+  little:{neck:[.466,.439,.406,.021],crown:[0,.55,.011],hook:[-.286,.432,-.391],size:.78,hat:.77},
+  bean:{neck:[.25,.692,.667],crown:[0,1.013,0],hook:[-.37,.286,-.689],size:.87,hat:.98,
+    socket:['hand.-1',[-.059,.017,.196]]},
+  cat:{neck:[.605,.467,.435,.046],crown:[0,.653,.312],hook:[.576,.442,-.404],size:.8,hat:.52,ears:'upright',socket:paw},
+  rabbit:{neck:[.537,.398,.37],crown:[0,.58,.318],hook:[-.315,.434,-.359],size:.89,hat:.42,ears:'upright'},
+  soy:{neck:[.608,.363,.334],crown:[.05,.737,-.044],hook:[-.266,.494,-.473],size:.92,hat:.79},
+  tea:{neck:[.267,.488,.488],crown:[0,1.078,0],hook:[-.221,.262,-.518],size:.9,hat:1.1,butt:.61},
+  bottle:{neck:[.469,.483,.481],crown:[0,1.161,.053],hook:[-.248,.367,-.494],size:.88,hat:.74},
 }
 interface Piece {
   root:T.Object3D
-  animate(t:number,pose:Pose,wind:number):void
+  animate(t:number,pose:Pose,wind:number,tuck:number):void
 }
 
 class Slot {
@@ -54,8 +67,8 @@ class Slot {
       this.pieces.push(piece)
     }
   }
-  update(t:number,pose:Pose,wind:number) {
-    for(const piece of this.pieces) piece.animate(t,pose,wind)
+  update(t:number,pose:Pose,wind:number,tuck:number) {
+    for(const piece of this.pieces) piece.animate(t,pose,wind,tuck)
   }
   clear(){
     for(const piece of this.pieces) disposeTree(piece.root)
@@ -71,6 +84,7 @@ export class Wardrobe {
   private grip:T.Object3D
   private offset:Point
   private fit:Fit
+  private tumbles:boolean
   private weapon=new Slot()
   private charm=new Slot()
   private outfit=new Slot()
@@ -80,23 +94,24 @@ export class Wardrobe {
 
   constructor(actor:Actor,role:Role) {
     const joint=(name:string)=>actor.root.getObjectByName(name)
+    this.tumbles=role!=='dog'&&role!=='cat'&&role!=='fish'
     this.fit=fits[role]
     this.body=joint('chest')??joint('body')!
     this.head=joint('head')??this.body
-    // Most native hand props occupy +X. Use the opposite hand or a wingtip.
-    this.grip=joint('palm.-1')??joint('hand.-1')??joint('wing.-1')??joint('paddle.-1')!
-    this.offset=role==='rooster'?[-.279,-.424,.147]:role==='fish'?[-.249,-.259,.088]:
-      this.grip.name==='palm.-1'?[0,-.067,.019]:[-.018,-.023,.018]
+    // Keep the shield, lens, trap and mortar in the opposite hand.
+    const [socket,offset]=this.fit.socket??['hand.-1',[-.032,.009,.044]]
+    this.grip=joint(socket)!
+    this.offset=offset
   }
 
   equip(weaponId:string,charmId:string,outfitId:string):void {
     const {body,head,fit}=this
-    this.weapon.wear(weaponId,()=>[weapon(weaponId,body,this.grip,this.offset,fit.size)])
+    this.weapon.wear(weaponId,()=>[weapon(weaponId,body,this.grip,this.offset,fit.size,fit.butt)])
     this.charm.wear(charmId,()=>[charm(charmId,body,fit.hook,fit.size)])
     this.outfit.wear(outfitId,()=>{
       if(outfitId==='scarf') return [collar(body,fit.neck,fit.size)]
-      if(outfitId==='straw') return [hat(head,fit.crown,fit.hat,false)]
-      if(outfitId==='chef') return [hat(head,fit.crown,fit.hat,true),collar(body,fit.neck,fit.size,true)]
+      if(outfitId==='straw') return [hat(head,fit.crown,fit.hat,false,fit.ears)]
+      if(outfitId==='chef') return [hat(head,fit.crown,fit.hat,true,fit.ears),collar(body,fit.neck,fit.size,true)]
       return []
     })
     this.update(0,this.pose)
@@ -106,9 +121,13 @@ export class Wardrobe {
     this.pose=pose
     this.time+=dt
     this.wind=mix(this.wind,clamp((pose.speed??0)/6+.67*(pose.air??0)),decay(8,dt))
-    this.weapon.update(this.time,pose,this.wind)
-    this.charm.update(this.time,pose,this.wind)
-    this.outfit.update(this.time,pose,this.wind)
+    // Only the skinned silhouette drives floor contact during a somersault.
+    // Fold gear into it for the inverted frames. Dash rigs stay upright.
+    const roll=pose.roll??0
+    const tuck=this.tumbles?smooth(.055,.285,roll)*smooth(.995,.735,roll):0
+    this.weapon.update(this.time,pose,this.wind,tuck)
+    this.charm.update(this.time,pose,this.wind,tuck)
+    this.outfit.update(this.time,pose,this.wind,tuck)
   }
 
   dispose():void {
