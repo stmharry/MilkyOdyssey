@@ -82,7 +82,9 @@ await withGame(async(page,shot,ctx)=>{
         calls.length=0
         v.tick(3)
         v.use(where,null)
-        v.check(g.director.current?.choices?.length===2,'Confirm')
+        const choices=g.director.current?.choices
+        v.check(choices?.length===(g.here?3:2),'Missing seal choices')
+        if(g.here)v.check(choices[1].label==='挑戰回聲'&&choices[2].label==='重看信物','Seal order')
       },routes[i])
       if(i===1)await shot('offer')
       const initial=await page.evaluate(()=>{

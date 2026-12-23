@@ -60,6 +60,11 @@ export function wishPaper(){
 /** Each sibling uses the inside arm. Solve in shoulder space after the
  * ordinary pose so the wrists meet the floating rim even during breathing. */
 export function holdRim(root:T.Group,side:number){
+  return support(root,side,new T.Vector3(-.211,-.088,.215*side))
+}
+
+/** Put the wrist under a world-space support point, palm turned in. */
+export function support(root:T.Group,side:number,offset=new T.Vector3()){
   const arm=(root.getObjectByName('shoulder.'+side)??root.getObjectByName('arm.'+side))!
   const fore=root.getObjectByName('elbow.'+side)!
   const hand=(root.getObjectByName('palm.'+side)??root.getObjectByName('hand.'+side))!
@@ -69,7 +74,7 @@ export function holdRim(root:T.Group,side:number){
   const q=new T.Quaternion(),local=new T.Quaternion()
   return (p:T.Vector3,amount:number)=>{
     if(amount<.001)return
-    target.set(p.x-.211,p.y-.088,p.z+.215*side)
+    target.copy(p).add(offset)
     arm.parent!.worldToLocal(target)
     target.sub(arm.position)
     const a=-fore.position.y
@@ -90,7 +95,7 @@ export function holdRim(root:T.Group,side:number){
     fore.quaternion.slerp(local,amount)
     if(bend)bend.quaternion.identity().slerp(fore.quaternion,.5)
     hand.position.y=mix(hand.position.y,-b,amount)
-    // Carry the underside of the boat with the fingertips turned inward.
+    // Curl the fingers inward over the edge.
     lower.set(-side*.26,.205,.85).normalize().applyQuaternion(q).applyQuaternion(local.invert())
     hand.quaternion.slerp(q.setFromUnitVectors(down,lower),amount)
   }

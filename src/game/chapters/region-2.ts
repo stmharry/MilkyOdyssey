@@ -1,3 +1,4 @@
+import { ticket,refund } from '../../art/keepsakes/ticket.ts'
 import * as T from 'three'
 import { chest } from '../../art/town.ts'
 import { grappleRing, mirror, pennants } from '../../art/sundial.ts'
@@ -223,7 +224,7 @@ function desert(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:2,title:'借來的影子',start:'powder',
+  id:2,keepsake:ticket,title:'借來的影子',start:'powder',
   intro:[
     {...prose('第三章　｜　奶粉荒漠','這裡的風一吹，腳印就沒了。只有一排小小的影子，還在往前走。','far'),view:[.34,10.18,31.21,0,7.25,10,58]},
     line('powder','站住。踩到我的了。'),
@@ -235,7 +236,7 @@ export const chapter:Chapter={
   outro:[
     prose('逆行的日晷','沙從刻縫裡漏光了，露出一枚銀亮的船票。','prop'),
     line('frog','白河渡口。今天的船。','hero'),
-    prose('船票背面','兩個座號，一個乘客。備註欄寫著「乘客抵達以後，請將同一張票交還給尚未出發的乘客。」','prop'),
+    prose('船票背面','兩個座號，一個乘客。備註欄寫著「'+refund+'」','prop'),
     line('frog','那另一個座位，不就一直空著？','hero'),
     prose('北風','風捲起砂。砂底傳來一聲船笛，接著是一座城的水聲。','far'),
   ],

@@ -2,7 +2,7 @@ import { vowelLength } from '../voice.ts'
 import type { Role } from '../../game/roster.ts'
 import type { Note } from './synth.ts'
 
-export type Cue = 'step'|'splash'|'pour'|'bamboo'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
+export type Cue = 'step'|'splash'|'pour'|'bamboo'|'sift'|'ferry'|'boards'|'midnight'|'seal'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
   'drawStar'|'starfall'|'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
@@ -44,6 +44,37 @@ export function effect(cue: Cue, note: Note) {
       note('skin', 155 * jitter, land ? .25 : .12, land ? .155 : .079, { end: 64, slide: .048 })
       break
     }
+    case 'sift':
+      note('noise',3600,.682,.091,{end:1350,attack:.107})
+      note('noise',4300,.551,.076,{end:5840,delay:.207,pan:.14})
+      note('wood',1544,.206,.047,{delay:.58,end:1490})
+      break
+    case 'ferry':
+      // Two breathing reeds, a low hull and a quieter answer from
+      // the opposite bank. The answer is low enough to carry in mono.
+      for(const i of [0,1]){
+        const delay=i*.796,gain=i===0?1:.28
+        note('reed',184,.95,.157*gain,{delay,attack:.152,end:188,pan:i?.31:-.19})
+        note('bow',277,.891,.051*gain,{delay:delay+.052,attack:.188,end:281})
+        note('skin',93,1.2,.102*gain,{delay,attack:.178,end:92})
+      }
+      note('noise',489,1.7,.068,{delay:.16,attack:.472,end:1181})
+      break
+    case 'boards':
+      note('wood',226,.133,.193,{end:173})
+      note('noise',923,.052,.061,{end:370})
+      note('skin',128,.281,.154,{attack:.014,end:105})
+      break
+    case 'midnight':
+      note('wood',1201,.057,.097,{end:589})
+      bell(note,392,.069,.115,3.7)
+      note('bow',196,2.7,.059,{attack:.373,delay:.22})
+      break
+    case 'seal':
+      note('wood',574,.246,.133,{end:370})
+      note('noise',2834,.159,.084,{end:482,attack:.066})
+      note('skin',359,.142,.085,{delay:.106,end:239})
+      break
     case 'bamboo':
       note('wood',489,.193,.157,{end:318,attack:.002})
       note('wood',963,.072,.076,{end:819})

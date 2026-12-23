@@ -2,9 +2,40 @@ import {strict as assert} from 'node:assert'
 import test from 'node:test'
 import * as T from 'three'
 import {disposeTree} from '../src/art/mesh.ts'
-import {sevenChimes} from '../src/art/windchime.ts'
+import {echoChime,sevenChimes} from '../src/art/windchime.ts'
 
 const all=[0,1,2,3,4,5,6]
+
+test('each seal restores its own enamel and sail without replacing the frame',()=>{
+  const colours=new Set<number>()
+  for(const i of all.slice(1)){
+    const {root,update}=echoChime(i)
+    const [frame,pendant]=root.children as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>[]
+    assert.equal(root.children.length,2)
+    update(0,false)
+    const bare=pendant.geometry.drawRange.count
+    const worn=pendant.geometry.attributes.color.array.slice()
+    let maxHeight=0,minHeight=10
+    for(let k=0;k<27;k++){
+      update(k*.29,true)
+      const box=new T.Box3().setFromObject(root,true)
+      minHeight=Math.min(box.min.y,minHeight)
+      maxHeight=Math.max(box.max.y,maxHeight)
+    }
+    assert.ok(minHeight>.52&&maxHeight<2.68)
+    assert.ok(!pendant.castShadow&&!frame.castShadow)
+    colours.add(pendant.material.emissive.getHex())
+    const full=pendant.geometry.drawRange.count
+    assert.ok(full>bare&&full===pendant.geometry.index!.count)
+    assert.ok(full+frame.geometry.index!.count<30000)
+    assert.notDeepEqual(pendant.geometry.attributes.color.array,worn)
+    update(0,false)
+    assert.deepEqual(pendant.geometry.attributes.color.array,worn)
+    assert.equal(pendant.geometry.drawRange.count,bare)
+    disposeTree(root)
+  }
+  assert.equal(colours.size,6)
+})
 
 function fixture(){
   const {root,update}=sevenChimes()

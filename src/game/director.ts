@@ -28,8 +28,8 @@ export interface Line {
   view?:[number,number,number,number,number,number,number]
   // A cutaway framed relative to its prop, independent of which side the player approached.
   insert?:[number,number,number,number,number,number,number]
-  // Top and bottom (height and depth) relative to the prop's base,
-  // so an insert can protect a particular detail above long captions.
+  // Top and bottom of the subject to protect above long captions.
+  // Relative to the base of an insert or the target of a wide view.
   detail?:[number,number,number,number]
 }
 export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
@@ -203,7 +203,10 @@ export class Director{
       c.fov=c.aspect<1.09?Math.min(76,fov+13):fov
       this.distance=c.position.distanceTo(this.center)
       this.aperture=l.insert?.616:.14
-      if(l.detail)this.framing.fit(c,focus.position,heading(focus.position,c.position),l.detail)
+      if(l.detail){
+        const anchor=l.insert?focus.position:this.center
+        this.framing.fit(c,anchor,heading(anchor,c.position),l.detail)
+      }
       if(this.first)g.display.renderer.shadowMap.needsUpdate=true
       c.updateProjectionMatrix();c.updateMatrixWorld()
       this.first=false

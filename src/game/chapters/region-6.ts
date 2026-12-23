@@ -1,3 +1,4 @@
+import { timepiece } from '../../art/keepsakes/watch.ts'
 import { hours, minute, plate, rhythm } from '../../art/hours.ts'
 import { spirit } from '../../art/elixir.ts'
 import { clamp, distance, heading, TAU } from '../../engine/math.ts'
@@ -270,7 +271,7 @@ function domain(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:6,title:'你慢了一聲',start:'sigma',
+  id:6,keepsake:timepiece,title:'你慢了一聲',start:'sigma',
   intro:[
     {...prose('第七章　｜　西格瑪神域','天亮前的最後一分鐘。白河在頭頂流過。','far'),view:[8.55,13.49,37.1,-9,11.73,-6.5,61]},
     line('sigma','早。'),
@@ -283,7 +284,7 @@ export const chapter:Chapter={
     prose('斷刻之印','齒輪空轉了一下。指針走過了十二點。','prop'),
     line('frog','剛才那一秒，有人聽見嗎？','hero'),
     prose('從遠處傳來的聲音','「有人聽見了。飯要涼了。」','far'),
-    {...prose('曙光花庭','第一縷陽光落在東邊的花庭。那裡多了一張長桌。','far'),view:[6.3,10.48,-20,14,5.34,-30,49]},
+    {...prose('曙光花庭','第一縷陽光落在東邊的花庭。那裡多了一張長桌。','far'),view:[6.3,10.48,-20,14,5.34,-30,49],detail:[3.415,-4.36,-.71,4.921]},
   ],
   memories:[
     '一個舊沙漏。底下的字被手指磨得很淺：「我只想多留一分鐘。」',

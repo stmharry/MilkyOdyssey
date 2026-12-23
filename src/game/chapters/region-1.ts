@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tableCorner } from '../../art/keepsakes/table.ts'
 import { breezeGate, listeningStone } from '../../art/belfry.ts'
 import { dial, knot } from '../../art/ritual.ts'
 import { distance, smooth } from '../../engine/math.ts'
@@ -187,7 +188,7 @@ function forest(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:1,start:'rooster',title:'林間的第一聲',
+  id:1,keepsake:tableCorner,start:'rooster',title:'林間的第一聲',
   intro:[
     prose('第二章　｜　迷霧森林','風把白河的聲音帶進樹梢。每一棵樹都在說夢話。','far'),
     prose('啞鳴坡','有一隻鳥張著嘴。林子裡所有的聲音加起來，偏偏少了牠的。','speaker'),

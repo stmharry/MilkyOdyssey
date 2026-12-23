@@ -67,8 +67,8 @@ function stand(){
   return b.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.55}),false)
 }
 
-function pendant(i:number){
-  const [enamel,drop,length]=voices[i], b=new MeshBuilder()
+function pendant(i:number,drop=voices[i][1]){
+  const [enamel,,length]=voices[i], b=new MeshBuilder()
   const height=.345+.038*Math.cos(2.4*i), cord=drop-height
   // Twisted two-tone braid, cinched by a red knot just above the crown.
   const turns=Math.ceil(cord*12)
@@ -179,4 +179,60 @@ export function sevenChimes(){
   }
   update(0,[])
   return {root,update}
+}
+
+/** The seal carries the same enamel voice the player can bring home.
+ * A blank bell gains its coloured sail once the first encore is won. */
+export function echoChime(i:number){
+  const root=new T.Group(),metal=new MeshBuilder()
+  const [enamel]=voices[i],bell=pendant(i,.61)
+  bell.mesh.position.set(0,.813,0)
+  bell.mesh.scale.set(1.728,1.26,1.548)
+  const arc=(r:number,w:number,z:number,c:number)=>{
+    const g=new T.TorusGeometry(r,w,8,64)
+    metal.append(g,[0,0,z],[1,1,1],c);g.dispose()
+  }
+  arc(.856,.046,-.114,bark)
+  arc(.903,.014,-.098,brass)
+  arc(.838,.019,-.069,gold)
+  arc(.796,.009,-.07,bronze)
+  for(let j=0;j<36;j++){
+    const a=Math.PI*j/18
+    const x=Math.sin(a),y=Math.cos(a)
+    const key=j%3===0
+    metal.oval([x*.862,y*.862,-.067],key?[.024,.033,.022]:[.014,.013,.013],key?enamel:brass,[0,0,-a],9)
+  }
+  for(const s of [-1,1]){
+    for(let j=0;j<5;j++){
+      const a=(j-2)*.166
+      const x=Math.cos(a)*s,y=Math.sin(a)
+      metal.oval([x*.976,y*.976,-.086],[.137-.018*Math.abs(j-2),.047,.052],j%2?lacquer:brass,[0,0,a*s],8)
+      metal.rock([x*1.013,y*1.013,-.043],[.066,.017,.026],gold,[0,0,a*s])
+    }
+    metal.oval([s*.875,0,-.02],[.092,.092,.043],bronze,undefined,16)
+    metal.oval([s*.875,0,.022],[.07,.07,.047],enamel,undefined,16)
+    metal.oval([s*.876-.023,.027,.058],[.021,.021,.01],0xfff5ce)
+    metal.beam([0,.791,0],[s*.127,.824,-.08],.021,gold)
+    metal.beam([0,.751,0],[s*.316,.744,-.084],.012,brass)
+  }
+  metal.oval([0,.801,-.018],[.116,.094,.073],lacquer)
+  metal.oval([0,.799,.037],[.073,.073,.052],gold,undefined,14)
+  metal.rock([0,.797,.09],[.035,.037,.026],enamel)
+  for(let j=0;j<7;j++){
+    const a=(j-3)*.108
+    const y=-Math.cos(a),x=Math.sin(a)
+    metal.rock([x*.91,y*.91,-.065],[.033,j===i?.109:.071,.033],j===i?enamel:gold,[0,0,a])
+  }
+  const frame=metal.mesh(new T.MeshStandardMaterial({
+    vertexColors:true,metalness:.264,roughness:.392,
+  }),false)
+  root.add(frame,bell.mesh)
+  root.position.y=1.649
+  return {root,update(t:number,earned:boolean){
+    root.rotation.y=.312+.103*Math.sin(t*1.483)
+    root.position.y=1.649+.044*Math.sin(t*2.28)
+    bell.update(t,earned,false)
+    bell.mesh.material.emissive.setHex(earned?enamel:0xffcd91)
+    bell.mesh.material.emissiveIntensity=earned?.107:.055
+  }}
 }

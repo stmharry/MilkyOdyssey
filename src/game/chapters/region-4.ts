@@ -1,3 +1,4 @@
+import { postcard } from '../../art/keepsakes/postcard.ts'
 import * as T from 'three'
 import { avalanche, lip, paws, postbox, postmark, tracks } from '../../art/snowpost.ts'
 import { ascend, holds } from '../climb.ts'
@@ -212,7 +213,7 @@ function mountain(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:4,title:'七年前寄出的信',start:'rabbit',
+  id:4,keepsake:postcard,title:'七年前寄出的信',start:'rabbit',
   intro:[
     {...prose('第五章　｜　凝乳雪山','山上每天送兩次信。一次在天亮前，一次在天亮的七年後。','far'),view:[2,11.23,31,-2,10.71,-11,57]},
     line('rabbit','麻煩抬一下腳。你踩到三月十七號了。'),

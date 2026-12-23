@@ -1,3 +1,5 @@
+import { upstream } from '../../art/keepsakes/upstream.ts'
+import { bedside } from '../../art/keepsakes/bedside.ts'
 import { basin, heart, ingredient, kettle, rot, trapCircle } from '../../art/apothecary.ts'
 import { glow } from '../dew.ts'
 import { clamp, distance } from '../../engine/math.ts'
@@ -13,6 +15,9 @@ const count=(r:Expedition,keys:string[])=>keys.filter(k=>r.has(k)).length
 
 function orchard(r:Expedition):Story{
   const g=r.g,m=g.motor,f=g.fight,powers=g.party.powers
+  const current=upstream()
+  current.river.position.copy(r.get('next').root.position)
+  r.root.add(current.river)
   const ready=()=>count(r,herbs)===3
   const poured=()=>count(r,slots)
   const healed=()=>r.has('purified')
@@ -185,12 +190,14 @@ function orchard(r:Expedition):Story{
       }else blight=0
     },
     refresh(){
+      current.river.visible=r.defeated||r.complete
       plants.forEach((p,i)=>p.root.visible=!r.has(herbs[i]))
       cauldron.set(poured())
       circle.root.visible=r.joined('tea')&&!r.has('pollen')
       flower.set(healed())
     },
     animate(t){
+      if(current.river.visible)current.update(g.saveData.settings.reduced?2.682:t)
       for(const [i,s] of scars.entries()){
         const u=phase(i)/1.41
         s.root.visible=u>=0&&u<=1
@@ -214,7 +221,7 @@ function orchard(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:5,title:'河流的病歷',start:'soy',
+  id:5,keepsake:bedside,title:'河流的病歷',start:'soy',
   intro:[
     {...prose('第六章　｜　腐化之地','天色停在傍晚。枝頭果子一夜之間熟了七次，沒有人敢摘。','far'),view:[1.7,7.7,31,-4,4.2,-12,54]},
     line('soy','把你的河放在這邊。排隊的時候，麻煩牽好牠。'),
@@ -228,7 +235,7 @@ export const chapter:Chapter={
     line('frog','我當時說，明天要換我先起來。','hero'),
     prose('木牌背面','「那我就等你。等到你醒來，再一起把今天過完。」','prop'),
     line('frog','七年。你還在等我。','hero'),
-    prose('燼風隘口','穿過那扇門，河水沿著天空往上流。','far'),
+    {...prose('燼風隘口','穿過那扇門，河水沿著天空往上流。','far'),view:[-20.4,7.818,-19.54,-24.824,9.081,-33.7,64],detail:[19.115,-21.56,-4.72,1.92]},
   ],
   memories:[
     '第一張藥方寫著：「河水失眠。忌反覆想起同一個人。」第二張只多兩個字，「無效」。',

@@ -1,3 +1,4 @@
+import { snowJar } from '../../art/keepsakes/jar.ts'
 import * as T from 'three'
 import { beacon, pearl, underGlass } from '../../art/undertow.ts'
 import { surge, towline } from '../../art/flood.ts'
@@ -261,7 +262,7 @@ function city(r:Expedition):Story{
 }
 
 export const chapter:Chapter={
-  id:3,title:'在海底等船',start:'fish',
+  id:3,keepsake:snowJar,title:'在海底等船',start:'fish',
   intro:[
     {...prose('第四章　｜　沉沒奶城','小船靠到第三層樓的窗邊。售票員說，站臺在樓下。','far'),view:[.6,7.27,31,0,3.06,-5,53]},
     line('fish','這邊。先低頭。別讓你的腳踩到我想了三天的那個結。'),

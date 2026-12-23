@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md)
 
-## 七碗春天 · v0.8.9
+## 多出的一秒 · v0.9.0
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -36,7 +36,9 @@
 
 在旅途手札打開風景郵局，點選已到過的地區讀取尋景提示。找到三腳架後，用手指拖曳或方向鍵轉動，讓星光落進取景框。雙指或滾輪縮放，空白鍵或手把 A 拍照。隨手拍也能定格跳躍與戰鬥，按 Q 或手把 Y 切換人像景深。相片只留在這個瀏覽器，換機前記得下載。
 
-完成一章後，回到當地守護者的封印，選擇回聲試煉。紫金色的第二道光會在紅光之後落下，破勢能打斷它。初次通過會添一枚風鈴。打開手札中的「七音風鈴」，或走到風起坡西邊的鈴架，點按、滑奏或按 1 到 7。七地全勝後可聽〈白河〉。
+第二章起，每次戰勝守護者，都能在祭壇中央找回一件信物。完成章節後，回到原本的封印，選「重看信物」。最後一章要先吃過團圓早飯。奶蛙記得你在山上寄出去的明信片，也記得你在鐘前許過的願。
+
+完成一章後，回到當地守護者的封印，選擇「挑戰回聲」。紫金色的第二道光會在紅光之後落下，破勢能打斷它。初次通過會添一枚風鈴。打開手札中的「七音風鈴」，或走到風起坡西邊的鈴架，點按、滑奏或按 1 到 7。七地全勝後可聽〈白河〉。
 
 在「遊戲設定」→「觸控與字幕」可以切換成右手移動、左手出招，也能放大動作按鈕及劇情字幕。下表是初始配置。遇到對話選項時，輕點回答，或用方向鍵選好再確認。
 
@@ -99,6 +101,8 @@ Run `node tests/fetch.mjs` in development for the fourth letter, including three
 Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`. Run `node tests/porch.mjs` for the lantern interaction and journal after an offline reload.
 
 The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
+
+Run `LOGIC_ONLY=1 node tests/keepsakes.mjs` to sample skinned hands through each turn and catch. After the journey, use `CHECKPOINTS=./test-results/journey REPLAY=1 SHOTS=./test-results/keepsakes node tests/coda.mjs` to inspect all six endings, replay at each seal, and verify the original leader and rewards. Repeat with `EARLY=1 SMALL=1 REDUCED=1` for the other postcard and clock choices at 568 × 320. `RELICS_ONLY=1 node tests/sound.mjs` renders the effects in an offline audio context. `node tests/offline-keepsakes.mjs` exercises a previous save in the forest, offline reload during a replay and return to play on the production preview.
 
 To check a complete journey in one tab, run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/voyage.mjs` against the development server. Then run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/lanterns.mjs` to follow the returned party on foot through the village. The first run begins with empty storage. Both use movement axes, actions and dialogue choices at a fixed timestep. For conversation framing, `LOGIC_ONLY=1 node tests/home-shots.mjs` measures screen space from accessible positions near each resident. `node tests/invite.mjs` exercises companion shortcuts. `node tests/atlas.mjs` checks the maps, and `node tests/sound.mjs` renders and measures the Web Audio mix. Set `AUDIO_DIR=./test-results/music` and `LENGTH=15` for fifteen-second WAV samples.
 

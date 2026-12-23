@@ -1,5 +1,7 @@
 import * as T from 'three'
-import { bestTimes, purse } from './trial.ts'
+import { Recollection,type Find } from './keepsake.ts'
+import { echoChime } from '../art/windchime.ts'
+import { bestTimes, purse, record } from './trial.ts'
 import { chest } from '../art/town.ts'
 import type { Prop } from '../art/contracts.ts'
 import { distance } from '../engine/math.ts'
@@ -35,6 +37,7 @@ export interface Chapter{
   intro:Line[]
   boss:Line[]
   outro:Line[]
+  keepsake:Find
   memories:[string,string,string]
   play:(r:Expedition)=>Story
 }
@@ -44,6 +47,7 @@ export class Expedition extends Locality {
   private actors:{role:Role;poi:PointOfInterest}[]=[]
   private animation:Prop[]=[]
   private pulse=new T.Group()
+  private chime?:ReturnType<typeof echoChime>
   private bell=glow(0xffcb58,3.8)
   get region(){return this.pack.region}
   get ch(){return this.pack.chapter}
@@ -129,21 +133,35 @@ export class Expedition extends Locality {
     this.g.director.begin(door.root,this.ch.intro,()=>this.update(),1.4)
   }
   private offer(){
-    let again=false
+    if(!this.chime){
+      this.chime=echoChime(this.id)
+      this.pulse.add(this.chime.root)
+    }
+    if(record(this.state,this.id))this.g.audio.ring(this.id)
+    let again=false,reread=false
     this.talk('seal',[{
       ...prose(this.bossName+'　｜　回聲試煉',bestTimes(this.state,this.id)+'。守護者每次出招，紫金色的回聲也會跟著落下。勝利可得 '+purse(this.id)+' 蛙幣，無傷再加 30。','prop'),
+      insert:[1.423,2.298,4.706,0,1.096,0,42],detail:[2.604,-.078,.648,.101],
       choices:[
         {label:'再看看風景',reply:[]},
         {label:'挑戰回聲',reply:[],onChoose:()=>{again=true}},
+        {label:'重看信物',reply:[],onChoose:()=>{reread=true}},
       ],
-    }],()=>{if(again)this.g.fight.invite(true)})
+    }],()=>{
+      if(again)this.g.fight.invite(true)
+      else if(reread)this.recall()
+    })
+  }
+  private recall(done?:()=>void){
+    this.g.director.stage=new Recollection(this,this.ch.keepsake)
+    this.talk('sealAfter',this.ch.outro,done)
   }
   won(){
     if(this.complete||!this.defeated||this.g.fight.boss)return
     this.refresh()
     this.g.effects.clear()
     this.g.audio.play('quest')
-    this.talk('sealAfter',this.ch.outro,()=>{
+    this.recall(()=>{
       this.story.finish?.()
       this.reward('chapter'+this.id,90,'第'+(this.id+1)+'章完成　·　'+this.ch.title)
       this.g.party.gain(3)
@@ -186,6 +204,7 @@ export class Expedition extends Locality {
       <div class="record"><h3>第 ${this.id+1} 章　${this.ch.title}</h3><p>${this.complete?'已完成　·　':''}${this.objective.label}</p></div>
       <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
       ${this.canReplay?`<div class="record"><h3>回聲試煉　·　${this.bossName}</h3><p>回到封印前的發光印記，挑戰守護者。${bestTimes(this.state,this.id)}</p></div>`:''}
+      ${this.canReplay?`<div class="record"><h3>信物　·　${this.ch.keepsake.title}</h3><p>回到${this.bossName}的封印，選「重看信物」即可回想那天的事。</p></div>`:''}
       ${this.story.record?.()??''}
       ${gardenNotes(this.state)}
       ${this.region.secrets.map(([,,name],i)=>{
@@ -199,7 +218,13 @@ export class Expedition extends Locality {
     this.root.visible=this.g.ui.mode!=='title'
     if(!this.root.visible)return
     this.bell.position.y=.83+.116*Math.sin(t*2.66)
-    this.pulse.visible=this.get('seal').enabled()&&!this.g.fight.boss
+    this.pulse.visible=this.get('seal').enabled()&&!this.g.fight.boss&&!(this.g.director.stage instanceof Recollection)
+    if(this.chime){
+      const offer=this.g.director.focus===this.pulse
+      this.chime.root.visible=offer
+      this.bell.visible=!offer
+      if(offer)this.chime.update(this.state.settings.reduced?0:t,record(this.state,this.id)>0)
+    }
     for(const p of this.animation)if(p.root.visible)p.update?.(t)
     this.people(t,dt)
     this.story.animate?.(t,dt)
