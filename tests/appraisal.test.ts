@@ -17,9 +17,9 @@ function appraiser() {
     const index=mesh.skeleton.bones.indexOf(bone(name))
     return bare.filter(i=>skinIndex.getX(i)===index||skinIndex.getY(i)===index)
   }
-  // The warm pink lining and pale lip, excluding the tan hinge and back.
+  // The peach lining and pale lip, excluding the golden hinge and back.
   const cup=(s:number)=>part('fan.'+s).filter(i=>
-    color.getZ(i)>.45*color.getY(i)||color.getY(i)>.55)
+    color.getZ(i)>.07)
   const ears=[cup(-1),cup(1)]
   for(const ids of ears)assert.ok(ids.length>60)
   const point=(i:number)=>mesh.getVertexPosition(i,new Vector3())
@@ -55,25 +55,47 @@ test('the moving ear cups and their lips stay outside the skull',()=>{
   }
 })
 
-test('one ear cocks before the lean, then a one-eyed squint gives way to a smirk',()=>{
-  const {pose,bone,point,ears}=appraiser()
-  const top=(ids:number[])=>Math.max(...ids.map(i=>point(i).y))
-  let listen=-1,lean=-1,squint=-1,smirk=-1,reverse=-1
-  for(let frame=0;frame<300;frame++) {
+test('two light waves with the lens low, then a long pause on both feet',()=>{
+  const {pose,bone}=appraiser()
+  const local=(name:string)=>bone('body').worldToLocal(bone(name).getWorldPosition(new Vector3()))
+  let sweeps=0,pause=0,longest=0
+  let outward=false
+  for(let frame=0;frame<228;frame++) {
     pose({},1)
-    const tilt=top(ears[0])-top(ears[1])
-    const shift=bone('head').getWorldPosition(new Vector3()).x
-    if(listen<0&&tilt>.17&&shift<.04)listen=frame
-    if(listen>=0&&lean<0&&shift>.07)lean=frame
-    if(lean>=0&&squint<0&&bone('blink.1').scale.y<.32&&bone('blink.-1').scale.y>.75)squint=frame
-    if(squint>=0&&smirk<0&&bone('mouth').rotation.z>.15)smirk=frame
-    if(smirk>=0&&tilt<-.25){reverse=frame;break}
+    const hand=local('hand.-1')
+    assert.ok(local('hand.1').y<local('arm.1').y)
+    assert.equal(bone('boot.-1').position.y,bone('boot.1').position.y)
+    assert.ok(Math.abs(bone('head').getWorldPosition(new Vector3()).x)<.04)
+    if(hand.y>local('arm.-1').y+.15) {
+      if(hand.x<-.68)outward=true
+      if(outward&&hand.x>-.61){sweeps++;outward=false}
+    }
+    pause=hand.y<.24 ? pause+1 : 0
+    longest=Math.max(longest,pause)
   }
-  assert.ok(listen>=0&&lean>listen&&squint>lean&&smirk>squint+8&&reverse>smirk,
-    JSON.stringify({listen,lean,squint,smirk,reverse}))
+  assert.equal(sweeps,2)
+  assert.ok(longest>80)
 })
 
-test('talking keeps the raised smile below both eyes throughout the appraisal',()=>{
+test('both eyes stay open through the greeting and blink together at rest',()=>{
+  const {pose,bone,part,point}=appraiser()
+  const eyes=[part('gaze.-1'),part('gaze.1')]
+  const height=(ids:number[])=>{
+    const ys=ids.map(i=>bone('head').worldToLocal(point(i)).y)
+    return Math.max(...ys)-Math.min(...ys)
+  }
+  let blink=false
+  for(let frame=0;frame<228;frame++) {
+    pose({},1)
+    const [left,right]=eyes.map(height)
+    assert.ok(Math.abs(left-right)<.002)
+    if(bone('hand.-1').getWorldPosition(new Vector3()).y>.95)assert.ok(left>.1)
+    if(left<.03)blink=true
+  }
+  assert.ok(blink)
+})
+
+test('talking opens the middle of the smile with level corners below both eyes',()=>{
   const {pose,bone,part,point}=appraiser()
   const grin=part('mouth'),eyes=[...part('gaze.-1'),...part('gaze.1')]
   assert.ok(grin.length&&eyes.length)
@@ -81,6 +103,12 @@ test('talking keeps the raised smile below both eyes throughout the appraisal',(
     pose({stance:'talk',mouth:1},3)
     const up=new Vector3(0,1,0).transformDirection(bone('head').matrixWorld)
     const height=(i:number)=>point(i).dot(up)
+    const lips=grin.map(i=>bone('head').worldToLocal(point(i)))
+    const left=lips.reduce((a,b)=>a.x<b.x?a:b)
+    const right=lips.reduce((a,b)=>a.x>b.x?a:b)
+    assert.ok(Math.abs(left.y-right.y)<.002)
+    const middle=lips.filter(v=>Math.abs(v.x)<.01).map(v=>v.y)
+    assert.ok(middle.length&&Math.max(...middle)-Math.min(...middle)>.05)
     const gap=Math.min(...eyes.map(height))-Math.max(...grin.map(height))
     assert.ok(gap>0,`frame ${frame}, gap ${gap}`)
   }
