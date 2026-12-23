@@ -280,160 +280,240 @@ function appraisingEye(r:Rig,s:number) {
   return {lid,gaze}
 }
 
-/** The forearm folds back under the chest. Keep the palm in model space
- * so the climbing grip and the equipped weapon follow the same target. */
-function catPaw(r:Rig,s:number,front:boolean) {
-  const x=s*(front ? .405 : .39), z=front ? .731 : -.515
-  const start=r.positions.length, midnight=0x272540
+/** One long stare, a paw creeping off the ground, then a very undignified
+ * lunge. The wrist and eyes use the same beat even when the frame rate drops. */
+function catStalk(r:Rig) {
+  const beat={lean:0,reach:0,startle:0,glance:0}
+  r.motion(({t,air,action,run,charge,climb,talk})=>{
+    const idle=climb===undefined ? (1-air-run)*(1-action)*(1-charge)*smooth(.11,0,talk) : 0
+    const phase=t%4
+    beat.glance=2*(smooth(1.5,1.61,phase)-smooth(3.23,3.43,phase))-1
+    beat.lean=idle*(smooth(1.64,1.99,phase)-smooth(2.53,2.78,phase))
+    beat.reach=idle*(smooth(2.04,2.2,phase)-smooth(2.62,3,phase))
+    beat.startle=idle*(smooth(2.38,2.49,phase)-smooth(2.66,2.93,phase))
+  })
+  return beat
+}
+
+/** The paw stays in model space for the climbing grip and weapon socket.
+ * Bend the elbow out to the side of the sunken chest. */
+function catPaw(r:Rig,s:number,front:boolean,beat:ReturnType<typeof catStalk>) {
+  const x=s*(front ? .459 : .382), z=front ? .835 : -.563
   const diagonal=front ? s : -s
-  const paw=front ? r.joint('hand.'+s,[x,.12,z],r.body.parent!)
-    : plantedPaw(r,'boot.'+s,[x,.12,z],.797)
-  r.motion(({run,step,action,punch,air,climb,t,talk})=>{
+  const paw=front ? r.joint('hand.'+s,[x,.125,z],r.body.parent!)
+    : plantedPaw(r,'boot.'+s,[x,.125,z],.899)
+  r.motion(({run,step,action,punch,air,climb,talk})=>{
     if(climb!==undefined){
       const reach=diagonal*sin(climb), lift=max(0,diagonal*cos(climb))
       paw.position.set(x+s*.068*lift,(front ? 1.191 : .346)+(front ? .324 : .192)*reach,
-        (front ? .551 : .363)-.199*lift)
+        (front ? .63 : .363)-.199*lift)
       paw.rotation.set(front ? -1.19 : -.75,s*.125,-s*.17*lift)
       return
     }
     const lift=max(0,diagonal*sin(step))*run
-    const reach=front ? action*(s*punch<0 ? .23 : 1) : 0
-    const hook=front&&s>0 ? (1-run)*(1-action)*(1-air)*(.142*talk+.091*(.5+.5*sin(t*2.21-1))**6) : 0
-    paw.position.set(x+s*(.075*air+.119*reach),.12+.137*lift+air*(front ? .317 : .206)+.776*reach+hook,
-      z-diagonal*cos(step)*run*.293+air*(front ? .294 : -.241)+.561*reach+.072*diagonal*(1-run)+hook)
-    paw.rotation.set(.286*lift-.916*reach-.24*air+hook*1.93,s*.092,-s*.84*hook)
+    const strike=front&&s*punch>=0 ? action : 0
+    const lead=front&&s>0
+    const swipe=lead ? beat.reach : 0
+    const curl=lead ? .128*beat.lean+.148*talk : 0
+    paw.position.set(x+s*(.075*air+.235*strike)-.205*swipe,
+      .125+.154*lift+air*(front ? .317 : .206)+.694*strike+curl+.089*swipe,
+      z-diagonal*cos(step)*run*.285+air*(front ? .294 : -.241)+1.014*strike
+        +.09*diagonal*(1-run)*(1-action)+.836*swipe-.35*curl)
+    paw.rotation.set(.245*lift-.161*strike-.24*air+1.72*curl-.39*swipe,
+      s*.078-.29*swipe-.21*s*strike,-s*.84*curl)
   })
+  const start=r.positions.length
   if(front) {
-    // A lifted palm can pass above the shoulder. Aim the bent sleeve
-    // along that span instead of inverting the planted skin at the elbow.
-    const arm=r.joint('foreleg.'+s,[x,.12,z],r.body.parent!)
+    const arm=r.joint('foreleg.'+s,[x,.125,z],r.body.parent!)
     const span=new Vector3()
-    r.lathe([[.089,.068,.071,z,x],[.202,.139,.146,z-.017,x],
-      [.386,.146,.154,z-.079,x+s*.064],[.538,.17,.182,z-.088,x+s*.071],
-      [.711,.201,.227,z-.053,x+s*.029],[.88,.192,.184,z,x],
-      [1.007,.012,.014,z,x]],wash(midnight,0x45416e,.24,.637),16)
+    r.lathe([[.092,.08,.09,z,x],[.204,.135,.147,z-.016,x],
+      [.37,.143,.141,z-.078,x+s*.102],[.536,.167,.158,z-.121,x+s*.131],
+      [.698,.19,.22,z-.075,x+s*.05],[.841,.17,.188,z,x-s*.024],
+      [.929,.015,.018,z,x-s*.081]],wash(0xfbc981,0xcd662e,.19,.56),16)
     r.motion(()=>{
-      span.set(x,.147,.334).applyQuaternion(r.body.quaternion).add(r.body.position).sub(paw.position)
+      span.set(s*.331,.174,.312).applyQuaternion(r.body.quaternion).add(r.body.position).sub(paw.position)
       arm.position.copy(paw.position)
       arm.rotation.set(Math.atan2(span.z,span.y),0,-Math.atan2(span.x,Math.hypot(span.y,span.z)))
-      arm.scale.y=span.length()/.76
+      arm.scale.y=span.length()/.74
     })
   } else {
-    r.lathe([[.078,.068,.082,z,x],[.193,.153,.164,z-.064,x],
-      [.312,.158,.19,z-.122,x],[.51,.232,.276,z+.017,x],
-      [.741,.257,.296,z+.062,x*.97],[.935,.177,.228,z+.03,x*.77],
-      [1.016,.019,.021,z,x*.71]],wash(midnight,0x625889,.16,.73),16)
+    r.lathe([[.082,.066,.079,z,x],[.175,.122,.142,z-.069,x],
+      [.298,.134,.166,z-.181,x],[.455,.182,.219,z-.088,x],
+      [.667,.25,.302,z+.086,x],[.884,.274,.337,z+.064,x*.91],
+      [1.064,.209,.229,z+.026,x*.79],[1.166,.018,.023,z,x*.68]],
+      wash(0xa14927,0xfba64c,.16,.88),16)
   }
   r.at(paw)
-  r.oval([x,.117,z+.054],[.191,.117,.211],front ? 0xc66b37 : midnight)
-  for(let i=-1;i<=1;i++) {
-    const tx=x+.11*i, tz=z+.199-.034*i*i
-    r.oval([tx,.102,tz],[.094,.101,.115],front ? 0xffbe65 : 0x42375d,undefined,10)
-  }
+  const spread=front ? .137 : .093
+  r.oval([x,.127,z+.064],front ? [.222,.124,.217] : [.157,.113,.189],
+    wash(ivory,0xf3ae57,.075,.18))
   r.coat(start,'fur')
-  if(front) {
-    const hooks=r.positions.length
-    for(let i=-1;i<=1;i++) {
-      const tx=x+.11*i, tz=z+.199-.034*i*i
-      const claw=r.joint('hook.'+s+'.'+i,[tx,.143,tz+.048],paw)
-      r.lathe([[.043,.002,.003,tz+.169,tx],[.107,.027,.027,tz+.162,tx],
-        [.154,.037,.055,tz+.117,tx],[.177,.016,.029,tz+.075,tx]],ivory,8)
-      r.motion(({air,action,climb})=>{
-        const catchHold=climb===undefined ? max(action,air) : .81+.19*s*sin(climb)
-        claw.scale.z=.281+.81*catchHold
-        claw.rotation.x=.23*catchHold
+  for(let i=-1;i<=1;i++) {
+    const toe=r.positions.length
+    const tx=x+spread*i, tz=z+.218-.043*i*i
+    r.oval([tx,.098,tz],front ? [.113,.097,.134] : [.081,.093,.092],
+      ivory,[0,.19*i,0],10)
+    r.coat(toe,'fur')
+    if(front) {
+      const hooks=r.positions.length
+      const claw=r.joint('hook.'+s+'.'+i,[tx,.115,tz+.037],paw)
+      r.lathe([[.049,.002,.003,tz+.219,tx],[.119,.024,.034,tz+.193,tx],
+        [.157,.03,.056,tz+.142,tx],[.17,.011,.031,tz+.091,tx]],0xffdfa1,12,1)
+      r.motion(({air,action,climb,punch})=>{
+        const catchHold=climb===undefined ? max(s*punch<0 ? 0 : action,air,s>0 ? beat.reach : 0)
+          : .81+.19*s*sin(climb)
+        claw.scale.set(1,.49+.51*catchHold,.157+.89*catchHold)
+        claw.rotation.x=.15*catchHold
       })
+      r.coat(hooks,'enamel')
+      r.at(paw)
     }
-    r.coat(hooks,'enamel')
   }
   r.at(r.body)
 }
 
-/** A low-slung climber with a broad striped counterweight. */
+/** Flat upper lids over a scalloped lower rim. Keep the pupil mobile
+ * inside fixed corners as the eye goes from a slit to a startled oval. */
+function catEye(r:Rig,s:number,beat:ReturnType<typeof catStalk>) {
+  const x=s*.267,y=1.671,z=.546
+  const lid=r.joint('blink.'+s,[x,y,z])
+  const rim=r.bind!(0,0)[0]
+  const gaze=r.joint('gaze.'+s,[x,y,z],lid)
+  const pupil=r.bind!(0,0)[0]
+  const eye=r.positions.length
+  const bands=[[0,0,.035],[.024,.051,.034],[.036,.057,.031],
+    [.122,.065,.02],[.136,.072,.016],[.151,.09,.005],[.162,.096,-.061]]
+  r.bind=(_,v)=>[pupil,rim,smooth(.29,.64,v)]
+  r.rings(bands.length-1,20,(v,_,a)=>{
+    const [w,h,d]=bands[Math.round(v*(bands.length-1))]
+    const u=sin(a),up=cos(a)
+    return [x+w*u,y+h*(up>0 ? .54*up**.55 : up)*(1-.28*u*u),z+d-.018*u*u]
+  },(_,py,__,v)=>v<.32||v>.62 ? ink : py>y ? 0x638536 : 0xd2ed78)
+  r.at(gaze)
+  r.oval([x-.011,y+.012,z+.035],[.011,.013,.005],ivory,undefined,6)
+  r.coat(eye,'glass')
+  r.motion(({t,air,run,action,climb,talk})=>{
+    const blink=1-smooth(.027,.132,Math.abs(t%4-3.13))
+    lid.rotation.set(-.21,s*.391,s*.115,'YXZ')
+    lid.scale.y=(1-.944*blink)*(1.145-.32*beat.lean+.81*beat.startle-.18*action+.22*talk)
+    gaze.position.set(-s*.01+.03*beat.glance,climb!==undefined ? .011 : .006*air-.007*run,-.024*blink)
+    gaze.scale.x=1+1.23*beat.startle+.32*talk
+  })
+  r.at(r.head)
+}
+
+/** A folded rim around a recessed ear. The inside and the back share
+ * the same triangular outline even in the eight-sided compact cup. */
+function catEar(r:Rig,s:number,beat:ReturnType<typeof catStalk>) {
+  const ear=r.joint('point.'+s,[s*.344,1.858,.067])
+  const start=r.positions.length
+  const folds=[[0,.097,0x9d4530],[.51,.132,0xcf5c40],[.74,.161,0xff9263],
+    [.8,.183,0xffda92],[1,.142,0xf4a34c],[.92,.008,0xb7552d],[0,-.089,0xc76a34]]
+  r.rings(folds.length-1,16,(v,_,a)=>{
+    const [size,d]=folds[Math.round(v*(folds.length-1))]
+    const up=cos(a), side=sin(a)
+    return [s*(.41+.12*size*up)+.187*size*side*(1-.74*up),
+      1.963+size*(.264*up+.029*up**2),
+      d-(d-.051)*max(0,up*size)**2-s*.065*side*size]
+  },(_,y,__,v)=>y>2.121 ? leather : folds[Math.round(v*(folds.length-1))][2])
+  r.coat(start,'fur')
+  r.motion(({t,action,run,talk})=>{
+    ear.rotation.z=s*(.16*sin(t*4+s)**11-.34*action+.14*run-.24*beat.lean+.31*beat.startle-.125*talk)
+    ear.rotation.x=-.1*run-.21*action-.26*beat.lean
+  })
+  r.at(r.head)
+}
+
+/** A ginger tabby trying very hard to be invisible. */
 export function catArt():Actor {
   const r=new Rig('cat',.656,1.325)
-  const fur=0xf1ad58, dark=0x262642, indigo=0x504c79, moss=0x42b693, coral=0xff7151
+  const beat=catStalk(r)
+  const ginger=0xffac4e, tabby=0x9d4228, moss=0x42b693
   const body=r.positions.length
-  r.lathe([[.354,.016,.023,-.147],[.425,.411,.655,-.194],[.652,.557,.875,-.184],
-    [.92,.55,.809,-.183],[1.114,.492,.666,-.111],[1.276,.411,.435,.014],
-    [1.398,.23,.221,.078]],wash(dark,indigo,.401,.799),24)
+  const coat=wash(0xd16a30,ginger,.34,.76)
+  r.lathe([[.29,.001,.001,.133],[.357,.362,.674,.033],[.547,.51,.94,-.089],
+    [.805,.55,.914,-.176],[1.051,.508,.829,-.191],[1.236,.435,.677,-.224],
+    [1.338,.31,.484,-.349],[1.392,.001,.001,-.435]],
+    (x,y,z)=>z>.401&&Math.abs(x)<.331 ? ivory : coat(x,y),24)
   r.coat(body,'fur')
+  r.at(r.head)
+  const face=r.positions.length
+  const cheeks=wash(ivory,ginger,1.448,.163)
+  r.lathe([[1.236,.001,.001,.206],[1.305,.314,.303,.209],[1.426,.532,.441,.163],
+    [1.546,.629,.487,.119],[1.666,.616,.48,.102],[1.834,.541,.412,.075],
+    [1.971,.363,.29,.068],[2.031,.003,.006,.059]],cheeks,32)
+  r.coat(face,'fur')
+  // Narrow the mask into sweeps from the eye corners and a tabby brow.
+  // Carry the same pigment down the arch of the spine.
+  r.motif(body,tabby,(x,y,z)=>{
+    const u=Math.abs(x)
+    const temple=max(.31-u,.093-z,Math.abs(y-1.666-.32*(u-.31))-.066)
+    const stripe=max(.437-u,.077-z,Math.abs(y-1.557-.269*(u-.437))-.042)
+    const brow=max(1.786+.36*u-y,u-.056-.44*(y-1.787))
+    const back=max(y-1.44,z+.146,1.026-y,u-.168+.191*Math.abs(z+.464))
+    return Math.min(temple,stripe,brow,back)
+  })
+  r.at(r.body)
   const sash=r.positions.length
-  r.lathe([[.892,.57,.85,-.181],[.98,.557,.797,-.164],[1.037,.542,.76,-.14]],moss,24,1)
-  r.oval([.49,.973,-.321],[.112,.111,.128],moss,undefined,10)
-  r.lathe([[1.145,.497,.652,-.089],[1.192,.484,.589,-.047],[1.221,.46,.55,-.023]],0xbb4436,24,1)
+  r.lathe([[.899,.567,.914,-.179],[.982,.556,.887,-.187],[1.046,.534,.852,-.19]],moss,24,1)
+  r.oval([.508,.973,-.321],[.112,.111,.128],moss,undefined,10)
+  r.lathe([[1.134,.501,.797,-.205],[1.17,.486,.768,-.211],[1.2,.473,.741,-.218]],0xbb4436,24,1)
   r.coat(sash,'cloth')
   const knot=r.positions.length
-  r.rock([.556,.951,-.341],[.071,.099,.093],gold,[0,.27,.165])
+  r.rock([.58,.951,-.341],[.071,.099,.093],gold,[0,.27,.165])
   r.coat(knot,'brass')
   r.prop(sash)
 
-  const tail=r.joint('balance',[0,.725,-.82],r.body)
+  const tail=r.joint('balance',[0,.867,-.911],r.body)
   const root=r.bind!(0,0)[0]
-  const brush=r.joint('plume',[-.909,.855,-1.133],tail)
+  const brush=r.joint('plume',[-1.151,.838,-1.395],tail)
   const tip=r.bind!(0,0)[0]
-  r.bind=(_,v)=>[root,tip,smooth(.35,.84,v)]
+  r.bind=(_,v)=>[root,tip,smooth(.35,.82,v)]
   const stripe=r.positions.length
-  curvedTail(r,[[0,.725,-.82],[-.156,.687,-1.143],[-.546,.673,-1.279],
-    [-.914,.878,-1.119],[-1.021,1.188,-.937],[-.94,1.374,-.865],[-.766,1.397,-.821]],
-    .147,.579,v=>v>.871 ? ivory : v<.227||v>.347&&v<.469||v>.604&&v<.723 ? dark : fur)
+  curvedTail(r,[[0,.867,-.911],[-.217,.75,-1.275],[-.669,.662,-1.461],
+    [-1.151,.838,-1.395],[-1.375,1.175,-1.293],[-1.327,1.493,-1.19],[-1.102,1.546,-1.164]],
+    .099,.436,v=>{
+      if(v>.888)return ivory
+      return v>.394&&v<.48||v>.567&&v<.644||v>.73&&v<.818 ? tabby : ginger
+    })
   r.coat(stripe,'fur')
   r.motion(({t,run,air,action,charge,step,climb})=>{
-    const prowl=(1-air)*(1-.79*charge)*(1-.86*action)
-    const pitch=.251*prowl+.033*run
-    r.body.position.y-=.109*prowl+.07*run*sin(step)**2
+    const prowl=(1-air)*(1-.79*charge)*(1-.72*action)
+    const pitch=.255*prowl-.153*run+.053*beat.lean
+    r.body.position.y-=.068*prowl+.087*run*sin(step)**2
     r.body.rotation.x+=pitch
-    r.head.position.set(0,.669-.179*prowl,.189*prowl)
-    r.head.rotation.x-=pitch+.056*run
-    r.head.rotation.z+=.11*sin(t*2.21+.78)
+    r.head.position.set(-.083*beat.lean,.576-.424*prowl+.13*run+.092*beat.startle,.264+.271*prowl+.094*beat.lean)
+    r.head.rotation.x-=pitch+.059*run+.067+.098*beat.startle
+    r.head.rotation.z+=.105-.265*beat.lean+.183*beat.startle
+    r.head.rotation.y+=.112*beat.lean
     if(climb!==undefined){
       r.body.rotation.x=-.291
       r.body.rotation.y=.14*cos(climb)
       r.head.rotation.x=-.226
       r.head.rotation.z=.102*sin(climb+.56)
     }
-    tail.rotation.set(-.095+.18*air,.124*sin(t*2)+.093*action,.104*cos(t*2.3))
-    brush.rotation.set(.14*sin(t*2-.85),.24*sin(t*2-.68),-.13*cos(t*2.3-.61)-.21*run)
+    tail.rotation.set(-.177+.18*air,.103*sin(t*2)+.093*action,.041*cos(t*2.3)-.424*beat.startle+.094*run)
+    brush.rotation.set(.116*sin(t*2-.85),.147*sin(t*2-.68),-.11*cos(t*2.3-.61)+.193*run+.79*beat.startle)
   })
   for(const s of sides) {
-    catPaw(r,s,false)
-    catPaw(r,s,true)
-    const ear=r.joint('point.'+s,[s*.299,1.851,.047])
-    const start=r.positions.length
-    r.lathe([[1.771,.183,.159,.047,s*.292],[1.93,.198,.147,.052,s*.329],
-      [2.103,.108,.091,.024,s*.423],[2.182,.036,.043,.021,s*.482],
-      [2.193,.004,.006,.021,s*.489]],wash(fur,leather,2.016,.146),14)
-    r.lathe([[1.862,.044,.027,.184,s*.333],[1.949,.117,.035,.165,s*.368],
-      [2.124,.011,.015,.095,s*.451]],coral,12)
-    r.coat(start,'fur')
-    r.motion(({t,talk,action,run})=>{
-      ear.rotation.z=s*(.21*sin(t*4+s)**9-.39*action-.137*talk-.16*run)
-      ear.rotation.x=-.23*run-.12*action
-    })
+    catPaw(r,s,false,beat)
+    catPaw(r,s,true,beat)
+    catEar(r,s,beat)
   }
   r.at(r.head)
-  const face=r.positions.length
-  r.lathe([[1.266,.116,.158,.091],[1.372,.431,.367,.11],[1.534,.566,.468,.11],
-    [1.703,.542,.466,.098],[1.866,.449,.391,.071],[2.003,.289,.271,.051],
-    [2.066,.001,.001,.048]],wash(0xc16c39,fur,1.306,.437),32)
-  // A continuous indigo marking sweeps up at the temples. The cheek
-  // remains a single surface through a blink or sideways glance.
-  r.motif(face,dark,(x,y,z)=>{
-    const u=Math.abs(x)
-    return max(.186-z,Math.hypot((u-.249)*.68,y-1.706-.188*(u-.249))-.173)
-  })
+  const muzzle=r.positions.length
   for(const s of sides) {
-    r.oval([s*.106,1.505,.534],[.156,.094,.073],ivory,[0,s*.243,s*.13])
-    for(const j of sides)
-      r.beam([s*.19,1.509,.56],[s*.614,1.518+j*.065,.452],.011,ivory,.002)
+    r.oval([s*.118,1.496,.573],[.182,.099,.086],ivory,[0,s*.246,s*.127])
+    for(let j=-1;j<=1;j++)
+      r.beam([s*.216,1.503+.024*j,.609],[s*(.84-.045*j*j),1.508+.144*j,.424],.013,ivory,.003,5)
   }
-  r.coat(face,'fur')
-  for(const s of sides)brightEye(r,s,'cat',[s*.232,1.704,.524])
+  r.coat(muzzle,'fur')
+  for(const s of sides)catEye(r,s,beat)
   const nose=r.positions.length
-  r.lathe([[1.508,.003,.004,.605],[1.559,.064,.037,.597],
-    [1.577,.043,.024,.594],[1.582,.002,.002,.591]],0x743344,12,1)
+  r.lathe([[1.507,.003,.004,.646],[1.556,.066,.04,.639],
+    [1.576,.046,.029,.634],[1.58,.002,.002,.629]],0x562530,12,1)
   r.coat(nose,'enamel')
-  smile(r,1.47,.607,.095)
+  smile(r,1.455,.663,.097,.008)
   return r.finish(.76)
 }
 
