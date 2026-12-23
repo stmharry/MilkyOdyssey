@@ -9,7 +9,7 @@ const cream=new Color(0xfbe8bf)
 const faceZ=.927, neckZ=.512, columns=80
 
 function underside(x:number,y:number,z:number) {
-  return (1-smooth(.623,.946,y))*(1-smooth(.16,.396,abs(x)))*smooth(-.98,.26,z)*smooth(.27,.471,y)
+  return (1-smooth(.59,.97,y))*(1-smooth(.21,.47,abs(x)))*smooth(-.76,.53,z)*smooth(.233,.432,y)
 }
 
 // Horizontal slices from the underside to the crown. Allow the rump to
@@ -59,11 +59,11 @@ function coat(r:Rig) {
     const x=rx*sin(b)*(u>.5?-1:1), d=.5-.5*cos(b)
     const length=front-back
     const z=front-length*d+max(0,length-.7)*d*(1-d)*.78*smooth(.934,1.37,y)
-    turn=mix(smooth(1.166,1.621,y),smooth(.857,1.27,y),smooth(-.093,.615,z))
+    turn=mix(smooth(.935,1.686,y),smooth(.821,1.253,y),smooth(-.121,.675,z))
     inside=depth>0&&col<=14?1:0
     const inset=depth*(1-smooth(7,15,col))+.009*inside
     const smile=.013*(x/.22)**2*(1-smooth(.22,.34,abs(x)))*smooth(1.49,1.565,y)*(1-smooth(1.59,1.67,y))
-    const chin=.007*(1-smooth(.02,.151,abs(y-1.236)))*(1-smooth(.04,.22,abs(x)))*smooth(.57,.87,z)
+    const chin=.004*(1-smooth(.02,.151,abs(y-1.236)))*(1-smooth(.04,.22,abs(x)))*smooth(.57,.87,z)
     return [x,y+smile,z-inset+chin]
   },(x,y,z)=>{
     if(inside)return throat(x,y)
@@ -94,21 +94,21 @@ function laugh(r:Rig) {
   for(const s of sides)for(const upper of [true,false]){
     const row=upper?
       [[.032,.034,1.562],[.091,.027,1.565],[.139,.023,1.572],[.179,.018,1.587]]:
-      [[.026,.027,1.29],[.069,.02,1.3],[.101,.016,1.324],[.125,.013,1.357]]
+      [[.026,.027,1.286],[.069,.02,1.298],[.101,.016,1.325],[.121,.012,1.349]]
     for(const [x,w,y] of row){
       const z=faceZ-(upper?.052:.064)-1.73*x*x
-      const h=upper?.039:.022
+      const h=upper?.039:.014
       r.rings(8,12,(v,_,a)=>{
         const k=sin(PI*(v-.5)), size=max(0,1-k**4)**.25
         const dx=w*size*sin(a)
-        return [s*x+dx,y+h*k+(upper?.12:1.05)*x*dx*s*6,z+.027*size*cos(a)-s*3*x*dx]
+        return [s*x+dx,y+h*k+(upper?.12:1.16)*x*dx*s*6,z+.027*size*cos(a)-s*3*x*dx]
       },(_,y)=>enamel.set(upper?0xfff6e6:0xf1dace).multiplyScalar(
-        (upper?1-.77*smooth(1.534,1.584,y):.79)*(1-.57*smooth(.086,.192,x))))
+        (upper?1-.71*smooth(1.534,1.584,y):.68)*(1-.57*smooth(.086,.192,x))))
     }
   }
   r.coat(teeth,'enamel')
   const tongue=r.positions.length
-  r.oval([0,1.303,.777],[.118,.044,.059],wash(0x60202b,0x913b44,1.299,.056),undefined,20)
+  r.oval([0,1.297,.774],[.118,.039,.059],wash(0x56212d,0x933e48,1.299,.056),undefined,20)
   r.coat(tongue,'leather')
   // A horizontal .052-radius grip just touches both corners here.
   r.joint('bite',[0,1.427,.932])
@@ -128,12 +128,12 @@ function ears(r:Rig) {
     const shade=wash(0x756b4b,0x968965,1.675,.47)
     r.rings(26,20,(v,_,a)=>{
       const bend=PI*v
-      const x=.133+.377*v+.008*sin(bend)
-      const y=1.798+.307*sin(bend)-.121*v*v
-      const dx=.377+.008*PI*cos(bend),dy=.307*PI*cos(bend)-.242*v
-      const thick=.042+.115*smooth(.474,.668,v)
+      const x=.139+.371*v+.016*sin(bend)
+      const y=1.808+.296*sin(bend)-.098*v*v
+      const dx=.371+.016*PI*cos(bend),dy=.296*PI*cos(bend)-.196*v
+      const thick=.047+.092*smooth(.417,.753,v)
       const f=thick*sqrt(1-v**5)*cos(a)/Math.hypot(dx,dy)
-      const width=(.107+.076*sin(bend))*sqrt(1-v**8)
+      const width=(.11+.075*sin(bend))*sqrt(1-v**6)
       return [s*(x+f*dy),y-f*dx,neckZ+.078*v-s*width*sin(a)]
     },(x,y,z,v,u)=>shade(x,y).multiplyScalar(.16+.84*smooth(-.59,.1,-cos(TAU*u))))
     r.motion(({t,run,step,air,talk})=>{
@@ -195,15 +195,15 @@ function leg(r:Rig,s:number,front:boolean,seams:number[]) {
     const h=arc*PI/2
     const tx=i>34?0:s*.514*sin(h)
     const tz=-.06+(i<=20?cos(h):i<=34?0:sin(h))*sign*.99
-    const ty=i<=20?.815:.815-.496*cos(h)
+    const ty=i<=20?.815:.815-(i>34?.54:.516)*Math.pow(max(0,cos(h)),.58)
     const inner=smooth(0,.31,.815-ty)
     const bulge=sin(PI*t)
-    const y=mix(.269,ty,t)+.037*inner*bulge
+    const y=mix(.269,ty,t)+.016*inner*bulge
     weight=mix(smooth(.132,.766,y),1,smooth(.05,1,t))
-    const w=smooth(.303,1,t)
+    const w=smooth(.21,.996,t)
     if(j===rows)seams.push(r.positions.length/3)
-    return [mix(x+.143*dx,tx,w)+dx*.02*bulge,y,
-      mix(z-.021+.158*dz,tz,w)+(.028*dz+(front?-.026:.019))*bulge]
+    return [mix(x+.143*dx,tx,w)+dx*.037*bulge,y,
+      mix(z-.021+.158*dz,tz,w)+(.034*dz+(front?-.024:.019))*bulge]
   },(x,y,z)=>{
     const bib=underside(x,y,z)
     return fur(x,y).lerp(cream,bib)
@@ -251,7 +251,7 @@ export function dogArt():Actor {
     const phase=t%5.6
     const glance=smooth(3.249,3.708,phase)-smooth(4.84,5.56,phase)
     const laugh=quiet*chuckle(t)
-    turn=mix(turn,quiet*.674*glance*smooth(.36,.95,t-lastLine),decay(16,t-lastTime))
+    turn=mix(turn,quiet*.52*glance*smooth(.36,.95,t-lastLine),decay(16,t-lastTime))
     lastTime=t
     r.head.rotation.y+=turn
     r.head.rotation.x+=.065*laugh-.044*talk+.062*run

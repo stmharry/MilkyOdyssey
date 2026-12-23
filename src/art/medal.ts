@@ -1,6 +1,6 @@
 import { MeshBuilder, tint, type Point } from './mesh.ts'
 
-// A single die for both the wearable and the two-sided close-up. Starting
+// A single die for both the striker token and the two-sided close-up. Starting
 // at three o'clock, trace one quarter of the plate, including the little
 // shoulders above the punched disk. Reflect the outline into each quadrant.
 const die=[

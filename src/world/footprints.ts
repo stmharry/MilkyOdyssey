@@ -12,7 +12,7 @@ const boot:Pad[]=[[0,-.066,.112,.086],[0,.142,.14,.127]]
 const roller:Pad[]=[[0,-.093,.116,.041],[0,.11,.116,.041]]
 
 const sole:Partial<Record<Role,Pad[]>>={
-  frog:web,little:web,sigma:web,fish:fin,rooster:talon,bean:roller,
+  frog:web,little:web,sigma:web,fish:fin,rooster:talon,bean:roller,egg:[[0,0,.289,.289]],
   dog:paw,cat:paw,mouse:paw,rabbit:paw,
 }
 const sizes:Partial<Record<Role,number>>={little:.75,mouse:.75,cat:.9,sigma:1.12,bottle:.8}
@@ -114,7 +114,7 @@ export class Footprints {
 
     const pads=sole[role]??boot
     const scale=(landing?1.09:1)*(sizes[role]??1)
-    const offset=side*(pads===paw ? .3 : pads===web ? .242 : .21)*scale
+    const offset=role==='egg'?0:side*(pads===paw ? .3 : pads===web ? .242 : .21)*scale
     const x=position.x+offset*Math.cos(yaw),z=position.z-offset*Math.sin(yaw)
     const y=land.floor(x,z)
     if(y<=land.water||Math.abs(y-position.y)>.33)return

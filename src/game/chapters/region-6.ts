@@ -38,7 +38,7 @@ function domain(r:Expedition):Story{
       line('sigma','七年。'),
       line('sigma','每放一遍，就用掉一點明天。剩下的早晨褪了色，沿著河床往下流。'),
       line('sigma','我學著你的樣子回村求救。大家都出門找你，卻被不同的早晨沖散了。'),
-      line('frog',r.state.flags.includes('faucet')?'奶蛋還把家裡的水龍頭都關了。':'只有奶蛋沒走。我抓著牠的圍巾。','hero'),
+      line('frog',r.state.flags.includes('faucet')?'奶蛋還把家裡的水龍頭都關了。':'只有奶蛋沒走。我枕著牠睡了一晚。','hero'),
       line('sigma',r.state.flags.includes('r1/forhim')?'那天，奶雞在山下喊我起床。我想，原來還有人會叫我。':'你們敲響村鐘的時候，我在山頂聽見了。剛好多出一聲。'),
       line('frog','你可以不用再撥了。','hero'),
       line('sigma','交給你了。鐘裡面還有一個傢伙，每分鐘都要打一次卡。'),

@@ -14,13 +14,14 @@ export const actor = (role:Role) => role==='frog'||role==='powder'?new Hero(role
 const width=226,height=256
 /** A diagnostic view with the detachable props, weapons and tracking
  * straps removed. Keep authored clothing, anatomy and joint transforms. */
-function undress(role:Role,mesh:T.SkinnedMesh) {
+export function undress(role:Role,mesh:T.SkinnedMesh) {
   const g=mesh.geometry
   const ranges:[number,number][]=g.userData.carry??[]
   if(!ranges.length)return 0
   const indices=g.index!.array
   const keep:number[]=[]
-  const stop=g.drawRange.start+Math.min(g.drawRange.count,indices.length)
+  const start=g.drawRange.start
+  const stop=Math.min(start+g.drawRange.count,indices.length)
   for(let i=g.drawRange.start;i<stop;i+=3){
     const a=indices[i],b=indices[i+1],c=indices[i+2]
     if(ranges.some(([lo,hi])=>a>=lo&&a<hi))continue
@@ -29,7 +30,7 @@ function undress(role:Role,mesh:T.SkinnedMesh) {
   if(role==='dog'&&g.hasAttribute('mark'))g.getAttribute('mark').array.fill(1)
   g.setIndex(keep)
   g.setDrawRange(0,keep.length)
-  return (stop-keep.length)/3
+  return (stop-start-keep.length)/3
 }
 // Keep appendages in their own cell. A fish tail sweeps sideways as the
 // root turns. A static bounding sphere gives a poor estimate of its extent.
@@ -156,7 +157,12 @@ export function studyCamera() {
     c.zoom=1
     c.clearViewOffset()
     const pair=id==='egg'||id==='dog'
-    if(pair){
+    if(!pair){
+      r.setSize(520,762)
+      r.setClearColor(0xffffff,0)
+      c.aspect=520/762
+      c.updateProjectionMatrix()
+    }else{
       const w=id==='dog'?424:420,h=id==='dog'?472:384
       r.setSize(w,h)
       r.setClearColor(0xfffefd,1)

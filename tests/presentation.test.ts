@@ -92,3 +92,30 @@ test('the wading bow wave is independent of the last emitted ripple',()=>{
   w.update(p,false,1/60)
   assert.equal(w.contact.value.z,0)
 })
+
+test('a low orbit at the bridge approach clears the riverbank without overwriting the requested angle',async()=>{
+  await initPhysics()
+  const p=new Collision(village,village.lots.flatMap(lotWalls))
+  try {
+    const player=new Motor(p,()=>{})
+    const camera=new Chase(new T.PerspectiveCamera(51,844/390))
+    player.reset({x:6,z:13})
+    const ankle=player.position.clone()
+    ankle.y+=.096
+    for(const rate of [30,60]){
+      camera.reset(.163);camera.pitch=-.027
+      camera.follow(1/rate,player,p)
+      assert.equal(camera.pitch,-.027)
+      assert.ok(camera.direction.y>0&&camera.direction.y<.287)
+      const ray=new T.Vector3()
+      for(let i=1;i<40;i++){
+        ray.lerpVectors(ankle,camera.view.position,i/40)
+        const gap=ray.y-village.floor(ray.x,ray.z)
+        assert.ok(gap>.005,'ankle hidden at '+i+' gap '+gap.toFixed(3))
+      }
+      camera.orbit(Math.PI,0)
+      for(let i=0;i<rate;i++)camera.follow(1/rate,player,p)
+      assert.ok(Math.abs(camera.direction.y-Math.sin(camera.pitch))<.003)
+    }
+  }finally{p.dispose()}
+})

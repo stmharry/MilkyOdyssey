@@ -24,6 +24,22 @@ function meshHeight(land:Land,x:number,z:number){
   return (ray.intersectTriangle(a,b,d,true,hit)??ray.intersectTriangle(b,c,d,true,hit))!.y
 }
 
+test('the limbless egg leaves one round depression centred on the shell',()=>{
+  const trail=new Footprints(),geo=trail.root.geometry
+  const p=at(mountain.land,-21,17),a=geo.attributes.position
+  for(const side of [-1,0,1]){
+    trail.clear()
+    trail.step(mountain.land,p,1.36,side,'snow','egg',side===0)
+    assert.equal(geo.drawRange.count,150)
+    assert.ok(Math.hypot(a.getX(0)-p.x,a.getZ(0)-p.z)<1e-5)
+    for(let j=1;j<=10;j++){
+      const r=Math.hypot(a.getX(j)-p.x,a.getZ(j)-p.z)
+      assert.ok(Math.abs(r-.289*.74*(side?1:1.09))<1e-5)
+    }
+  }
+  trail.dispose()
+})
+
 test('heel, toes and feathered bank hug the rendered slopes across grid seams',()=>{
   for(const [land,x,z,surface] of [
     [mountain.land,-21,17,'snow'],[desert.land,4,22,'sand'],

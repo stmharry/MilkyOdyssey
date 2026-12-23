@@ -36,18 +36,19 @@ function shell(r:Rig) {
     const [y,radius]=profile[Math.round(v*(profile.length-1))]
     return [radius*sin(a),y,radius*cos(a)]
   },(x,y,z)=>{
-    const c=yolk(x,y).lerp(light,smooth(.77,1.68,y))
+    const c=yolk(x,y).lerp(light,smooth(.77,1.68,y)*.53)
     // Warm occlusion underneath the tiny lip fades into the yellow.
     if(z>0)c.lerp(shade,.72*exp(-((x/.21)**2+((y-1.095)/.115)**2)))
     const fill=smooth(.05,.67,y)
-    c.r*=1+.35*fill
+    c.r*=1+.27*fill
+    c.g*=1+.12*fill
     return c.multiplyScalar(1+.29*fill-.09*smooth(1.2,1.62,y))
   })
   r.coat(start,'shell')
 }
 
 function face(r:Rig) {
-  const green=wash(0x587520,0x608d3e,1.22,.18)
+  const green=wash(0x597d24,0x69a94a,1.22,.18)
   const reflection=new Color(0xa5ccaa)
   for(const s of sides){
     const cx=s*.222, cy=1.309
@@ -88,7 +89,7 @@ function face(r:Rig) {
   r.rings(24,lip.length,(v,u)=>{
     const k=1-2*v, taper=1-k*k
     const [dy,dz]=lip[Math.round(u*lip.length)]
-    const x=.148*k, y=1.157+.027*k*k+dy*taper
+    const x=.148*k, y=1.157+.019*k*k+.84*dy*taper
     return [x,y,surface(x,y)+dz*sqrt(taper)-.008*k**12]
   },(_x,_y,_z,_v,u)=>lip[Math.round(u*lip.length)][2])
   r.coat(start,'ink')

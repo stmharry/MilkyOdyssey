@@ -2,9 +2,9 @@
 
 一款免費、單人的繁體中文 3D 動作冒險。建議把手機橫過來玩。
 
-[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
+[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md)
 
-## 重逢的銅牌 · v0.8.3
+## 汪。 · v0.8.4
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 

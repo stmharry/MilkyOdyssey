@@ -13,6 +13,7 @@ export abstract class Duet {
   protected eye=new T.Vector3()
   protected aim=new T.Vector3()
   protected anchor=new T.Vector3()
+  protected frogShadow=heroShadow(()=>this.frog)
   private partnerShadow=heroShadow(()=>this.partner)
   private prior:boolean
 
@@ -23,7 +24,7 @@ export abstract class Duet {
     guest.visible=false
     court.position.copy(guest.position)
     guest.parent!.add(court)
-    const shadow=heroShadow(()=>frog)
+    const shadow=this.frogShadow
     frog.root.position.set(x,this.floor(x,z)+.013,z)
     frog.root.rotation.y=yaw
     shadow.position.copy(frog.root.position);shadow.position.y+=.045

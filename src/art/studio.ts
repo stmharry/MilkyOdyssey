@@ -1,11 +1,20 @@
 import * as T from 'three'
 import { MeshBuilder, disposeTree, dropShadow } from './mesh.ts'
 import { Wardrobe } from './gear.ts'
+import type { Pose } from './hero.ts'
 import type { Actor } from './contracts.ts'
 import type { Role } from '../game/roster.ts'
 import { createActor } from '../game/souls.ts'
 import { articulation } from '../engine/voice.ts'
 import { random, TAU } from '../engine/math.ts'
+
+// Give the opening angle to the silhouette. The dog needs room for four
+// feet and a tail, the cup needs its handle and the egg faces straight out.
+const entry:Record<Role,number>={
+  frog:-.52,egg:0,dog:-.72,rooster:-.83,fish:-.69,sigma:.32,
+  trickster:-.33,veil:.26,mouse:-.39,little:.24,bean:-.37,powder:-.545,
+  cat:-.24,rabbit:-.4,soy:.47,tea:-.31,bottle:.35,
+}
 
 /** Lit turntable for the journal. Reuses the main WebGL context and renders
  * instead of the paused overworld, including on devices limited to one canvas. */
@@ -60,7 +69,7 @@ export class Studio {
   private role?:Role
   private facing=.38
   private height=2.2
-  private speed=0
+  private settle=true
   private gesture?:{id:number;x:number}
   private vel=0
   constructor(readonly panel:HTMLElement){
@@ -108,7 +117,8 @@ export class Studio {
       this.vel=0
       // Charms sit on the back or saddle. Face the pin toward the viewer.
       const left=['egg','cat','veil','tea'].includes(role)
-      this.facing=slot===1?Math.PI+(left?.56:-.56):.31
+      this.facing=slot===1?Math.PI+(left?.56:-.56):slot===-1?entry[role]:.31
+      this.settle=true
     }
     this.refresh=true
     this.fitted=!!gear?.some(Boolean)
@@ -146,7 +156,6 @@ export class Studio {
     const actor=this.actor=createActor(role)
     this.glyph.add(actor.root)
     this.role=role
-    this.facing=.31;this.vel=0
     actor.animate(.1,{})
     const box=new T.Box3().setFromObject(actor.root)
     const h=this.height=Math.max(1.53,box.max.y)
@@ -171,22 +180,40 @@ export class Studio {
     const age=this.clock-this.start
     this.backdrop.uniforms.time.value=reduced?0:this.clock
     if(!this.gesture){
-      this.facing+=this.vel*dt
-      this.vel*=Math.exp(-8*dt)
+      if(reduced)this.vel=0
+      else{
+        this.facing+=this.vel*dt
+        this.vel*=Math.exp(-8*dt)
+      }
     }
     const rise=reduced||this.fitted?0:Math.exp(-11*age)
-    actor.root.rotation.y=this.facing+Math.sin(1.4*this.clock)*.072-rise*.51
+    const still=reduced||this.role==='egg'
+    actor.root.rotation.y=this.facing+(still?0:Math.sin(1.4*this.clock)*.063-rise*.45)
     actor.root.position.y=.019+rise*.22
-    const pose={stance:'proud' as const,mouth:reduced?0:articulation(age,this.role)}
-    actor.animate(dt,pose)
-    this.wardrobe?.update(dt,pose)
+    const outfit=this.slot!==-1
+    const pose:Pose={
+      stance:outfit||this.role==='powder'?'proud':this.role==='frog'?'ponder':'walk',
+      mouth:reduced?0:articulation(age,this.role),
+      look:!outfit&&this.role==='dog'?.33:0,
+    }
+    // Land on the actual held pose with reduced motion, including on the
+    // first frame. The player can rotate the figure with no automatic spin.
+    if(reduced&&this.settle)for(let i=0;i<8;i++)actor.animate(.1,pose)
+    if(!reduced||this.settle)actor.animate(dt,pose)
+    this.settle=false
+    this.wardrobe?.update(reduced?0:dt,pose)
+    this.dust.visible=!reduced
     this.dust.rotation.y=this.clock*.064
     this.dust.position.y=Math.sin(this.clock*.73)*.21
     this.podium.rotation.y=this.facing*.4
     camera.fov=32
     const height=this.fitted?Math.max(this.height*.54,this.top*.48):this.height*.48
-    const distance=(this.fitted?Math.max(this.height*(this.slot===1?2.86:3.08),
-      this.radius*4.19,(this.top-height)*4.17+this.radius*.23):this.height*2.68)/ratio
+    // Allow the full sweep of the whiskers and forked tail. Keep that
+    // clearance in the fitting room even when a smaller item is equipped.
+    const margin=this.role==='cat'?4.16:this.role==='fish'?3.78:2.68
+    const body=this.height*margin
+    const distance=(this.fitted?Math.max(body,this.height*(this.slot===1?2.86:3.08),
+      this.radius*4.19,(this.top-height)*4.17+this.radius*.23):body)/ratio
     camera.position.set(0,height+.191*distance,distance)
     camera.lookAt(0,height,0)
     camera.setViewOffset(w,h,(.5-center.x)*w,(center.y-.5)*h,w,h)

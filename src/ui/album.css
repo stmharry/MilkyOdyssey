@@ -11,7 +11,14 @@
 #overlay:is([data-page=party],[data-page=gear]) h2{font-size:clamp(24px,5.5vmin,44px)}
 .albumTools,.enlist,.hearts,.portraits{display:flex;align-items:center}
 .albumTools{gap:.63em;justify-content:space-between;padding:.33em .17em .62em}
-.albumTools .round{width:clamp(38px,6vmin,49px);height:clamp(38px,6vmin,49px)}
+.albumTools .round{width:clamp(40px,6vmin,49px);height:clamp(40px,6vmin,49px);flex-shrink:0}
+.albumNumber{white-space:nowrap;margin-left:.68em;font-variant-numeric:tabular-nums}
+@media (max-width:680px) and (orientation:landscape),(max-width:365px){
+  .albumTools>span:first-of-type{text-align:center}
+  .albumNumber{display:block;margin-left:0;font-size:.92em}
+  .hearts i{margin:0}
+  .hearts svg{width:clamp(12px,2.5vw,16px)}
+}
 .hearts i{display:flex;color:#bcd0bd79;margin:0 .065em}
 .hearts .filled{color:#ff8268}
 .hearts .filled svg{fill:currentColor}

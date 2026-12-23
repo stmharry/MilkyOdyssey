@@ -17,7 +17,7 @@ function herbalist(compact:boolean) {
   const point=(name:string)=>bone(name).getWorldPosition(new Vector3())
   const geometry=mesh.geometry
   const {start,count}=geometry.drawRange
-  const drawn=new Set(geometry.index!.array.subarray(start,start+count))
+  const drawn=new Set<number>(geometry.index!.array.subarray(start,start+count))
   const carry:[number,number][]=geometry.userData.carry
   const bare:number[]=[],props:number[]=[]
   for(const i of drawn){

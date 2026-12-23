@@ -29,16 +29,20 @@ test('village saves grant previously unavailable companions and preserve the sel
 test('every recruit has a rig that can double as leader or support',()=>{
   for(const id of roles){
     const actor=createActor(id)
-    let bones=0
+    const bones=new Set<string>()
     for(const pose of [{speed:6},{punch:-1},{roll:.66},{air:1},{swing:1},{mouth:.78}]){
       actor.animate(.13,pose)
       actor.root.updateMatrixWorld(true)
       actor.root.traverse(o=>{
-        if(o.type==='Bone')bones++
+        if(o.type==='Bone')bones.add(o.uuid)
         assert.ok(o.matrixWorld.elements.every(Number.isFinite),id+' '+o.name)
       })
     }
-    assert.ok(bones>=30,id)
+    // Count each joint once across the six poses. The egg has one
+    // visible body, two fixed facial landmarks and an empty weapon grip.
+    if(id==='egg')assert.equal(bones.size,4)
+    else assert.ok(bones.size>=5,id)
+    assert.ok(actor.root.getObjectByName('body')??actor.root.getObjectByName('chest'),id)
     disposeTree(actor.root)
   }
 })

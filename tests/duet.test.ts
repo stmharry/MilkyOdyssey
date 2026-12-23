@@ -41,12 +41,23 @@ test('the striker leaves the bite, bounces once and never replays on a held page
   const bell=actor['bell']
   const at=bell.position.clone()
   assert.ok(at.y>1.3&&bell.visible)
+  assert.ok(actor['mouth']().distanceTo(at)<.001)
+  const token=bell.getObjectByName('鐘牌') as T.Mesh
+  assert.ok(token&&token.parent===bell)
+  let lowest=Infinity
   step(release,0)
   assert.ok(bell.position.distanceTo(at)<.001)
   const heights:number[]=[]
   for(let n=1;n<141;n++){
     step(release,n/60);heights.push(bell.position.y)
+    token.updateWorldMatrix(true,false)
+    const rest=new T.Vector3(),tag=token.geometry.attributes.position
+    for(let k=0;k<tag.count;k++){
+      rest.fromBufferAttribute(tag,k).applyMatrix4(token.matrixWorld)
+      lowest=Math.min(lowest,rest.y-actor['court'].position.y)
+    }
   }
+  assert.ok(lowest>.034&&lowest<.079,'Tag lands on the stone '+lowest)
   const bottom=heights.at(-1)!
   assert.ok(Math.min(...heights)>=bottom-.0001)
   bell.updateMatrix()
@@ -60,37 +71,37 @@ test('the striker leaves the bite, bounces once and never replays on a held page
   }
   for(const y of contacts)assert.ok(y>=.041&&y<=.068,'Rest on the dais '+y)
   assert.ok(heights[31]>bottom+.025&&heights[47]===bottom)
-  for(const tag of ['collar','reverse'] as const){
+  for(const tag of ['plate','reverse'] as const){
     const read=beat(tag)
     for(let n=0;n<85;n++)step(read,n/60)
     assert.ok(!bell.visible&&actor['tag'].visible&&!actor['partner'].root.visible)
     const outward=new T.Vector3(0,0,1).applyQuaternion(actor['tag'].quaternion)
-    assert.equal(outward.z>0,tag==='collar')
+    assert.equal(outward.z>0,tag==='plate')
   }
   assert.deepEqual(sounds,['clapper','clasp','clasp'])
   cleanup()
 })
 
-test('three sniffs settle the muzzle into the near hand at both playback rates',()=>{
+test('three whole-body chuckles settle the chin into the near hand at both playback rates',()=>{
   for(const rate of [30,60]){
     const {actor,step,sounds,cleanup}=set(Reunion)
-    const head=actor['head'],hand=actor['frog'].limbs[1].hand
+    const head=actor['head'],body=actor['body'],hand=actor['frog'].limbs[1].hand
     const line=beat('kneel')
     let dips=0,last=0
     for(let n=0;n<rate*5;n++){
       const t=n/rate
       step(line,t,1/rate)
-      const pitch=head.rotation.x
-      if(pitch>.16&&last<=.16&&t<1.27)dips++
+      const pitch=body.position.y
+      if(pitch>.807&&last<=.807&&t<1.27)dips++
       last=pitch
       if(t<1.78)continue
-      const nose=head.localToWorld(new T.Vector3(0,.34,.866))
+      const chin=head.localToWorld(new T.Vector3(0,-.04,.411))
       const pad=hand.localToWorld(new T.Vector3(0,-.082,0))
-      const separation=pad.distanceTo(nose)
-      assert.ok(separation>.045&&separation<.134,'Nose to palm '+separation)
+      const separation=pad.distanceTo(chin)
+      assert.ok(chin.y>pad.y&&separation>.034&&separation<.123,'Chin to palm '+separation)
     }
     assert.equal(dips,3)
-    assert.deepEqual(sounds,['sniff','sniff','sniff'])
+    assert.deepEqual(sounds,['chuckle','chuckle','chuckle'])
     assert.equal(actor['leash'].root.visible,false)
     cleanup()
   }
@@ -121,29 +132,36 @@ test('skipping ahead preserves the decision, and both ends of the lead follow li
   cleanup()
 })
 
-test('the scarf and the stream have different gestures and a stable reduced-motion camera',()=>{
-  const {actor,step,c,cleanup}=set(Morning,-1.44,16.52)
-  const wrist=actor['partner'].root.getObjectByName('hand.-1')!
-  const sample=(action:Line)=>{
-    step(action,.1,1/60,true)
-    const eye=c.matrixWorld.clone()
-    for(let n=0;n<75;n++)step(action,.1+n/30,1/30,true)
-    assert.deepEqual(eye.elements,c.matrixWorld.elements)
-    return wrist.getWorldPosition(new T.Vector3())
+test('the pillow and tap punchlines hold one stare, then rock once at 30 and 60 Hz',()=>{
+  for(const rate of [30,60])for(const tag of ['stream','pillow'] as const){
+    const {actor,step,c,cleanup}=set(Morning,-1.44,16.52)
+    const egg=actor['partner'].root,body=egg.getObjectByName('body')!
+    const speech={...beat(tag),who:'奶蛋',actor:'egg'} as const
+    const eyes=[-1,1].map(s=>egg.getObjectByName('blink.'+s)!)
+    const hold=eyes.map(e=>e.position.clone())
+    let peaks=0,prior=0,peak=0
+    for(let i=0;i<rate*4;i++){
+      const t=i/rate
+      step(speech,t,1/rate)
+      const tilt=body.rotation.z
+      if(t<.69||t>1.44)assert.equal(tilt,0)
+      if(prior===0&&tilt>0)peaks++
+      prior=tilt
+      peak=Math.max(peak,tilt)
+      eyes.forEach((eye,j)=>{
+        assert.deepEqual(eye.position,hold[j])
+        assert.deepEqual(eye.scale.toArray(),[1,1,1])
+      })
+    }
+    assert.equal(peaks,1)
+    assert.ok(peak>.018&&peak<.029)
+    step(speech,0,1/rate,true)
+    const view=c.matrixWorld.clone()
+    for(let i=1;i<rate*2;i++){
+      step(speech,i/rate,1/rate,true)
+      assert.equal(body.rotation.z,0)
+      assert.deepEqual(c.matrixWorld.elements,view.elements)
+    }
+    cleanup()
   }
-  const shell=actor['partner'].root.getObjectByName('body')!
-  const scarf=sample(beat('scarf'))
-  const local=shell.worldToLocal(scarf.clone())
-  const radius=Math.hypot(local.x,local.z)
-  assert.ok(radius>.623&&radius<.649&&local.y>.197&&local.y<.292)
-  assert.ok(Math.abs(wrist.rotation.y+1.17)<.0001)
-  const stream=sample(beat('stream'))
-  assert.equal(wrist.rotation.y,0)
-  assert.ok(scarf.distanceTo(stream)>.25)
-  const speech=beat('scarf')
-  for(let i=0;i<330;i++)step(speech,i/60)
-  assert.ok(Math.abs(wrist.rotation.y+1.17)<.0001)
-  step(beat('stream'),0)
-  assert.equal(wrist.rotation.y,0)
-  cleanup()
 })

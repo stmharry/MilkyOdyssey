@@ -4,7 +4,7 @@ import type { Note } from './synth.ts'
 
 export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
-  'clapper'|'clasp'|'sniff'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
+  'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
 
 // The bright partials die first, leaving a warmer bronze tail.
@@ -83,9 +83,11 @@ export function effect(cue: Cue, note: Note) {
       note('silk',2210,.133,.077,{attack:.003,end:1631})
       bell(note,1152,.037,.123,.418)
       break
-    case 'sniff':
-      note('noise',983,.157,.131,{attack:.069,end:3194,slide:.112,q:1.18})
-      note('noise',2842,.062,.041,{delay:.067,end:1759})
+    case 'chuckle':
+      // A short breath, an absurdly human open vowel, and a low catch.
+      note('noise',1518,.078,.101,{attack:.014,end:734,q:1.35})
+      note('vowel',219,.166,.178,{delay:.023,attack:.018,end:128,slide:.116})
+      note('skin',128,.106,.071,{delay:.104,end:78})
       break
     case 'windArc':
       // Air brightens at the crest, then crosses the falling rasp of the blade.

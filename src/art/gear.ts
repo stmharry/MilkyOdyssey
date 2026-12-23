@@ -28,9 +28,9 @@ const paw:[string,Point]=['hand.-1',[-.147,.086,.074]]
 const fits:Record<Role,Fit>={
   frog:hero,
   powder:{...hero,neck:[.354,.39,.352,.044],crown:[0,.49,.11],hook:[-.28,.25,-.456]},
-  // Leave the rescue badge and the two scarf ends on the left exposed.
-  egg:{neck:[.291,.565,.563],crown:[0,1.067,0],hook:[.304,.256,-.607],size:.8,hat:.76},
-  dog:{neck:[.592,.521,.491,.055],crown:[0,.8,.123],hook:[-.558,.389,-.372],size:.83,hat:.87,ears:'floppy',socket:paw},
+  // Optional outfits sit on the slope, below the little mouth.
+  egg:{neck:[.386,.695,.695],crown:[0,1.095,0],hook:[-.342,.32,-.636],size:.8,hat:.68},
+  dog:{neck:[.369,.455,.914,.011],crown:[0,.796,.032],hook:[-.397,.283,-.699],size:.83,hat:.6,ears:'floppy',socket:paw},
   rooster:{neck:[.642,.451,.494],crown:[0,.838,.116],hook:[-.432,.399,-.458],size:.9,hat:.95,
     socket:['wing.-1',[-.323,-.377,.198]]},
   fish:{neck:[.162,.508,.68,-.09],crown:[0,1.104,-.061],hook:[-.411,.339,-.68],size:.88,hat:1,
@@ -95,7 +95,7 @@ export class Wardrobe {
 
   constructor(actor:Actor,role:Role) {
     const joint=(name:string)=>actor.root.getObjectByName(name)
-    this.tumbles=role!=='dog'&&role!=='cat'&&role!=='fish'
+    this.tumbles=role!=='egg'&&role!=='dog'&&role!=='cat'&&role!=='fish'
     this.fit=fits[role]
     this.body=joint('chest')??joint('body')!
     this.head=joint('head')??this.body

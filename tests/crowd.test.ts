@@ -10,7 +10,7 @@ import {village} from '../src/world/valley.ts'
 // Isolate living foreground from any accidental lift due to a cottage wall.
 // All hosts face their approaching visitor. Include the tallest vertex of
 // the real rig, since the eye line omits ears, combs, and headpieces.
-const open={clearLength(_p:T.Vector3,_d:T.Vector3,length:number){return length}} as Collision
+const open={land:{floor:()=>-100},clearLength(_p:T.Vector3,_d:T.Vector3,length:number){return length}} as unknown as Collision
 const pos=(x:number,z:number)=>new T.Vector3(x,village.floor(x,z),z)
 test('a resumed camera clears nearby villagers, including the rooster on the uphill side of the new instrument',()=>{
   const mistakes:string[]=[]

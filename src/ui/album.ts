@@ -29,7 +29,7 @@ export class Album {
     this.useStudio().show(role)
     g.audio.voice(role)
     g.ui.panel('party',names[role],trait.epithet,`
-      <div class="albumTools">${n>1?turn(false):''}<span>${mark}　${i+1} / ${n}</span>${bond}${n>1?turn(true):''}</div>
+      <div class="albumTools">${n>1?turn(false):''}<span>${mark}<span class="albumNumber">${i+1} / ${n}</span></span>${bond}${n>1?turn(true):''}</div>
       <div class="enlist">${action('lead','設為領隊','目前領隊')}${action('partner','邀請同行','正在同行')}</div>
       <article class="entry"><h3>${icon('skill')} ${trait.skill}</h3>
         <p>${trait.use}</p><p class="bio">${trait.about}</p>

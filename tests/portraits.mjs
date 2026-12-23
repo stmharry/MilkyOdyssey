@@ -14,12 +14,12 @@ try{
   page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.warn(e.text().slice(0,360))}})
   const root=process.env.DEV_URL||'http://localhost:5182/MilkyOdyssey/'
   await page.goto(root+'licenses/surfaces.txt')
-  const roles=await page.evaluate(async ({root,clean})=>{
+  const roles=await page.evaluate(async ({root,clean,compact})=>{
     const mod=await import(root+'tests/studio.ts')
-    window.sheet=mod.studio(clean)
+    window.sheet=mod.studio(clean,compact)
     window.specimen=mod.studyCamera()
     return mod.roles
-  },{root,clean:process.env.CLEAN==='1'})
+  },{root,clean:process.env.CLEAN==='1',compact:process.env.COMPACT==='1'})
   const pick=process.argv.slice(2), all=[]
   for(const role of pick.length?pick:roles){
     assert.ok(roles.includes(role))
@@ -31,7 +31,7 @@ try{
     all.push(stats)
     if(['frog','powder'].includes(role)){
       for(const view of ['match','front','profile','back',...(role==='frog'?['think']:[])]){
-        const raw=await page.evaluate(({role,view})=>specimen(role,view),{role,view})
+        const raw=await page.evaluate(({role,view,compact})=>specimen(role,view,compact),{role,view,compact:process.env.COMPACT==='1'})
         writeFileSync(resolve(dir,role+'-'+view+'.png'),Buffer.from(raw,'base64'))
       }
     }

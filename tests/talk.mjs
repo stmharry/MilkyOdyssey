@@ -37,15 +37,15 @@ await withGame(async(page,shot,context)=>{
       g.village.animate(g.elapsed,1)
     }
     // Project the crown, eyes, and the speaking edge of the mouth. The
-    // hound's muzzle is well forward of the root, even at rest.
+    // hound’s chin is well forward of the root, even at rest.
     window.measure=()=>{
       const root=d.stage?(d.current.actor==='frog'?d.stage.frog.root:d.stage.partner.root):
         d.current.actor==='frog'&&d.current.shot!=='summit'?g.hero.root:d.focus
       const role=d.current.actor
       const marks={
-        egg:[[1.64,0],[1.18,.46],[.98,.53]],
+        egg:[[1.62,0],[1.31,.49],[1.15,.62]],
         frog:[[2.3,.21],[2.115,.38],[1.92,.445]],
-        dog:[[2.10,.115],[1.73,.56],[1.33,.75]],
+        dog:[[2.134,.486],[1.76,.847],[1.233,.932]],
       }
       const point=([y,z])=>{
         const player=role==='frog'&&!d.stage

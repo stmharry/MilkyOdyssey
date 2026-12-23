@@ -22,7 +22,7 @@ export interface Line {
   say:string
   actor?:Role
   shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'|'release'
-  beat?:'scarf'|'stream'|'striker'|'collar'|'kneel'|'leash'|'reverse'
+  beat?:'pillow'|'stream'|'striker'|'plate'|'kneel'|'leash'|'reverse'
   choices?:Choice[]
   // World-space establishing shot, eye, target and vertical field of view.
   view?:[number,number,number,number,number,number,number]

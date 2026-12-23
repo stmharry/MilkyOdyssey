@@ -9,9 +9,9 @@ export const createActor=(role:Role):Actor=>role==='frog'||role==='powder'?new H
 // Composition marks from each rig's standing pose, in metres above the
 // terrain. Keep combs, bottle necks and ears below the top letterbox bar.
 const eyes:Record<Role,number>={
-  frog:1.62,egg:1.16,dog:1.51,rooster:1.69,fish:1.39,sigma:1.82,
-  trickster:1.36,veil:1.54,mouse:1.37,little:1.1,bean:1.13,powder:1.59,
-  cat:1.48,rabbit:1.73,soy:1.46,tea:1.53,bottle:1.39,
+  frog:1.62,egg:1.08,dog:1.51,rooster:1.69,fish:1.39,sigma:1.82,
+  trickster:1.294,veil:1.54,mouse:1.275,little:1.1,bean:1.041,powder:1.59,
+  cat:1.112,rabbit:1.73,soy:1.46,tea:1.421,bottle:1.39,
 }
 export const taller=(role:Role)=>eyes[role]
 
@@ -40,7 +40,7 @@ const page=(epithet:string,skill:string,about:string,use:string,remark:string):S
 
 export const souls:Record<Role,Sheet>={
   frog:page('白河守夜人','天墜拳','每天早上負責把大家叫醒。今天例外。','伸縮拳連打後高高躍起，震碎周圍敵人的架勢。','我喜歡最後一個坐下來。這樣就能確認大家都在。'),
-  egg:page('第一個醒來的','朝陽盾','第一份工作是看住早餐。第二份工作是看住你。','召喚護盾吸收攻擊。和奶蛋同行，瀕死時可由牠救起一次。','我一直都在。圍巾的另一頭，是你在抓著。'),
+  egg:page('第一個醒來的','朝陽盾','第一份工作是看住早餐。第二份工作是看住你。','召喚護盾吸收攻擊。和奶蛋同行，瀕死時可由牠救起一次。','我一直都在。你睡得很熟，還翻了一次面。'),
   dog:page('嗅風的信差','追風嗅跡','有一百七十三種叫聲。只有一種意思是汪。','向敵人飛撲破勢。沒有敵人時嗅出埋藏的祕密、晨露與木匣。','汪。　〔這是「我等到你了」的意思。〕'),
   rooster:page('不眠的晨星','長風振翅','牠睡過頭的日子，太陽會晚到八分鐘。','掀起風浪。同行時在空中按住跳躍可以滑翔。','我試過不打鳴。第二天的太陽敲了我家的門。'),
   fish:page('倒游的引路人','潮汐','水流記得的每件事，牠都能逆著讀一遍。','引來冰潮減速。同行時能在深水中潛游。','海很大。但家裡的湯，總是正好裝滿一碗。'),

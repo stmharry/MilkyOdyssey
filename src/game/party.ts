@@ -7,7 +7,7 @@ import { Fusion } from './fusion.ts'
 import { Tracking } from '../art/tracking.ts'
 import type { Actor } from '../art/contracts.ts'
 import type { Adventure } from './adventure.ts'
-import { distance, heading, decay, clamp, turn, mix } from '../engine/math.ts'
+import { distance, heading, decay, clamp, turn, mix, smooth } from '../engine/math.ts'
 import { befriend, bondLevel, chooseRole, createActor, souls } from './souls.ts'
 import { names, type Role } from './roster.ts'
 import { el,action } from '../ui/shell.ts'
@@ -46,6 +46,7 @@ export class Party {
   private last=new T.Vector3()
   private speed=0
   private leap=0
+  private revival=0
   private castTime=0
   private supportPending=0
   private delay=0
@@ -168,11 +169,12 @@ export class Party {
   }
   reset(){
     this.spent=false;this.nearTime=this.delay=this.cooldown=this.supportPending=this.castTime=0
-    this.calm=0;this.fusion.stop();this.place();this.powers.clear()
+    this.calm=this.revival=0;this.fusion.stop();this.place();this.powers.clear()
   }
   rescue(){
     if(!this.has('egg')||this.spent)return false
     this.spent=true
+    this.revival=1.8
     const g=this.g,f=g.fight
     f.health=Math.ceil(f.maxHP*(.32+.037*bondLevel(this.state,'egg')))
     f.flinch=f.red=0;f.immune=2.14;f.shield=2.9
@@ -182,6 +184,13 @@ export class Party {
     g.effects.burst('revive',g.motor.position,g.motor.facing,1.5)
     this.gain(2,'egg')
     return true
+  }
+  // Even during the rescue the face is immobile. Wait until the first
+  // burst has cleared before giving the body one tiny, late lean.
+  get rescueLean(){
+    if(!this.revival||this.state.settings.reduced)return 0
+    const age=1.8-this.revival
+    return smooth(.756,.957,age)-smooth(1.017,1.426,age)
   }
   private findTrace(){
     const g=this.g
@@ -325,7 +334,7 @@ export class Party {
   }
   step(dt:number){
     const g=this.g
-    for(const k of ['cooldown','supportPending','castTime','trailTime','leap'] as const)this[k]=Math.max(0,this[k]-dt)
+    for(const k of ['cooldown','supportPending','castTime','trailTime','leap','revival'] as const)this[k]=Math.max(0,this[k]-dt)
     if(this.trace&&(this.trailTime<=0||this.state.found.includes(this.trace.id))){
       this.trace=undefined;g.village.refresh()
     }
@@ -421,14 +430,15 @@ export class Party {
       else if(depth>-.06)c.root.visible=false
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
-    const yaw=this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const hold=this.buddyId==='egg'&&this.revival>0&&this.speed<.92&&!this.fusion.active
+    const yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     if(this.powers.climb)this.shadow.visible=false
     this.shadow.scale.setScalar(.74)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
     c.detail?.(!this.fusion.active&&position.distanceToSquared(g.display.camera.position)>(8+g.display.quality*3.8)**2)
-    c.animate(dt,{climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
+    c.animate(dt,hold?{glance:this.rescueLean}:{climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
   }
   animate(dt:number){
     const g=this.g,playing=g.ui.mode==='playing'

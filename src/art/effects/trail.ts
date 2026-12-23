@@ -111,9 +111,12 @@ export class StrikeTrail {
         this.anchor.copy(style.tip)
         this.ink.setHex(style.color)
       }else if(!weapon){
-        this.socket=wrist(root,side)
+        const egg=root.name==='奶蛋'
+        this.socket=egg?root.getObjectByName('body'):wrist(root,side)
         // The paddle pivots at the shoulder. Use the same grip as Wardrobe.
-        if(this.socket?.name.startsWith('paddle.'))this.anchor.set(.307*side,-.284,.109)
+        // The egg shoulder-checks each side without growing temporary arms.
+        if(egg)this.anchor.set(.297*side,.324,.65)
+        else if(this.socket?.name.startsWith('paddle.'))this.anchor.set(.307*side,-.284,.109)
         else this.anchor.set(0,0,0)
         this.ink.setHex('pink' in actor&&actor.pink?0xff729e:0xffbe38)
       }

@@ -71,14 +71,14 @@ test('all rigs carry gear on live sockets, above the floor, within six meshes an
   }
 })
 
-test('hero faces, egg shield and dog ears stay clear, with charms visible from behind',()=>{
+test('hero faces, egg smile and dog ears stay clear, with charms visible from behind',()=>{
   const v=new T.Vector3()
   const rear=new T.Vector3(0,.24,-1).normalize()
   const ray=new T.Raycaster()
   for(const role of ['frog','powder','egg','dog','cat'] as const) {
     const actor=make(role), {root}=actor, gear=new Wardrobe(actor,role)
     const joint=(name:string)=>root.getObjectByName(name)!
-    const eyes=actor instanceof Hero?actor.eyes:[joint('blink.-1'),joint('blink.1')]
+    const eyes=actor instanceof Hero?actor.eyes:role==='dog'?[]:[joint('blink.-1'),joint('blink.1')]
     for(const kit of kits) {
       const [weapon,charm,outfit]=kit
       gear.equip(...kit)
@@ -96,7 +96,8 @@ test('hero faces, egg shield and dog ears stay clear, with charms visible from b
       for(const p of samples) {
         pose(actor,gear,p,.75)
         const label=role+' '+kit+' '+JSON.stringify(p)
-        const centers=eyes.map(o=>o.getWorldPosition(new T.Vector3()))
+        const centers=role==='dog'?[-1,1].map(side=>joint('bite').localToWorld(new T.Vector3(.212*side,.329,-.1))):
+          eyes.map(o=>o.getWorldPosition(new T.Vector3()))
         if(hat) {
           const seat=hat.getWorldPosition(v)
           const rise=seat.y-Math.max(...centers.map(e=>e.y))
@@ -120,7 +121,17 @@ test('hero faces, egg shield and dog ears stay clear, with charms visible from b
         if(role==='egg') {
           const hand=joint('hand.-1').getWorldPosition(v)
           assert.ok(hand.distanceTo(prop.getWorldPosition(new T.Vector3()))<.08,label)
-          assert.ok(hand.distanceTo(joint('shield').getWorldPosition(new T.Vector3()))>1,label)
+          assert.equal(joint('shield'),undefined)
+          const lip=joint('body').localToWorld(new T.Vector3(0,.687,.619))
+          ray.set(lip.addScaledVector(forward,3),forward.clone().negate())
+          const edge=ray.intersectObjects(pieces(root))[0]
+          assert.ok(!edge||edge.distance>3,label+' smile under gear')
+        }
+        if(role==='dog'){
+          const bite=joint('bite').getWorldPosition(new T.Vector3())
+          ray.set(bite.addScaledVector(forward,3),forward.clone().negate())
+          const edge=ray.intersectObjects(pieces(root))[0]
+          assert.ok(!edge||edge.distance>3,label+' laugh hidden under gear')
         }
         if(role==='dog'&&hat) for(const side of [-1,1]) {
           const ear=joint('ear.'+side).getWorldPosition(v)

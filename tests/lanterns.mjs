@@ -4,6 +4,7 @@ import {strict as assert} from 'node:assert'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
+const tiny=!!process.env.TINY
 const folder=process.env.CHECKPOINTS
 const key='milky-odyssey:journey'
 const save=folder?JSON.parse(readFileSync(join(folder,'after-home.json'),'utf8')):{
@@ -13,6 +14,7 @@ const save=folder?JSON.parse(readFileSync(join(folder,'after-home.json'),'utf8')
   found:['boss0','monster0/0','monster0/1','monster0/2'],houses:[0,1,0],
 }
 assert.ok(save.flags.includes('r6/meal')&&save.party.length===17)
+if(tiny)save.settings={...save.settings,largeText:true,reduced:true}
 const route=[
   ['sigma'],['bottle'],['fish',[10,18]],['egg'],['dog'],['little'],['bean'],['rooster'],
   ['tea',[0,-4]],['cat',[1,-12]],
@@ -21,6 +23,10 @@ const route=[
   ['soy',[-22,-11],[-26,-11]],['powder',[-27.3,-12],[-27.22,-17],[-28.2,-22],[-29.3,-25.32]],
 ]
 await withGame(async(page,shot)=>{
+  if(tiny){
+    const cdp=await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:47,right:47,top:0,bottom:21}})
+  }
   await page.evaluate(controls)
   await page.locator('.begin').tap()
   await page.evaluate(()=>{
@@ -60,6 +66,38 @@ await withGame(async(page,shot)=>{
       if(role==='sigma')v.check(g.director.current.say.includes('五分鐘'),'Missing promise')
     },role)
     if(focus||process.env.PORTRAITS)await shot('talk-'+role)
+    if(process.env.PORTRAITS&&process.env.SHOTS){
+      const bounds=await page.evaluate(role=>{
+        const g=game,c=g.display.camera
+        const resident=g.village.homes.find(n=>n.home.role===role)
+        const body=resident.actor.root,p=body.position.clone()
+        body.updateWorldMatrix(true,true)
+        let high=innerHeight,lip=0
+        body.traverseVisible(o=>{
+          if(!o.isSkinnedMesh)return
+          const geo=o.geometry,{start,count}=geo.drawRange
+          const jaw=o.skeleton.bones.findIndex(b=>b.name==='mouth')
+          const joints=geo.getAttribute('skinIndex'),weight=geo.getAttribute('skinWeight')
+          for(const i of new Set(geo.index.array.subarray(start,start+count))){
+            o.getVertexPosition(i,p).applyMatrix4(o.matrixWorld).project(c)
+            const line=(1-p.y)*.5*innerHeight
+            high=Math.min(high,line)
+            if(jaw>=0)for(let k=0;k<4;k++){
+              if(joints.getComponent(i,k)===jaw&&weight.getComponent(i,k)>.5)lip=Math.max(lip,line)
+            }
+          }
+        })
+        const scene=g.director.box
+        const rim=scene.querySelector('.cinema').clientTop
+        const panel=scene.querySelector('.subtitles').getBoundingClientRect()
+        const eyes=resident.point.root.position.clone()
+        eyes.y+=resident.point.height;eyes.project(c)
+        const y=(1-eyes.y)*innerHeight*.5
+        return [role,Math.floor(high-rim),Math.floor(panel.top-y),lip?Math.floor(panel.top-lip):null]
+      },role)
+      console.log('Headroom, eyes, lower lip',...bounds)
+      assert.ok(bounds[1]>-1&&bounds[2]>5&&(bounds[3]===null||bounds[3]>4),bounds.join(' '))
+    }
     const text=await page.evaluate(()=>{
       for(let n=0;n<3;n++){game.director.next();v.tick(20)}
       return game.director.current.say
@@ -94,4 +132,4 @@ await withGame(async(page,shot)=>{
   },key)
   assert.equal(result.found.filter(k=>k.startsWith('wish/')).length,16)
   if(folder)writeFileSync(join(folder,'after-lamps.json'),JSON.stringify(result))
-},{save})
+},{save,viewport:tiny?{width:568,height:320}:undefined})

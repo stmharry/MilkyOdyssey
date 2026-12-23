@@ -15,7 +15,7 @@ function study(compact=false){
   const carry:[number,number][]=g.userData.carry
   const part=(i:number)=>mesh.skeleton.bones[g.attributes.skinIndex.getX(i)].name
   const gear=(i:number)=>carry.some(([lo,hi])=>i>=lo&&i<hi)
-  const drawn=[...new Set(g.index!.array.subarray(start,start+count))]
+  const drawn=[...new Set<number>(g.index!.array.subarray(start,start+count))]
   const joint=(name:string)=>mesh.skeleton.getBoneByName(name)!
   const world=(name:string)=>joint(name).getWorldPosition(new Vector3())
   const point=(i:number)=>mesh.getVertexPosition(i,new Vector3()).applyMatrix4(mesh.matrixWorld)

@@ -114,6 +114,14 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
           outgoingLight*=1.-.15*(1.-smoothstep(.002,.019,gap));
           outgoingLight=mix(outgoingLight,interior+.032*outgoingLight,line);
         }
+        // Compress direct sun before the display clips the yellow arms and
+        // the pale belly. Share part of the curve across all three channels
+        // to keep the hue of the skin when one channel reaches white first.
+        vec3 bright=max(vec3(0.),outgoingLight-.57);
+        float peak=max(bright.r,max(bright.g,bright.b));
+        float gain=(.57+peak/(1.+2.28*peak))/(.57+peak);
+        vec3 graded=outgoingLight-bright+bright/(1.+2.28*bright);
+        outgoingLight=mix(graded,gain*outgoingLight,.55);
         #include <opaque_fragment>`)
   }
   mat.customProgramCacheKey=()=>pink?'rose-skin':'gold-skin'
@@ -432,7 +440,7 @@ export class Hero {
         thigh.rotation.z+=side*.285*crouch
         calf.rotation.x+=1.694*crouch
         foot.rotation.x-=.834*crouch
-        target.lerp(side===1?V(-.248,.241,.651):V(-.069,-.625,.373),crouch)
+        target.lerp(side===1?V(-.294,.013,.68):V(-.069,-.625,.373),crouch)
         pole.lerp(V(.761*side,-.56,.093),crouch)
       }
       this.reach(k,target,pole,Math.max(strike,charge,slam),hold,crouch)

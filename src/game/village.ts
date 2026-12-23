@@ -6,7 +6,7 @@ import { Morning } from './morning.ts'
 import { Reunion } from './reunion.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
-import { dogArt } from '../art/companions/travelers.ts'
+import { dogArt } from '../art/companions/hound.ts'
 import { addresses,doorstep,familyNotes,lights,unlit,wishes } from './households.ts'
 import { Neighbour } from './neighbours.ts'
 import { names } from './roster.ts'
@@ -39,7 +39,7 @@ export function ringBell(index:number,id:string) {
 const regalia={river:{color:0x378586,name:'河',pitch:.76},leaf:{color:0x6f9147,name:'葉',pitch:1},wind:{color:0xf0af38,name:'風',pitch:1.27}}
 const letters=[
   ['寄給昨天的信','「明天要下雨。門口的傘不用拿進來，有人會來借。」信封上有一個濕濕的爪印。'],
-  ['寄給今天的信','「叫大家起床的事就交給你。」信紙背面畫了個戴圍巾的圓圈。'],
+  ['寄給今天的信','「叫大家起床的事就交給你。」信紙背面畫了個橢圓。上面有兩個綠點。'],
   ['寄給明天的信','「我們一起坐在草坡上。你扔出一根樹枝。這一次我沒有去撿，因為我怕回來的時候，你又不在了。」'],
 ]
 export class Village extends Locality {
@@ -69,7 +69,7 @@ export class Village extends Locality {
     this.watcher.root.rotation.y=.19
     this.watcher.root.scale.setScalar(1.28)
     this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),1.08)
-    this.guest('dog','解開奶狗的項圈',dogArt(),-17,-29,()=>this.meetDog(),1.5)
+    this.guest('dog','接奶狗回家',dogArt(),-17,-29,()=>this.meetDog(),1.5)
     const table=breakfast(this.steam)
     table.rotation.y=.15
     this.point('table','查看早餐',table,16.17,24.12,()=>this.table(),1.24,3.25)
@@ -165,7 +165,7 @@ export class Village extends Locality {
       line('frog','跟誰？'),
       line('egg','本來想跟大家請。大家都不見了。'),
       {...line('egg','所以我把假單放在你枕頭底下。'), choices:[
-        {label:'那你怎麼還在？',reply:[{...line('egg','你睡覺的時候抓著我的圍巾。'),beat:'scarf'},line('egg','我沒敢叫醒你。')]},
+        {label:'那你怎麼還在？',reply:[{...line('egg','你睡著的時候，把我當成了枕頭。'),beat:'pillow'},line('egg','我沒敢叫醒你。')]},
         {label:'先把河關小一點。',reply:[{...line('egg','我試過。關了家裡所有的水龍頭。'),beat:'stream'},line('egg','現在只剩河還沒關。')],onChoose:()=>this.book.mark('faucet')},
       ]},
       line('frog','……山上那個，為什麼跟我一樣？','summit'),
@@ -182,10 +182,10 @@ export class Village extends Locality {
       {...prose('鐘野　｜　歸來','奶狗緊緊咬著鐘擺。剛才聽見的抓撓聲，是牠把鐘往回撥。','far'),beat:'striker'},
       line('dog','汪！'),
       line('frog','別怕。我來接你了。'),
-      {...prose('被咬花的銅牌','項圈上刻了兩行字。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),beat:'collar'},
+      {...prose('被咬花的銅牌','鐘擺下繫著一塊銅牌。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),beat:'plate'},
       line('frog','原來你也在找我。'),
       {...line('dog','汪。'),choices:[
-        {label:'蹲下，讓牠聞一聞',reply:[{...prose('奶狗','牠聞了三次才放心，把鼻尖擱進你的掌心。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
+        {label:'蹲下，伸出手',reply:[{...prose('奶狗','牠一本正經地笑了三聲，把下巴擱進你的掌心。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
         {label:'把狗繩收起來',reply:[{...prose('奶狗','牠把繩子叼回來，纏住你的手腕。這回輪到牠牽你了。'),beat:'leash'}]},
       ]},
       {...prose('銅牌背面','有個人用你的筆跡，刻下早飯的時間。七年後的今天。'),beat:'reverse'},

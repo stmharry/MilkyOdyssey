@@ -6,7 +6,7 @@ import {companionArt} from '../src/art/companions.ts'
 import {MeshBuilder, disposeTree} from '../src/art/mesh.ts'
 import {medallion} from '../src/art/medal.ts'
 
-test('the brass die keeps the same outline on the moving collar and the two-sided insert',()=>{
+test('the brass die keeps the same outline on the bell striker and the two-sided insert',()=>{
   const outline=(close:boolean,scale:number)=>{
     const b=new MeshBuilder()
     const center=new T.Vector3(.1,.8,.3)
@@ -42,9 +42,8 @@ test('a single skin carries distinct finishes, with complete triangles on both s
     assert.equal(coat.normalized,true)
     assert.ok(coat.array instanceof Uint8Array)
     const ranges:[number,number][]=g.userData.carry
-    // The bird has only plumage and anatomy. All the other silhouettes
-    // can be inspected separately from their authored implements.
-    assert.equal(ranges.length>0,id!=='rooster',id)
+    const bare=id==='rooster'||id==='egg'||id==='dog'
+    assert.equal(ranges.length>0,!bare,id)
     const carry=new Uint8Array(coat.count)
     for(const [lo,hi] of ranges){
       assert.ok(hi>lo&&lo>=0&&hi<=carry.length)
@@ -62,8 +61,8 @@ test('a single skin carries distinct finishes, with complete triangles on both s
         roughness.add(coat.getX(a[i]))
         result[carry[a[i]]]++
       }
-      assert.ok(result[0]>400&&result[1]>=(id==='rooster'?0:50),id+' counts '+result)
-      assert.ok(roughness.size>=4,id+' finishes '+roughness.size)
+      assert.ok(result[0]>400&&result[1]>=(bare?0:50),id+' counts '+result)
+      assert.ok(roughness.size>=(id==='egg'?3:4),id+' finishes '+roughness.size)
     }
     disposeTree(rig.root)
   }

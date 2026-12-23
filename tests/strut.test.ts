@@ -32,7 +32,7 @@ test('the crest dwarfs the deadpan face and both pupils and the smile remain exp
     actor.detail!(compact)
     const {start,count}=g.drawRange
     assert.ok(count/3<=(compact?6102:8816))
-    const drawn=new Set(g.index!.array.subarray(start,start+count))
+    const drawn=new Set<number>(g.index!.array.subarray(start,start+count))
     // Work in the turning head's frame and only sample the active LOD.
     function bounds(name:string) {
       const box=new Box3(),p=new Vector3()

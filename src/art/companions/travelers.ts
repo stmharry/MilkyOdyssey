@@ -53,41 +53,6 @@ function smile(r:Rig,y:number,z:number,width:number,tilt=0) {
   r.at(r.head)
 }
 
-/** Shallow inset eyes. The pupil moves within the iris and the outer ring
- * stays sewn to the lid. Local axes follow the slope of the cheek. */
-function brightEye(r:Rig,s:number,role:'mouse'|'rabbit'|'cat',center:Point) {
-  const [x,y,z]=center, cat=role==='cat', mouse=role==='mouse'
-  const width=cat ? .131 : .089, height=cat ? .108 : mouse ? .103 : .12
-  const rim=cat ? 0x99ed9f : mouse ? 0xd9994a : 0xc05a56
-  const top=cat ? 0x319880 : mouse ? 0x552e26 : 0x642834
-  const lid=r.joint('blink.'+s,center)
-  const socket=r.bind!(0,0)[0]
-  const gaze=r.joint('gaze.'+s,center,lid)
-  const pupil=r.bind!(0,0)[0]
-  const start=r.positions.length
-  const slit=cat ? .307 : .69
-  const bands=[[0,0,.042],[slit,.716,.036],[slit+.105,.79,.032],
-    [.89,.856,.021],[1,1,.006],[1.04,1.03,-.057]]
-  r.bind=(_,v)=>[pupil,socket,smooth(.24,.69,v)]
-  r.rings(bands.length-1,16,(v,_,a)=>{
-    const [w,h,d]=bands[Math.round(v*(bands.length-1))]
-    const u=sin(a),up=cos(a)
-    return [x+width*w*u,y+height*h*up*(cat ? 1-.34*u*u : 1),z+d]
-  },(_,py,__,v)=>v<.39||v>.61 ? ink : py>y ? top : rim)
-  r.at(gaze)
-  r.oval([x-.023,y+.035,z+.038],[.021,.023,.008],0xfffdf0,undefined,8)
-  r.coat(start,'glass')
-  r.motion(({t,run,action,talk,air,climb})=>{
-    const blink=1-smooth(.022,.127,Math.abs(t%3.98-2.65))
-    const glance=cat ? Math.tanh(4*sin(2.21*t)) : .55*sin(t*1.7)
-    lid.rotation.set(cat ? -.19 : -.276,s*(cat ? .41 : .449),s*(cat ? .195 : mouse ? -.09 : .054),'YXZ')
-    lid.scale.y=(1-.91*blink)*(1-.14*action-(mouse ? .12*talk : 0))
-    gaze.position.set(-s*.006+.023*glance,climb!==undefined ? .012 : .007*air-.009*run-.01*talk,-.038*blink)
-    if(cat)gaze.scale.x=1+.29*action+.16*cos(2.21*t)
-  })
-  r.at(r.head)
-}
-
 // Rig.arm ends with the wrist bound for the palm. Find the start of
 // that final surface so fur and fabric keep their own finish.
 function mitten(r:Rig,s:number,shoulder:Point,wrist:Point,width:number,cloth:number,fur:number) {

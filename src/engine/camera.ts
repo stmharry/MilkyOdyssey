@@ -51,6 +51,22 @@ export class Chase {
     this.sightlines.set(node,{height,radius,host,moving})
   }
   forget(node:T.Object3D){this.sightlines.delete(node)}
+  // The lens itself can be a metre above the path while a convex bank
+  // hides both legs. Fit a second sightline to the ankle. Keep a deliberate
+  // skyward drag available and leave the requested pitch untouched.
+  private bank(p:T.Vector3,tilt:number,physics:Collision) {
+    if(tilt>=.39||tilt<=-.31||this.zoom<3.4)return 0
+    const sx=Math.sin(this.yaw),sz=Math.cos(this.yaw)
+    const span=Math.min(this.zoom*.81,5.4)
+    const focus=mix(1.32,1.99,smooth(3.28,6.6,this.zoom))
+    let grade=-1
+    for(let r=.74;r<span;r=r*1.52+.113){
+      const ground=physics.land.floor(p.x+sx*r,p.z+sz*r)
+      grade=Math.max(grade,(ground-p.y-.049)/r)
+    }
+    const low=clamp(Math.atan(grade-(focus-.12)/this.zoom),-.31,.39)
+    return Math.max(low-tilt,0)*smooth(-.31,-.042,tilt)
+  }
   private foreground(p:T.Vector3,tilt:number,yaw=this.yaw) {
     let offset=0
     const sx=Math.sin(yaw),sz=Math.cos(yaw)
@@ -86,7 +102,7 @@ export class Chase {
       // A resident's dialogue anchor is at eye level. When the same
       // character walks between the lens and the leader, make room for
       // the full crown, from the rooster's comb to the rabbit's ears.
-      const crown=host?.82:0
+      const crown=host?.948:0
       const y=obj.position.y+height+crown+.21-p.y-.94-.96*depth/Math.max(.4,limit)
       // The well and the stall have overhanging eaves. Lift above the
       // near roof edge while passing them instead of aiming past the post.
@@ -132,7 +148,8 @@ export class Chase {
     this.turning=mix(this.turning,clamp(speed,-3.6,3.6),decay(27,dt))
     const ahead=clamp(this.turning*.323,-1.04,1.04)
     const preferred=lock?clamp(.275+(p.y-lock.y)*.061,.065,.56):this.pitch
-    const shift=Math.max(this.foreground(p,preferred),this.foreground(p,preferred,this.yaw+ahead*.55))
+    const bank=!lock&&hero.grounded&&!hero.diving?this.bank(p,preferred,physics):0
+    const shift=Math.max(bank,this.foreground(p,preferred),this.foreground(p,preferred,this.yaw+ahead*.55))
     this.clearance=this.initialized?mix(this.clearance,shift,decay(shift>this.clearance?13:5,dt)):shift
     // A fast vertical drag can replace the same angle that the camera
     // already added to look over a roof. Never add both offsets in full.

@@ -333,9 +333,11 @@ export class Adventure {
       const surface=footing(land,p.x,p.z,m.wet)
       const landing=contact==='land'||e==='land'
       this.side=-this.side
-      this.audio.footfall(surface,m.speed,landing,this.side)
-      this.tracks.step(land,p,m.facing,this.side,surface,this.party.leadId,landing)
-      if(landing)this.tracks.step(land,p,m.facing,-this.side,surface,this.party.leadId,true)
+      const lead=this.party.leadId
+      const side=lead==='egg'?0:this.side
+      this.audio.footfall(surface,m.speed,landing,side)
+      this.tracks.step(land,p,m.facing,side,surface,lead,landing)
+      if(landing&&side)this.tracks.step(land,p,m.facing,-side,surface,lead,true)
       if(m.wet)this.effects.burst('splash',p,m.facing,landing?.94:.63)
       else{
         const tint=surface==='snow'?0xcfecff:surface==='sand'?0xfac378:surface==='grass'?0xcddd8d:undefined
@@ -461,6 +463,7 @@ export class Adventure {
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
+      if(this.party.leadId==='egg')pose.glance=this.party.rescueLean
       if(m.gliding||m.diving)pose.stance='glide'
       if(this.party.powers.climb){
         pose.climb=this.party.powers.climb.phase;pose.air=1;pose.speed=0
@@ -471,7 +474,7 @@ export class Adventure {
     }
     this.hero.root.visible=!this.director.stage&&!this.director.current?.insert&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
     this.shadow.visible=this.hero.root.visible&&!m.diving&&!this.party.powers.climb
-    if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
+    this.hero.detail?.(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
     const land=this.world.land

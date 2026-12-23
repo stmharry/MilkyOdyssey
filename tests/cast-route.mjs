@@ -17,12 +17,28 @@ save.settings.sound=false
 save.settings.largeText=!!process.env.LARGE
 const out=process.env.SHOTS
 const checks=[]
+const clean=process.env.CLEAN==='1', compact=process.env.COMPACT==='1'
 if(out)mkdirSync(out,{recursive:true})
 await withGame(async(page,shot)=>{
   await page.locator('.begin').tap()
-  await page.evaluate(async()=>{
+  await page.evaluate(async({clean,compact})=>{
     const g=game,h=g.input,m=g.motor,c=g.camera
     await document.fonts.ready
+    // Check the underlying actor on real slopes. Freeze the requested
+    // index range before removing equipment so a distance transition
+    // cannot switch back to indices that are absent from this study.
+    if(clean){
+      const {undress}=await import(location.pathname+'tests/studio.ts')
+      document.querySelector('#ui').style.visibility='hidden'
+      g.effects.root.visible=false
+      g.trail.clear();g.trail.update=()=>{}
+      window.baseCast=role=>{
+        const actor=g.party.lead
+        actor.detail?.(compact)
+        actor.root.traverse(o=>{if(o.isSkinnedMesh)undress(role,o)})
+        actor.detail=()=>{}
+      }
+    }
     // Sample both the motor and the animation clock at each step. The
     // expensive rendered frames are requested separately by the test.
     window.runFor=(frames,dx=0,dz=0,yaw=0,zoom=0)=>{
@@ -62,7 +78,7 @@ await withGame(async(page,shot)=>{
         bones:mesh.skeleton.bones.length,triangles:Math.min(geo.index.count,count)/3}
     }
     runFor(54)
-  })
+  },{clean,compact})
   for(const role of roles){
     const frames=[]
     const capture=async label=>{
@@ -81,6 +97,7 @@ await withGame(async(page,shot)=>{
       g.camera.zoom=7.36
       g.motor.reset(g.world.land.spawn)
       g.party.select('lead',role)
+      window.baseCast?.(role)
       if(role!=='egg')g.party.select('partner','egg')
       else g.party.select('partner','frog')
       g.party.reset()

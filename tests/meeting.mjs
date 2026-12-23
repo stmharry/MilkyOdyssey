@@ -33,7 +33,7 @@ try{
   await tap('#interact button')
   const lines=[
     ['far','你醒得比平常晚'],['egg','我替你請了假'],['reply','跟誰'],['silence','都不見了'],
-    ['choice','所以我把假單'],[stream?'stream':'scarf',stream?'所有的水龍頭':'我的圍巾'],['rest',stream?'只剩河':'我沒敢'],['ridge','山上那個'],
+    ['choice','所以我把假單'],[stream?'stream':'pillow',stream?'所有的水龍頭':'當成了枕頭'],['rest',stream?'只剩河':'我沒敢'],['ridge','山上那個'],
     ['stranger','你慢了'],['trail','村鐘裡'],
   ]
   for(const [id,sample] of lines){

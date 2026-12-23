@@ -169,9 +169,13 @@ export function timber(surface:'plain'|'paper'|'bridge'='plain',lanterns=false) 
         float glazed=step(.04,c.b-c.r)+smoothstep(.2,.45,c.r-c.g);
         float lamp=step(.966,c.r)*step(.294,c.g)*(1.-smoothstep(.29,.512,c.b));
         float trim=mix(1.7*chalk,timberDetail*.82,wood)*(1.-.8*lamp);
+        // Very close, the scan resolves individual wood pores. Their
+        // contrast and steep normals should not overpower the grain.
+        float nearGrain=(1.-smoothstep(2.1,6.4,vViewPosition.z))*wood;
+        trim*=1.-.43*nearGrain;
         diffuseColor.rgb*=1.+trim;
         diffuseColor.rgb*=.6+.4*smoothstep(-.03,.69,localP.y+chalk*.51);
-        float smallRelief=trim*.0054;
+        float smallRelief=trim*mix(.0054,.00135,nearGrain);
         ${surface==='paper'?paperFragment:surface==='bridge'?`
           // The lanterns are paired at the ends of the bridge. Sample one
           // light pool in its nearest quadrant and shade the rail bases.

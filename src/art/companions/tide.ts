@@ -30,48 +30,6 @@ function plume(r:Rig, from:Point, bend:Point, to:Point, normal:Point,
     clamp(.17*row+.09*cos(2*TAU*u)+smooth(.55,.78,row+.04*sin(TAU*u)))))
 }
 
-/** The pupil moves within a fixed eyelid. A warm lower crescent shows when
- * the bird looks up, a sea-glass rim when the diver turns into a stroke. */
-function eye(r:Rig,s:number,bird:boolean) {
-  const x=s*(bird?.178:.149), y=bird?1.71:1.294, z=bird?.489:.654
-  const start=r.positions.length
-  const lid=r.joint('blink.'+s,[x,y,z])
-  const socket=r.bind!(0,0)[0]
-  const gaze=r.joint('gaze.'+s,[x,y,z],lid)
-  const pupil=r.bind!(0,0)[0]
-  const lens=[
-    [0,.041],[.51,.037],[.6,.033],[.64,.031],[.79,.024],
-    [.83,.021],[.91,.016],[1,.008],[1.04,-.004],[1.09,-.04],
-  ]
-  const iris=wash(bird?0xe18b31:0x57f3d2,bird?0x603022:0x0b425f,y-.071,.097)
-  const rim=bird?0x592331:0x103657
-  const width=bird?.094:.087
-  r.bind=(_,v)=>[pupil,socket,smooth(.34,.75,v)]
-  r.rings(lens.length-1,16,(v,_,a)=>{
-    const [radius,relief]=lens[Math.round(v*(lens.length-1))]
-    const u=radius*sin(a)
-    return [x+width*u,y+.099*(radius*cos(a)-.11*u*u),z+relief]
-  },(px,py,_,v)=>{
-    const i=Math.round(v*(lens.length-1))
-    if(i<=2)return ink
-    if(i<=4)return iris(px,py)
-    return i<7&&py<y+.046?(bird?ivory:0xe2fff3):rim
-  })
-  r.at(gaze)
-  r.oval([x-.021,y+.031,z+.038],[.018,.02,.008],0xfffdf1,undefined,8)
-  r.oval([x+.024,y-.019,z+.039],[.008,.008,.004],ivory,undefined,6)
-  r.coat(start,'glass')
-  r.motion(({t,action,charge,talk,glide})=>{
-    const phase=t%(bird?5.18:4.41)
-    const blink=1-smooth(.027,.145,abs(phase-(bird?2.81:2.39)))
-    const squint=.22*max(action,charge)+.1*talk
-    const look=sin(1.67*t+.56*sin(3*t))
-    lid.rotation.set(bird?-.18:-.215,s*(bird?.47:.49),s*(.04+.16*action),'YXZ')
-    lid.scale.set(1,(1-.94*blink)*(1-squint+(bird?.072:.038)*sin(2.2*t+s*.58)),1-.66*blink)
-    gaze.position.set(-.006*s+.01*look,.006*cos(2*t)+.008*talk-.009*glide,-.012*blink)
-  })
-}
-
 // Blend the stance once per frame before the individual joints read it.
 // A glide can start in mid-flap or end before the feet land.
 function easeGlide(r:Rig) {
@@ -83,20 +41,18 @@ function easeGlide(r:Rig) {
   })
 }
 
-// First let the shared feet plant their soles. In flight draw both ankles
-// behind the body, with a light alternating kick on the swimmer.
-function trailFeet(r:Rig,bird:boolean) {
+// The bird trails its legs behind the breast after lift-off.
+function trailFeet(r:Rig) {
   for(const s of sides) {
     const leg=r.body.parent!.getObjectByName('leg.'+s)!
     const knee=leg.getObjectByName('knee.'+s)!
     const foot=knee.getObjectByName('boot.'+s)!
-    r.motion(({t,glide,air,climb})=>{
-      const tuck=climb===undefined?max(glide,air*(bird?.41:.68)):0
-      const kick=bird?0:.17*s*sin(t*4.12-.95)
-      leg.rotation.x+=(.73+kick-leg.rotation.x)*tuck
-      knee.rotation.x+=((bird?.94:.63)-knee.rotation.x)*tuck
+    r.motion(({glide,air,climb})=>{
+      const tuck=climb===undefined?max(glide,air*.41):0
+      leg.rotation.x+=(.73-leg.rotation.x)*tuck
+      knee.rotation.x+=(.94-knee.rotation.x)*tuck
       foot.rotation.x+=(1.39-foot.rotation.x)*tuck
-      foot.rotation.y=s*((bird?.12:.087)-.29*tuck)
+      foot.rotation.y=s*(.12-.29*tuck)
     })
   }
 }
@@ -312,7 +268,7 @@ export function roosterArt():Actor {
   r.feet(.21,.45,0xdf762a,gold,.124,0,'fin')
   easeGlide(r)
   const cue=ceremony(r)
-  trailFeet(r,true)
+  trailFeet(r)
   r.coat(0,'shell')
   const down=r.positions.length
   breast(r)

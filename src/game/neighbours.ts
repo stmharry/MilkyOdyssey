@@ -38,14 +38,18 @@ export class Neighbour {
     const here=director.focus===root
     const d=root.position.distanceTo(motor.position)
     const reach=11+display.quality*3
-    const stand=this.lamp.root
-    stand.visible=here||(!director.stage&&d<reach+5)
+    const stand=this.lamp.root,camera=display.camera.position
+    const speaking=here&&director.current?.actor===role
+    const lens=heading(root.position,camera)
+    // A flower behind an eye looks like a hat. If the stand overlaps
+    // the portrait, save the reveal for the cut to the wish itself.
+    const overlap=speaking&&Math.abs(stand.position.x*Math.cos(lens))<.84
+    stand.visible=!overlap&&(here||!director.stage&&d<reach+5)
     if(stand.visible){
       if(here&&director.current?.insert)this.lamp.light(true)
       this.lamp.flutter(t+root.position.z)
     }
     const remove=here&&(director.current?.insert||director.current?.actor==='frog'&&d<1.76)
-    const camera=display.camera.position
     const insideLens=!here&&Math.hypot(root.position.x-camera.x,root.position.z-camera.z)<2.47&&camera.y<root.position.y+3.92
     const visible=here?!remove:!insideLens&&!director.stage&&!g.party.has(role)&&d<reach
     if(!visible){
@@ -81,12 +85,18 @@ export class Neighbour {
     const stride=Math.hypot(a.x-lastX,a.z-lastZ)
     if(stride>.00001||here)a.y=g.world.land.floor(root.position.x+a.x,root.position.z+a.z)-root.position.y
     const target=d<7.9?Math.atan2(dx-a.x,dz-a.z):heading(root.position,{x:0,z:5})
-    body.rotation.y=here||enter?target:turn(body.rotation.y,target,decay(5,dt))
+    // Keep the conversation directed just off the lens. Long bodies
+    // stay in profile and let the head turn, a cup or egg turns whole.
+    const cross=speaking?turn(target,lens,1)-target:0
+    const split=role==='dog'||role==='cat'
+    const glance=speaking?cross*(split?.41:0):.122*Math.sin(t*1.2+root.position.z)
+    if(speaking)body.rotation.y=target+cross*(split?.28:role==='tea'?.68:role==='egg'?.77:.49)
+    else body.rotation.y=here||enter?target:turn(body.rotation.y,target,decay(5,dt))
     const scale=here?1:1-smooth(reach-2.6,reach,d)
     body.scale.setScalar(scale)
     this.actor.detail?.(!here&&root.position.distanceToSquared(camera)>(8+display.quality*3.8)**2)
-    this.actor.animate(dt,{mouth:here&&director.current?.actor===role?director.mouth:0,
-      speed:enter||here?0:Math.min(3,stride/Math.max(dt,.001)),look:.122*Math.sin(t*1.2+root.position.z)})
+    this.actor.animate(dt,{mouth:speaking?director.mouth:0,
+      speed:enter||here?0:Math.min(3,stride/Math.max(dt,.001)),look:glance})
     return make
   }
 }

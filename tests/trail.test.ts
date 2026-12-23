@@ -78,7 +78,7 @@ test('one dynamic mesh follows the live grip, including tip offsets and gear swa
   trail.dispose()
 })
 
-test('bare hands switch wrists across a combo, including the powder and companion rigs',()=>{
+test('unarmed blows switch sides at live wrists, fins and the surface of the egg',()=>{
   const trail=new StrikeTrail()
   for(const role of ['frog','powder','egg','rooster','fish'] as const){
     const {actor,frame}=rig(role,'',trail)
@@ -89,7 +89,8 @@ test('bare hands switch wrists across a combo, including the powder and companio
       assert.equal(trail.root.visible,false)
       for(const pulse of [.1,.35,.6,.83,1])frame({punch:side*pulse},blow)
       const tip=role==='fish'?new T.Vector3(.307*side,-.284,.109):new T.Vector3()
-      check(trail,actor.root.getObjectByName(bone+'.'+side)!.localToWorld(tip))
+      if(role==='egg')check(trail,actor.root.getObjectByName('body')!.localToWorld(new T.Vector3(.297*side,.324,.65)))
+      else check(trail,actor.root.getObjectByName(bone+'.'+side)!.localToWorld(tip))
     }
   }
   trail.dispose()

@@ -30,6 +30,16 @@ export function striker(){
   b.oval([-.686,0,0],[.031,.076,.076],gilt)
   const model=b.mesh(brasswork())
   model.name='鐘擺'
+  // The small tag swings freely from the end ring and comes to rest
+  // face up on the stone. Its die also stamps the two-sided insert.
+  const pendant=new MeshBuilder()
+  ring(pendant,[0,-.034,0],.043,.008,clay,[0,PI/2,0],12)
+  medallion(pendant,[0,-.198,0],.462,false)
+  seal(pendant,[0,-.198,.013],.462,false)
+  const charm=pendant.mesh(brasswork())
+  charm.name='鐘牌'
+  charm.position.set(.538,-.04,0)
+  model.add(charm)
   return model
 }
 
@@ -71,7 +81,7 @@ function reverse(b:MeshBuilder){
 
 /** A close-up of the small brass record under the bell. Its back is
  * struck like a clock. Both faces are modeled and catch the same sun. */
-export function collarTag(){
+export function brassTag(){
   const group=new T.Group()
   group.name='銅牌'
   const plate=new MeshBuilder()

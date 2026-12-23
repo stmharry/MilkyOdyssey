@@ -8,7 +8,8 @@ import { disposeTree } from '../src/art/mesh.ts'
 function study(){
   const actor=eggArt(), {root}=actor
   const mesh=root.getObjectByProperty('type','SkinnedMesh') as T.SkinnedMesh
-  const body=root.getObjectByName('body')!
+  const body=root.getObjectByName('body')
+  assert.ok(body instanceof T.Bone)
   function pose(p:Pose,dt=1/60){
     actor.animate(dt,p)
     root.updateMatrixWorld(true)
@@ -60,7 +61,7 @@ test('both detail levels keep the green stare, black pupils and thin smile visib
         const pupil=at(s*.231,1.303), iris=at(s*.163,1.31)
         assert.ok(Math.max(pupil.r,pupil.g,pupil.b)<.01)
         assert.ok(iris.g>iris.r && iris.g>iris.b && iris.g>.1)
-        assert.ok(at(s*.1,1.17).g<.12)
+        assert.ok(at(s*.1,1.166).g<.12)
       }
       assert.ok(at(0,1.158).g<.12)
       assert.ok(at(0,1.135).g>.2 && at(0,1.19).g>.2)

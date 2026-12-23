@@ -5,15 +5,27 @@ import type { Role } from './roster.ts'
 const toRadians=Math.PI/180
 
 // A small stable envelope around the speaking features, measured from the
-// conversation anchor. Z is forward, so a dog's muzzle is closer than its
+// conversation anchor. Z is forward, so a dog’s grin is closer than its
 // forehead. Do not chase a blinking eyelid with the camera.
 type Marks=readonly [crown:number,back:number,chin:number,front:number]
 const portraits:Partial<Record<Role,Marks>>={
   frog:[.703,.225,.01,.42],
-  dog:[.648,.11,-.278,.746],
-  egg:[.573,.016,-.212,.53],
+  dog:[.705,.49,-.329,.948],
+  egg:[.583,.028,-.099,.653],
   little:[.571,.14,-.314,.41],
-  rabbit:[.959,0,-.416,.36],
+  rabbit:[1.079,.08,-.479,.446],
+  // Both lean deep into the foreground when speaking. Protect the low
+  // muzzle and the underside of the cup's grin above large subtitles.
+  cat:[.812,.245,-.643,1.211],
+  bean:[.448,.063,-.405,.69],
+  rooster:[.894,.094,-.383,.615],
+  fish:[.608,.088,-.436,.74],
+  veil:[.839,.187,-.318,.467],
+  mouse:[.81,.11,-.458,.546],
+  trickster:[.731,.135,-.427,.513],
+  sigma:[.667,.089,-.264,.431],
+  tea:[.799,.095,-.729,.817],
+  soy:[.71,.04,-.578,.53],
   powder:[.722,.194,-.262,.436],
 }
 const common:Marks=[.71,.04,-.38,.381]

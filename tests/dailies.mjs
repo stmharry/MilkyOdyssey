@@ -4,13 +4,30 @@ import {build} from 'esbuild'
 import {chromium} from 'playwright'
 import {strict as assert} from 'node:assert'
 import {mkdirSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,relative} from 'node:path'
+import {execFileSync} from 'node:child_process'
 const folder=process.env.SHOTS
 assert.ok(folder,'Set SHOTS to an output directory')
 const requested=process.argv.slice(2)
 assert.ok(requested.length,'Specify one or more role IDs')
 mkdirSync(folder,{recursive:true})
-const script=await build({entryPoints:['tests/studio.ts'],write:false,bundle:true,format:'iife',globalName:'actorStudio',
+// Re-run a local release through the current cameras without switching
+// the checkout, changing the working tree or embedding third-party art.
+const tag=process.env.BASELINE_TAG
+const plugins=[]
+if(tag){
+  assert.match(tag,/^v\d+\.\d+\.\d+$/)
+  const git=args=>execFileSync('git',args,{encoding:'utf8',maxBuffer:2**22})
+  const base=git(['rev-parse','--verify','refs/tags/'+tag+'^{commit}']).trim()
+  plugins.push({name:'prior-cast',setup(builder){
+    builder.onLoad({filter:/[/\\]src[/\\]art[/\\].*\.ts$/},({path})=>{
+      const file=relative(process.cwd(),path).replaceAll('\\','/')
+      if(!file.startsWith('src/art/'))return
+      return {contents:git(['show',base+':'+file]),loader:'ts'}
+    })
+  }})
+}
+const script=await build({plugins,entryPoints:['tests/studio.ts'],write:false,bundle:true,format:'iife',globalName:'actorStudio',
   define:{'import.meta.env.DEV':'true','import.meta.url':'"https://study.invalid/studio/"'},target:'es2022'})
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_BIN||undefined,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--renderer-process-limit=1']})
