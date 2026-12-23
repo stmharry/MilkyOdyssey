@@ -3,6 +3,7 @@ import { releases } from './notes.ts'
 import type { Display } from '../engine/display.ts'
 import type { Settings } from '../game/save.ts'
 import type { Action, Input } from '../engine/input.ts'
+import { standardPad, type PadLabels } from '../engine/prompts.ts'
 import './style.css'
 import './hands.css'
 import { Navigation } from './navigation.ts'
@@ -15,6 +16,12 @@ export const option=(id:string,label:string,im:Icon='diamond',detail='')=>
   `<button class="option" data-do="${id}">${icon(im)}<span>${label}</span>${detail?`<em>${detail}</em>`:icon('arrow')}</button>`
 export const title=(s:string,tag:string)=>`<div class="pageTitle"><small>${tag}</small><h2>${s}</h2></div>`
 const toggle=(s:Settings,id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
+function padGuide(p:PadLabels){
+  return `<h3>${p.name}</h3>
+    <p>左搖桿移動，右搖桿轉動鏡頭。按下左搖桿重設視角，按下右搖桿鎖定。</p>
+    <p>${p.jump} 跳躍，${p.dodge} 翻滾，${p.attack} 或 ${p.strike} 出拳，長按配合右搖桿瞄準。${p.skill} 技能，${p.partner} 同伴支援，${p.fusion} 合鳴，${p.interact} 互動，方向鍵右邀請任務夥伴。</p>
+    <p>${p.map} 地圖，${p.menu} 旅途手札。選單用方向鍵移動，左右調整設定，${p.jump} 確認，${p.dodge} 返回，右搖桿捲動內容。</p>`
+}
 const stamp=`<svg viewBox="0 0 46 54" aria-hidden="true" class="stamp">
 <path fill="#ba422e" d="M3 4L42 1L45 50L1 52Z"/>
 <g fill="none" stroke="#ffecc2" stroke-width="2"><path d="M6 7L39 5L40 46L5 48Z M9 30Q16 17 22 26Q30 17 37 28M9 36Q24 44 37 34 M11 13l3-1 2 5-5 1zM28 13l4-2 2 5-5 1z"/></g>
@@ -32,7 +39,7 @@ export function shell(started:boolean,profile='') {
           </svg><i></i></div>
         <h1 aria-label="奶蛙傳說"><b>奶</b><b>蛙</b><b>傳</b><b>說</b>${stamp}</h1>
         <div class="roman">THE MILKY ODYSSEY</div>
-        <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span>${icon('arrow')}</button>
+        <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span><b id="startKey" hidden></b>${icon('arrow')}</button>
       </div>
       <div class="toolbar">${round('sound','切換聲音','sound')}${round('settings','設定','settings')}${round('fullscreen','全螢幕','expand')}</div>
       ${profile?`<small class="activeCopy">${profile}</small>`:''}
@@ -77,6 +84,51 @@ export class Shell {
       if(!this.navigation.visible)btn.blur()
     })
   }
+  private pad?:PadLabels
+  controller(pad?:PadLabels){
+    if(this.pad===pad)return
+    this.pad=pad
+    this.dom.classList.toggle('hasPad',!!pad)
+    const start=el('startKey')
+    start.hidden=!pad
+    start.textContent=pad?.jump??''
+    const mate=this.dom.querySelector('#mate b')
+    if(mate)mate.textContent=pad?.partner??'R'
+    const shortcuts={jump:'K',dodge:'L',attack:'J',skill:'Q',partner:'R',fusion:'G'}
+    for(const button of this.dom.querySelectorAll<HTMLButtonElement>('#actions [data-action]')){
+      const id=button.dataset.action as keyof typeof shortcuts
+      if(!(id in shortcuts))continue
+      const key=pad?.[id]??shortcuts[id]
+      const title=button.title
+      button.title=title.slice(0,title.lastIndexOf(' · ')+3)+key
+      if(button.ariaLabel===title)button.ariaLabel=button.title
+      const tag=button.querySelector('small')
+      if(tag)tag.textContent=key
+    }
+    const invite=this.dom.querySelector('#objective .keycap')
+    if(invite)invite.textContent=pad?'→':'T'
+    const use=this.dom.querySelector('#interact .keycap')
+    if(use)use.textContent=pad?.interact??'E'
+    for(const [id,shortcut] of Object.entries({
+      lock:pad?'按右搖桿':'F',center:pad?'按左搖桿':'C',map:pad?.map??'M',menu:pad?.menu??'Esc',
+    })){
+      const button=this.dom.querySelector<HTMLButtonElement>(`#hud .toolbar [data-do="${id}"]`)
+      if(!button)continue
+      button.title=button.title.split(' · ')[0]+' · '+shortcut
+      button.setAttribute('aria-label',button.title)
+      if(pad?.name==='Joy-Con'&&(id==='map'||id==='menu'))button.dataset.padKey=shortcut
+      else delete button.dataset.padKey
+    }
+    if(this.page==='controls')el('padGuide').innerHTML=padGuide(pad??standardPad)
+    if(this.page==='menu'||this.page==='settings')this.menuKeys()
+  }
+  private menuKeys(){
+    const note=el('head').querySelector('.pageTitle small')
+    if(!note)return
+    note.querySelector('.padKeys')?.remove()
+    const pad=this.pad
+    if(pad)note.insertAdjacentHTML('beforeend',`<span class="padKeys">　${pad.name} · ${pad.jump} 確認　${pad.dodge} 返回</span>`)
+  }
   syncVolume(sound:boolean) {
     this.dom.querySelector('[data-do=sound]')!.innerHTML=icon(sound?'sound':'muted')
   }
@@ -107,6 +159,7 @@ export class Shell {
     el('overlay').dataset.page=id
     el('overlay').hidden=false
     el('head').innerHTML=title(name,tag)+round(back,'返回',back==='close'?'close':'back')
+    if(id==='menu'||id==='settings')this.menuKeys()
     el('content').innerHTML=html
     el('content').scrollTop=0
     this.navigation.restore(id)
@@ -153,14 +206,14 @@ export class Shell {
       <div class="lineSample"><strong>奶蛋</strong><span>我有等你。早餐沒有。</span></div>`,'settings')
   }
   controls(s:Settings) {
-    this.panel('controls','操作說明','上路之前',`<article>
-      <h3>觸控</h3><p>按住畫面${s.rightStick?'右':'左'}側並滑動來移動。拖曳${s.rightStick?'左':'右'}側空白處環視。按住跳躍或拳頭時，也可以用同一根手指拖曳轉動鏡頭。右上方的羅盤能把鏡頭轉回背後。可在遊戲設定的「觸控與字幕」交換左右手或放大按鈕。</p>
+    this.panel('controls','操作說明','上路之前',`<article><section id="padGuide">${padGuide(this.pad??standardPad)}</section>
+      <div><h3>觸控</h3><p>按住畫面${s.rightStick?'右':'左'}側並滑動來移動。拖曳${s.rightStick?'左':'右'}側空白處環視。按住跳躍或拳頭時，也可以用同一根手指拖曳轉動鏡頭。右上方的羅盤能把鏡頭轉回背後。可在遊戲設定的「觸控與字幕」交換左右手或放大按鈕。</p>
       <p>${icon('jump')} 跳躍，按久一點可以跳得更高。${icon('dodge')} 向移動方向翻滾。${icon('attack')} 出拳。長按蓄力，拖曳瞄準。光環越過刻度時鬆手可打出重拳，集滿再鬆手威力最大。跳起出拳可向地面重擊。</p><p>戰鬥時可鎖定敵人。地面的箭紋表示可以跳過，紫光是第二波攻擊。閃避鍵的光圈轉亮、響起一聲木魚時翻滾，就能使出「瞬隙」，短暫放慢時間。打空敵人生命條下的金條，靠近出拳使出終結技。</p>
       <p>${icon('partner')} 同伴支援。打開旅伴圖鑑，切換領隊與同行夥伴。左上方出現邀約時，點一下就能請那位夥伴同行。一起走路、收集晨露、戰鬥可培養羈絆。</p>
       <p>攻擊命中、格擋、瞬隙會累積默契。支援鍵外圈滿了，在敵人身旁點亮起的 ${icon('fusion')} 使出合鳴技。夥伴不同，招式也會變化。</p>
       <h3>鍵盤與滑鼠</h3><p>WASD 移動，方向鍵或滑鼠拖曳轉動鏡頭，滾輪縮放。按住滑鼠右鍵拖曳，鬆開打出蓄力拳。按 V 鎖定滑鼠，C 重設視角。</p>
       <p>空白鍵跳躍，Shift 翻滾，J 或點擊出拳。Q 技能，R 同伴支援，G 合鳴，T 邀請任務夥伴，F 鎖定，E 互動，M 地圖，Esc 旅途手札。選單中用方向鍵或 Tab 移動，左右鍵調整設定，Page Up、Page Down 捲動內容。</p>
-      <h3>手把</h3><p>左搖桿移動，右搖桿轉動鏡頭。A 跳躍，B 翻滾，X 或 RT 出拳，長按配合右搖桿瞄準。Y 技能，LB 同伴支援，LT 合鳴，右搖桿按下鎖定，RB 互動，按下左搖桿重設視角。行走時按方向鍵右邀請任務夥伴。選單用方向鍵移動，左右調整設定，A 確認，B 返回，右搖桿捲動內容。</p>
+      </div>
       </article>`,this.page==='settings'||this.mode==='title'?'settings':'menu')
   }
   changes() {

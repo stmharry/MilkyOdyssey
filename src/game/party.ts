@@ -170,13 +170,13 @@ export class Party {
     this.place()
     this.button.hidden=this.trophy.hidden=!id
     if(id){
-      this.button.title=names[id]+' · '+souls[id].skill+' · R'
+      this.button.title=names[id]+' · '+souls[id].skill+' · '+(g.input.labels?.partner??'R')
       this.button.ariaLabel=this.button.title
       this.button.dataset.label=names[id]
-      this.trophy.innerHTML=`<b>R</b> ${names[id]}<i></i>`
+      this.trophy.innerHTML=`<b>${g.input.labels?.partner??'R'}</b> ${names[id]}<i></i>`
     }
     const skill=el('actions').querySelector<HTMLElement>('[data-action=skill]')!
-    skill.title=souls[s.lead].skill+' · Q';skill.ariaLabel=skill.title
+    skill.title=souls[s.lead].skill+' · '+(g.input.labels?.skill??'Q');skill.ariaLabel=skill.title
     g.village.refresh();g.status()
   }
   place(){

@@ -47,6 +47,13 @@ export class Finder{
     }
     this.dirty=true
   }
+  private lastHelp=''
+  private help(){
+    const {labels:pad,touch}=this.g.input
+    const controls=this.site?'拖曳鏡頭，把金星移進框內':'拖曳環視，雙指縮放'
+    this.lastHelp=pad?`右搖桿轉動　${pad.partner} / ${pad.interact} 變焦　${pad.jump} 拍照`:touch?controls:'方向鍵轉動　滾輪變焦　空白拍照'
+    return this.lastHelp
+  }
   mount(){
     const {g,site}=this
     this.stop.abort()
@@ -55,8 +62,7 @@ export class Finder{
     this.keys.clear()
     g.ui.screen('paused',g.input)
     const caption=site?site.name:g.place
-    const controls=site?'拖曳鏡頭，把金星移進框內':'拖曳環視，雙指縮放'
-    const help=g.input.gamepad?'右搖桿轉動　LB / RB 變焦　A 拍照':g.input.touch?controls:'方向鍵轉動　滾輪變焦　空白拍照'
+    const help=this.help()
     g.ui.panel('finder',caption,'風景郵局',`
       <div id="glass" aria-label="取景範圍">
         <div class="gridlines"></div>
@@ -138,6 +144,10 @@ export class Finder{
   }
   frame(dt:number){
     const {g}=this,h=g.input,held=(a:string,b:string)=>+(this.keys.has(a)||this.keys.has(b))
+    if(!this.site){
+      const previous=this.lastHelp,help=this.help()
+      if(previous!==help)el('expose').textContent=help
+    }
     const x=held('ArrowRight','KeyD')-held('ArrowLeft','KeyA')
     const y=held('ArrowDown','KeyS')-held('ArrowUp','KeyW')
     const z=held('Equal','NumpadAdd')-held('Minus','NumpadSubtract')

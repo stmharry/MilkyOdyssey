@@ -1,4 +1,5 @@
 import { Haptics } from './haptics.ts'
+import { padLabels, type PadLabels } from './prompts.ts'
 import { clamp } from './math.ts'
 
 const binding:Record<string,Action>={
@@ -28,7 +29,8 @@ export class Input {
   aimed=false
   active=false
   menuKey?:(e:KeyboardEvent)=>void
-  gamepad=false
+  labels?:PadLabels
+  get gamepad(){return !!this.labels}
   rightStick=false
   touch=matchMedia('(pointer:coarse)').matches
   readonly haptics=new Haptics(navigator)
@@ -213,7 +215,7 @@ export class Input {
     let x=key('KeyD')-key('KeyA')+this.thumbX*gain,z=key('KeyS')-key('KeyW')+this.thumbZ*gain
     const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected)
     if(!pad&&this.gamepad)this.haptics.disconnect()
-    this.gamepad=!!pad
+    this.labels=pad?padLabels(pad):undefined
     if(pad){
       const [lx=0,lz=0,rx=0,rz=0]=pad.axes
       const movement=stickScale(lx,lz),look=stickScale(rx,rz)

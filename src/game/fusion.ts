@@ -45,7 +45,7 @@ export class Fusion {
     const team=buddyId?[leadId,buddyId].sort().join('+'):''
     if(team!==this.team){this.team=team;this.charge=0;this.stop()}
     if(buddyId)this.move=moves[together(leadId,buddyId)]
-    this.button.ariaLabel=this.button.title=this.move.title+' · G'
+    this.button.ariaLabel=this.button.title=this.move.title+' · '+(this.party.g.input.labels?.fusion??'G')
     this.render()
   }
   stop(){this.age=-1;this.struck=false;this.requested=0}
@@ -178,7 +178,7 @@ export class Fusion {
       this.ring.classList.toggle('full',level===100)
     }
     if(available){
-      const label=(g.input.gamepad?'LT':'G')+'　'+this.move.title
+      const label=(g.input.labels?.fusion??'G')+'　'+this.move.title
       if(label!==this.badge.textContent)this.badge.textContent=label
     }
   }

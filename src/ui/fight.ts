@@ -109,14 +109,14 @@ export class FightHUD {
       this.call.classList.toggle('threat',inside)
     }
     const armed=!!i.zone
-    const control=g.input.touch?this.roll:this.key
+    const control=g.input.touch&&!g.input.gamepad?this.roll:this.key
     this.key.hidden=!armed||control!==this.key
     this.roll.classList.toggle('warning',armed&&control===this.roll)
     this.roll.classList.toggle('evade',i.ready&&control===this.roll)
     this.direction.hidden=true
     if(!armed||!i.source)return
     if(control===this.key){
-      const label=g.input.gamepad?'B':'Shift'
+      const label=g.input.labels?.dodge??'Shift'
       if(this.key.textContent!==label)this.key.textContent=label
       this.key.classList.toggle('evade',i.ready)
     }
@@ -188,7 +188,7 @@ export class FightHUD {
     }
     punch.classList.toggle('charged',ready||f.canFinish)
     const term=aim?'丟樹枝':'攻擊'
-    if(punch.ariaLabel!==term){punch.ariaLabel=term;punch.title=term+' · J'}
+    if(punch.ariaLabel!==term){punch.ariaLabel=term;punch.title=term+' · '+(f.game.input.labels?.attack??'J')}
     const mode=aim?(full?'遠投':'丟'):f.canFinish?'終結':full?'滿力':ready?'蓄力':''
     if(punch.dataset.remain!==mode)punch.dataset.remain=mode
     this.stack.style.setProperty('--hit',String(clamp(f.red*.78)))
@@ -205,7 +205,9 @@ export class FightHUD {
     while(n<this.tags.length)this.tags[n++].hidden=true
     this.hint.hidden=!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
     if(!this.hint.hidden){
-      const hint=f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
+      const pad=f.game.input.labels
+      const hint=pad?`${pad.attack} 連擊或長按蓄力　空中 ${pad.attack} 重擊　${pad.skill} 天墜拳　按右搖桿鎖定`:
+        f.game.input.touch?'連點出拳　長按放開重拳　跳躍中出拳落地重擊':'J 連擊或長按蓄力　空中 J 重擊　Q 天墜拳　F 鎖定'
       if(this.hint.textContent!==hint)this.hint.textContent=hint
     }
   }

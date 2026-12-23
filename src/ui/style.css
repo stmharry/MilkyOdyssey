@@ -252,3 +252,14 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   #hud #status{max-width:calc(100% - var(--left) - var(--right) - 146px)}
   #status #objective{max-width:100%;line-height:1.38}
 }
+
+#startKey{flex:none;letter-spacing:0;display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;width:1.55em;height:1.55em;font:700 .76em/1 system-ui}
+.hasPad .brand .begin{gap:.82em}
+.hasPad .begin svg{display:none}
+.hasPad .keycap{display:inline-grid}
+.padKeys{letter-spacing:normal;white-space:nowrap;font-family:system-ui,Text,sans-serif}
+#padGuide{display:flow-root}
+#ui:not(.hasPad) [data-page=controls] article{display:flex;flex-direction:column}
+#ui:not(.hasPad) #padGuide{order:1}
+#hud [data-pad-key]{position:relative}
+#hud [data-pad-key]::before{content:attr(data-pad-key);position:absolute;bottom:-.24em;right:-.18em;display:grid;place-items:center;width:1.28em;height:1.28em;border-radius:50%;background:var(--ivory);color:var(--ink);font:700 14px/1 system-ui}

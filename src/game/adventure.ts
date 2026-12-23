@@ -368,7 +368,7 @@ export class Adventure {
     const input=this.input
     let hint=''
     if(this.saveData.settings.guides){
-      if(this.played<7)hint=input.gamepad?'左搖桿移動　右搖桿環視　A 跳躍　B 閃避':
+      if(this.played<7)hint=input.labels?`左搖桿移動　右搖桿環視　${input.labels.jump} 跳躍　${input.labels.dodge} 閃避`:
         input.touch?(input.rightStick?'右側移動　·　左側環視':'左側移動　·　右側環視'):'WASD 移動　拖曳環視　空白鍵跳躍　Shift 閃避　J 出拳'
       else if(this.played<12&&!this.dew.count)hint='沿著金光，尋找晨露。'
       if(this.village.active||this.book.has('met')||this.fight.activeFight)hint=''
@@ -415,6 +415,7 @@ export class Adventure {
     this.last=now
     const h=this.input
     h.frame(dt)
+    this.ui.controller(h.labels)
     if(this.ui.page==='finder'){
       this.photo.frame(dt);h.end();return
     }

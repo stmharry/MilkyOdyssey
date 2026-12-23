@@ -122,7 +122,7 @@ export abstract class Locality {
       this.lastActive=key
       const elmt=el('interact')
       elmt.hidden=!key
-      elmt.innerHTML=this.active?`<button type="button" data-do="interact"><b class="keycap">E</b>${icon('interact')} ${this.active.label}</button>`:''
+      elmt.innerHTML=this.active?`<button type="button" data-do="interact"><b class="keycap">${this.game.input.labels?.interact??'E'}</b>${icon('interact')} ${this.active.label}</button>`:''
     }
   }
   private setupMarker() {

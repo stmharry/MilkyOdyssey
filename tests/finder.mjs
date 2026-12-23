@@ -90,11 +90,18 @@ await withGame(async(page,shot,ctx)=>{
   await page.keyboard.up('ArrowRight')
   const after=await orientation()
   await page.evaluate(()=>{
-    const pad=window.pad={connected:true,mapping:'standard',axes:[0,0,.93,0],buttons:Array.from({length:17},()=>({pressed:false}))}
+    const pad=window.pad={id:'Joy-Con (L/R) Extended Gamepad',connected:true,mapping:'standard',axes:[0,0,.93,0],buttons:Array.from({length:17},()=>({pressed:false}))}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
   })
   await page.waitForFunction(q=>game.display.camera.quaternion.toArray().some((v,i)=>Math.abs(v-q[i])>.02),after)
-  await page.evaluate(()=>{pad.axes.fill(0);pad.buttons[4].pressed=true})
+  const help=pattern=>page.waitForFunction(s=>document.getElementById('expose').textContent.includes(s),pattern)
+  await help('L / R 變焦　A 拍照')
+  await page.evaluate(()=>{pad.axes.fill(0);pad.id='Nintendo Switch Joy-Con (L/R)'})
+  await help('L / R 變焦　B 拍照')
+  await page.evaluate(()=>{pad.connected=false})
+  await help('雙指縮放')
+  await page.evaluate(()=>{pad.connected=true;pad.id='Joy-Con (L/R) Extended Gamepad';pad.buttons[4].pressed=true})
+  await help('L / R 變焦　A 拍照')
   await page.waitForFunction(()=>parseFloat(document.getElementById('focal').innerText)<1)
   await page.evaluate(()=>{pad.buttons[4].pressed=false;pad.buttons[1].pressed=true})
   await page.waitForSelector('[data-page=postbox]')
