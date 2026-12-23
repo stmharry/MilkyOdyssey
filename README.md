@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 白河晨光 · v0.3.1
+## 煙起白河 · v0.3.2
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，再敲響村鐘。
 
@@ -37,5 +37,11 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes.
+
+For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
+
+Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
+
+Open 遊戲設定 after moving to inspect the current drawing resolution, mean frame submission rate and 95th percentile of up to 120 recent render intervals. This diagnostic stays on the device. The game excludes time spent paused.
 
 Browser emulation does not establish hardware frame rates or physical Safari results. The project targets 60 fps with adaptive quality and a 30 fps presentation fallback.

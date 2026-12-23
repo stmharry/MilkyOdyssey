@@ -4,14 +4,19 @@ import { loadSurfaces } from './world/pigment.ts'
 import { el } from './ui/shell.ts'
 
 async function boot() {
-  el('progress').style.width='40%'
-  if(!document.createElement('canvas').getContext('webgl2'))throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
-  await Promise.all([initPhysics(),loadSurfaces()])
-  el('progress').style.width='70%'
+  const meter=el('progress')
+  let prepared=29
+  function advance(n:number){
+    prepared+=n
+    meter.style.width=prepared+'%'
+  }
+  advance(0)
+  if(!window.WebGL2RenderingContext)throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
+  await Promise.all([initPhysics().then(()=>advance(22)),loadSurfaces(()=>advance(6))])
   await new Promise(requestAnimationFrame)
   const game=new Adventure(el<HTMLCanvasElement>('game'))
   if(import.meta.env.DEV)Object.assign(window,{game})
-  el('progress').style.width='100%'
+  advance(19)
   requestAnimationFrame(()=>{
     el('load').style.opacity='0'
     el('load').style.pointerEvents='none'
@@ -25,7 +30,5 @@ async function boot() {
 boot().catch(e=>{
   console.error(e)
   el('loadText').textContent=e instanceof Error&&e.message.startsWith('請')?e.message:'白河暫時起霧，請重新載入。'
-  const retry=document.createElement('button')
-  retry.textContent='重新載入';retry.style.cssText='margin:18px auto;background:#ffe8aa;color:#233d3b;border-radius:20px;padding:.6em 2em'
-  retry.onclick=()=>location.reload();el('loadText').after(retry)
+  el('retry').hidden=false
 })

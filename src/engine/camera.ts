@@ -20,6 +20,8 @@ export class Chase {
   private startFov=0
   private blend=1
   private lead=0
+  private clearance=0
+  private sightlines=new Map<T.Object3D,{height:number,radius:number}>()
   constructor(readonly view:T.PerspectiveCamera){}
   cover(pos:T.Vector3,t:number) {
     const portrait=this.view.aspect<1.05
@@ -38,7 +40,31 @@ export class Chase {
     this.startPos.copy(this.view.position);this.startView.copy(this.view.quaternion)
     this.startFov=this.view.fov;this.blend=0
   }
-  reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=0}
+  reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=0}
+  /** Short props need a line of sight to the waist as well as the focus.
+   * Ease over the prop without changing the player's chosen orbit. */
+  lookPast(node:T.Object3D,height:number,radius:number) {
+    this.sightlines.set(node,{height,radius})
+  }
+  forget(node:T.Object3D){this.sightlines.delete(node)}
+  private foreground(p:T.Vector3,tilt:number) {
+    let offset=0
+    const sx=Math.sin(this.yaw),sz=Math.cos(this.yaw)
+    const limit=this.zoom*Math.cos(tilt)
+    for(const [obj,{height,radius}] of this.sightlines){
+      if(!obj.visible)continue
+      const dx=obj.position.x-p.x,dz=obj.position.z-p.z
+      const depth=dx*sx+dz*sz
+      if(depth<.18||depth>limit+radius)continue
+      const side=Math.abs(dx*sz-dz*sx)
+      if(side>radius+1.07)continue
+      const weight=smooth(.18,.85,depth)*(1-smooth(radius*.55,radius+.94,side))
+      const y=obj.position.y+height+.21-p.y-.94-.96*depth/Math.max(.4,limit)
+      const angle=clamp(Math.atan2(y,Math.max(1.11,depth)),0,.823)
+      offset=Math.max(offset,(angle-tilt)*weight)
+    }
+    return offset
+  }
   orbit(dx:number,dy:number) {
     this.yaw-=dx
     this.pitch=clamp(this.pitch+dy,-.32,1.155)
@@ -52,7 +78,10 @@ export class Chase {
     const p=hero.position
     const d=lock?Math.hypot(p.x-lock.x,p.z-lock.z):0
     if(lock)this.yaw=turn(this.yaw,Math.atan2(p.x-lock.x,p.z-lock.z),decay(7.5,dt))
-    const tilt=lock?clamp(.275+(p.y-lock.y)*.061,.065,.56):this.pitch
+    const preferred=lock?clamp(.275+(p.y-lock.y)*.061,.065,.56):this.pitch
+    const shift=this.foreground(p,preferred)
+    this.clearance=this.initialized?mix(this.clearance,shift,decay(shift>this.clearance?13:5,dt)):shift
+    const tilt=preferred+this.clearance
     const weight=lock?Math.min(.29,1.8/Math.max(d,1)):0
     this.lead=mix(this.lead,!lock&&hero.grounded&&!reduced?clamp(hero.speed*.067,0,.4):0,decay(5,dt))
     this.focus.x=mix(p.x,lock?.x??p.x,weight)-Math.sin(this.yaw)*this.lead

@@ -5,12 +5,14 @@ import { clamp, mix, noise, random, TAU } from '../engine/math.ts'
 import type { Climate } from './sky.ts'
 import type { Land, Wall } from './valley.ts'
 
+import { BlossomFall } from './petalDrift.ts'
 import { Sprays } from './leaves.ts'
 
 export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder) {
   const root = new T.Group(),r=random(land.seed+444)
   const branches=new MeshBuilder(),canopy=new Sprays(),conifers=new Sprays()
   const bark = land.id===4?0x504749:0x614231
+  const blossom=new BlossomFall(land)
   const pineColor=new T.Color(c.low).lerp(new T.Color(c.grass),.23)
   function tree(x:number,z:number,height:number,color:number,lean:number){
     const y=land.ground(x,z),h=height,width=h*.035
@@ -18,6 +20,8 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       reflected.beam([x,y-.34,z],[x+lean*.35,y+h*.6,z],width*1.3,bark,width*.66,5)
       reflected.oval([x+lean*.7,y+.678*h,z],[h*.46,h*.271,h*.413],color,undefined,7)
     }
+    const flowering=color===0xff9eab||color===0xff9789||color===0xffb2ae
+    if(flowering)blossom.under(x,z,h)
     const bends=r(-.45,.45)
     const trunk:Point[]=[
       [x,y-.32,z],[x-.14*lean,y+.129*h,z+bends*.14],
@@ -66,7 +70,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
         if(k===0||k===2)branches.beam(bend,tip,w*.317,tint(bark,.912),.017,4)
         const value=r(.627,1.12)+1.37*((by-y)/h-.56)
         const base=tint(color,Math.max(.37,value))
-        if(color===0xff9eab||color===0xff9789||color===0xffb2ae){
+        if(flowering){
           base.lerp(new T.Color(0xffe8cd),Math.max(0,(by-y)/h-.54)*r(.18,.91))
           base.multiplyScalar(1.13)
         }
@@ -91,7 +95,10 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     const col=pineColor.clone().multiplyScalar(r(.65,1.13)).lerp(new T.Color(0x768736),warm*.72)
     if(land.id===4)col.lerp(new T.Color(0xdefaff),r(.38,.84))
     const a=r(0,TAU)
+    if(far&&land.bank(x,z)<4.74&&Math.abs(land.ground(x,z+.31)-land.ground(x,z-.31))>.56)return
     for(let j=0;j<(far?2:3);j++)conifers.card(x,y+h*.478,z,a+j*Math.PI/(far?2:3),w,h*.526,col,0,a+j*.917,.39)
+    const steep=Math.abs(land.ground(x+.32,z)-land.ground(x-.32,z))+Math.abs(land.ground(x,z+.32)-land.ground(x,z-.32))>.69
+    if(far&&steep)branches.pillar([x,y+h*.09,z],h*.024,h*.014,h*.694,bark,4)
     if(!far){
       branches.pillar([x,y+h*.24,z],h*.031,h*.009,h*.71,bark,6)
       walls.push({x,z,y:y+h*.37,width:h*.079,height:h*.86,depth:h*.079,round:true})
@@ -125,8 +132,36 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     if(land.bank(x,z)<2.1||noise(x*.086,z*.086)<-.42||land.clear(x,z,.7))continue
     pine(x,z,r(2.17,6.76),true)
   }
+  if(land.id===0){
+    const bushes=random(7816)
+    function shrub(x:number,z:number,size:number,flower=false) {
+      const y=land.ground(x,z)
+      if(y<=land.water+.018)return
+      const shade=new T.Color(0x3f6937).lerp(new T.Color(0xb4c24b),bushes(.083,.617))
+      for(let j=0;j<6;j++){
+        const a=j*2.4
+        const d=size*bushes(.18,.62)
+        const ox=x+Math.sin(a)*d,oz=z+Math.cos(a)*d
+        const u=land.ground(ox,oz)
+        const h=size*bushes(.31,.55)
+        const c=flower&&j===4?new T.Color(0xf79876):tint(shade,bushes(.69,1.18))
+        const w=size*bushes(.49,.76)
+        for(const angle of [a,a+1.45])canopy.card(ox,u+.367*h,oz,angle,w,h,c,-h*.395,a,.473)
+      }
+    }
+    for(const [x,z,s] of [[-11.39,18.8,1.26],[-11.8,14.41,.99],[8.6,-4.47,1.23],[10.7,-4.81,.89],
+      [14.05,-5.33,1.48],[13.2,-6.14,.96],[-6.37,-6.4,.83],[-9.3,-5.64,.86],
+      [2.6,-16.63,1.1],[6.7,-16.82,1.28],[-7.1,-14.96,.96],[-3.7,-15.35,.85],
+      [9.91,23.68,1.43],[11.42,24.62,.94],[-6.71,25.29,1.57],[-7.92,24.43,1.07]])shrub(x,z,s,true)
+    for(const wall of walls){
+      if(!wall.round||wall.width<1.3||wall.height>4.34)continue
+      const a=bushes(0,TAU)
+      shrub(wall.x+Math.sin(a)*wall.width*.51,wall.z+Math.cos(a)*wall.width*.51,bushes(.62,1.57))
+    }
+  }
   if(branches.positions.length)root.add(branches.mesh(naturalSurface('bark')))
   if(canopy.vertices.length)root.add(canopy.finish(false,clock))
   if(conifers.vertices.length)root.add(conifers.finish(true,clock))
+  if(land.id===0)root.add(blossom.mesh(clock))
   return root
 }

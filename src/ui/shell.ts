@@ -1,5 +1,6 @@
 import { icon, type Icon } from './icons.ts'
 import { releases } from './notes.ts'
+import type { Display } from '../engine/display.ts'
 import type { Settings } from '../game/save.ts'
 import type { Action, Input } from '../engine/input.ts'
 import './style.css'
@@ -84,12 +85,15 @@ export class Shell {
     el('content').innerHTML=html
     el('content').scrollTop=0
   }
-  settings(s:Settings) {
+  settings(s:Settings,snapshot:ReturnType<Display['snapshot']>) {
     const levels=['自動','省電','平衡','精緻']
+    const {count,fps,p95,width,height,quality}=snapshot
+    const stats=count>=8?`<output class="readout">最近 ${count} 幀　·　${levels[quality+1]} ${width} × ${height}<br>畫面更新 ${fps.toFixed(1)} fps　·　95% 幀間隔 ≤ ${Math.ceil(p95)} ms</output>`:''
     const range=(id:keyof Settings,name:string,cap=1,min=0)=>`<label class="row">${name}<input type="range" data-pref="${id}" min="${min}" max="${cap}" step=".05" value="${s[id]}"></label>`
     const toggle=(id:keyof Settings,name:string)=>`<label class="row">${name}<input type="checkbox" data-pref="${id}" ${s[id]?'checked':''}></label>`
     this.panel('settings','遊戲設定','風與聲',`
       <label class="row">畫面品質<select data-pref="quality">${levels.map((v,i)=>`<option value="${i-1}" ${s.quality===i-1?'selected':''}>${v}</option>`).join('')}</select></label>
+      ${stats}
       ${range('sensitivity','鏡頭靈敏度',2.25,.35)}
       ${toggle('invert','反轉鏡頭垂直方向')}
       ${toggle('reduced','減少鏡頭晃動')}
@@ -113,8 +117,9 @@ export class Shell {
     this.panel('changes','旅途紀錄','奶蛙傳說',`<article>${releases.map(r=>`<h3>v${r.v}　${r.name}</h3><p>${r.desc}</p>`).join('')}
       <p class="dim">這趟旅程免費、無廣告。進度會自動保存在這個瀏覽器。</p></article>`,this.mode==='title'?'close':'menu')
   }
-  toast(message:string,duration=2400) {
+  toast(message:string,duration=2400,pickup=false) {
     const toast=el('toast')
+    toast.classList.toggle('pickup',pickup)
     toast.hidden=false;toast.textContent=message
     clearTimeout(this.toastId)
     this.toastId=window.setTimeout(()=>{toast.hidden=true},duration)

@@ -16,7 +16,7 @@ export function glow(color:number,size:number) {
     fragmentShader:`varying vec2 v;uniform vec3 tone;
       void main(){float r=length(v)*2.;float n=max(0.,1.-r);
       float sparkle=pow(max(0.,1.-abs(v.x*v.y)*108.),4.)*n;
-      gl_FragColor=vec4(tone,n*n*.77+sparkle*.58);}`,
+      gl_FragColor=vec4(tone,n*n*.51+sparkle*.419);}`,
     transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   })
   return new T.Mesh(new T.PlaneGeometry(),m)

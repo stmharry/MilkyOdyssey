@@ -14,7 +14,7 @@ const all=readdirSync('dist',{recursive:true,withFileTypes:true})
   .filter(f=>f.isFile()).map(f=>(f.parentPath+'/'+f.name).replaceAll('\\','/').replace(/^dist\//,'')).sort()
 const hash=createHash('sha256').update(template)
 const materials=new Set(JSON.parse(readFileSync('scripts/materials.json')).map(it=>it.sha256))
-const assets=[], streamed=[]
+const assets=[], integrity=[], streamed=[]
 let total=0, gzip=0
 for(const path of all){
   const file=readFileSync('dist/'+path)
@@ -23,6 +23,7 @@ for(const path of all){
   hash.update(path).update(file)
   if(/^assets\/region-/.test(path)){streamed.push(path);continue}
   assets.push(path)
+  integrity.push('sha256-'+createHash('sha256').update(file).digest('base64'))
   total+=file.length
   gzip+=Math.min(file.length,gzipSync(file).length)
 }
@@ -30,7 +31,8 @@ if(materials.size)throw new Error('Scene texture missing from build')
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
 if(!readFileSync('dist/index.html','utf8').includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
 const id=version+'-'+hash.digest('hex').slice(0,12)
-writeFileSync('dist/sw.js',template.replace('__CACHE__','milky-odyssey@'+id).replace('__ASSETS__',JSON.stringify(assets)))
+writeFileSync('dist/sw.js',template.replace('__CACHE__','milky-odyssey@'+id)
+  .replace('__ASSETS__',JSON.stringify(assets)).replace('__INTEGRITY__',JSON.stringify(integrity)))
 writeFileSync('dist/build.json',JSON.stringify({version,id,assets,streamed,total,gzip}))
 writeFileSync('dist/.nojekyll','')
 console.log('Build',id,'·',assets.length,'initial files ·',total,'raw bytes ·',gzip,'bytes estimated gzip ·',streamed.length,'streamed modules')

@@ -15,7 +15,7 @@ type Surface=keyof typeof sources
 const mean={loam:.406,grass:.518,slate:.431,bark:.425,wood:.135}
 export const pigment={} as Record<Surface,T.Texture>
 let loading:Promise<void>|undefined
-export function loadSurfaces(){
+export function loadSurfaces(ready?:()=>void){
   const loader=new T.TextureLoader()
   return loading??=Promise.all((Object.keys(sources) as Surface[]).map(async k=>{
     let m:T.Texture
@@ -28,7 +28,7 @@ export function loadSurfaces(){
       m=new T.DataTexture(Uint8Array.of(l,l,l,255),1,1)
     }
     m.wrapS=m.wrapT=T.RepeatWrapping;m.needsUpdate=true
-    pigment[k]=m
+    pigment[k]=m;ready?.()
   })).then(()=>undefined)
 }
 
@@ -134,12 +134,12 @@ export function timber() {
   return material
 }
 
-export function naturalSurface(kind:'slate'|'bark') {
+export function naturalSurface(kind:'slate'|'bark'|'paving') {
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   const wood=kind==='bark'
   mat.onBeforeCompile=shader=>{
     coordinates(shader)
-    shader.uniforms.atlas={value:pigment[kind]}
+    shader.uniforms.atlas={value:pigment[wood?'bark':'slate']}
     shader.fragmentShader='uniform sampler2D atlas;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
@@ -154,8 +154,8 @@ export function naturalSurface(kind:'slate'|'bark') {
         float pigment=clamp(1.+surface*${wood?'4.21':'3.24'},.46,1.66);
         vec3 rockTint=diffuseColor.rgb;
         diffuseColor.rgb*=pigment;
-        ${wood?'':`float moss=smoothstep(.67,.89,localN.y-surface*1.12);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.272,.064)*pigment,.67*moss*smoothstep(.04,.117,rockTint.b));`}
+        ${wood?'':`float moss=smoothstep(.684,.989,localN.y-surface*1.12);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.169,.246,.046)*pigment,${kind==='paving'?'.126':'.607'}*moss*smoothstep(.04,.117,rockTint.b));`}
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>

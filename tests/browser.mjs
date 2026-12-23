@@ -65,6 +65,11 @@ try{
   assert.ok(after.at.z<before.at.z-.15)
   assert.ok(Math.abs(after.at.yaw-before.at.yaw)>.015)
   assert.equal(await page.locator('#stick.moving').count(),0)
+  await page.locator('#content [data-do=settings]').tap()
+  const recent=await page.locator('.readout').innerText()
+  assert.match(recent,/fps/)
+  log('Software WebGL submission intervals',recent)
+  await page.locator('#head [data-do=menu]').tap()
   await page.locator('#content [data-do=map]').tap()
   await page.waitForSelector('.cartography')
   // Reload while paused so the saved pose is unambiguously the last checkpoint.

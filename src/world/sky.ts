@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mix, random, smooth } from '../engine/math.ts'
+import { sunShafts } from './shafts.ts'
 import { sunward,ranges,mists } from './skyline.ts'
 
 export interface Climate {
@@ -112,6 +113,7 @@ export class Atmosphere {
   light:T.DirectionalLight
   hemisphere:T.HemisphereLight
   sky:ReturnType<typeof dome>
+  shafts:ReturnType<typeof sunShafts>
   private clocks:T.IUniform<number>[]=[]
   constructor(scene:T.Scene,readonly c:Climate,seed:number,small=false) {
     this.light=new T.DirectionalLight(c.sun,c.intensity)
@@ -124,6 +126,8 @@ export class Atmosphere {
     shadow.mapSize.setScalar(small?1024:2048)
     shadow.radius=1.55;shadow.bias=-.00019;shadow.normalBias=.032;shadow.intensity=.92
     this.sky=dome(c)
+    this.shafts=sunShafts(this.light)
+    this.root.add(this.shafts)
     const relief=ranges(seed,noiseAtlas()),clouds=mists(seed,noiseAtlas())
     this.clocks=[relief.clock,clouds.clock]
     const fill=new T.DirectionalLight(0xfff6de,.91)

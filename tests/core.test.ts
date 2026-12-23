@@ -6,6 +6,7 @@ import { Collision, Motor, initPhysics } from '../src/engine/physics.ts'
 import { Chase } from '../src/engine/camera.ts'
 import { lotWalls, village } from '../src/world/valley.ts'
 import { Journal, migrate, fresh, SAVE_KEY, SCHEMA, NewerSave } from '../src/game/save.ts'
+import { Wake } from '../src/world/river.ts'
 import { Dew } from '../src/game/dew.ts'
 
 const store=()=>{
@@ -99,5 +100,41 @@ test('fixed steps, jump, dodge, bridge, physical cover, and camera sweep',async(
   c.orbit(4,105);assert.ok(c.pitch<1.23)
   const dew=new Dew(new Journal(store()),village)
   assert.equal(dew.items.length,8)
+  p.dispose()
+})
+
+test('footfall waves stay in the stream after the player jumps or stops',()=>{
+  const wake=new Wake(), p=new T.Vector3(15,-.49,6)
+  wake.update(p,true,.016)
+  assert.equal(wake.active.value,1)
+  const one=wake.rings[0]
+  p.x+=1.4
+  wake.update(p,true,.35)
+  assert.ok(one.x<15.2&&one.x>15)
+  assert.ok(wake.rings[1].w>0&&one.w<1)
+  for(let j=0;j<210;j++)wake.update(p,true,.016)
+  assert.equal(wake.active.value,0)
+  wake.update(p,false,.016)
+  wake.update(p,true,.016)
+  assert.equal(wake.active.value,1)
+})
+
+test('camera can ease over the wind bell and settle when turning away',async()=>{
+  await initPhysics()
+  const p=new Collision(village,village.lots.flatMap(lotWalls))
+  const hero=new Motor(p,()=>{})
+  hero.reset({x:-9.7,z:-3.22})
+  const camera=new Chase(new T.PerspectiveCamera())
+  const bell=new T.Group()
+  bell.position.set(-10.78,village.floor(-10.78,-3.55),-3.55)
+  camera.lookPast(bell,1.51,.59)
+  camera.reset(-2.225);camera.pitch=.128
+  camera.follow(1/60,hero,p)
+  assert.ok(camera.direction.y>Math.sin(.27))
+  assert.equal(camera.yaw,-2.225)
+  camera.orbit(-Math.PI,0)
+  for(let i=0;i<90;i++)camera.follow(1/60,hero,p)
+  assert.ok(Math.abs(camera.direction.y-Math.sin(.128))<.004)
+  assert.equal(camera.pitch,.128)
   p.dispose()
 })

@@ -1,8 +1,11 @@
 import * as T from 'three'
+import { cascade, outflow } from './cascade.ts'
+import { market } from './market.ts'
+import { stonework } from './stonework.ts'
 import { GroundContacts } from './pigment.ts'
 import { MeshBuilder } from '../art/mesh.ts'
 import { BankReflection } from './reflection.ts'
-import { water } from './river.ts'
+import { water, Wake } from './river.ts'
 import { earth } from './earth.ts'
 import { groundDetails, Meadow } from './meadow.ts'
 import { Atmosphere, spring, type Climate } from './sky.ts'
@@ -22,6 +25,7 @@ export class Landscape {
   meadow:Meadow
   wildlife:Wildlife
   mirror:BankReflection
+  wake=new Wake()
   water:ReturnType<typeof water>
   props:Prop[]=[]
   constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring) {
@@ -43,14 +47,16 @@ export class Landscape {
       this.add(prop)
       this.walls.push(...lotWalls(lot))
     }
+    if(l.id===0)this.root.add(stonework(l,this.contacts),market(l,this.meadow.time),cascade(this.meadow.time,reflected),outflow(this.meadow.time,reflected))
     this.walls.forEach(w=>this.contacts.wall(w))
     if(l.id===0){
+      this.contacts.stamp(52.15,10.61,6.3,13.5,0,2.7,.684)
       this.contacts.stamp(-.31,3.86,4.61,12.77,0,1.45,.678)
       for(const z of [-1.96,7.96])this.contacts.stamp(0,z,4.32,5,0,.76,.52)
     }
     this.contacts.map.needsUpdate=true
     this.mirror=new BankReflection(l,climate,this.props,reflected)
-    this.water=water(l,climate,this.mirror,this.contacts)
+    this.water=water(l,climate,this.mirror,this.contacts,this.wake)
     this.root.add(this.water)
   }
   add(prop:Prop) {
@@ -60,9 +66,11 @@ export class Landscape {
   update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number) {
     this.wildlife.update(t,dt,player,quality)
     this.air.update(t,player,camera)
+    this.air.shafts.visible=quality>0
     this.meadow.update(t,player,quality)
     const u=this.water.material.uniforms
-    u.time.value=t;u.hero.value.copy(player);u.wake.value=player.y<=this.land.water+.103?1:0
+    u.time.value=t
+    this.wake.update(player,player.y<=this.land.water+.103,dt)
     for(const p of this.props)p.update?.(t)
   }
   dispose() {

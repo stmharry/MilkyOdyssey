@@ -27,6 +27,16 @@ const shots=[
   ['cliff',{x:-29.5,z:-19.2,yaw:-2.06,pitch:.17}],
   ['watcher',{x:6,z:13,yaw:.163,pitch:-.027}],
 ]
+const details=[
+  ['falls',{x:-37.1,z:-2.836,yaw:1.335,pitch:-.061}],
+  ['gorge',{x:-25.84,z:6.21,yaw:1.198,pitch:.083}],
+  ['shore',{x:-14.26,z:-3.42,yaw:1.464,pitch:.085}],
+  ['rapids',{x:-42.36,z:-4.987,yaw:1.44,pitch:-.27}],
+  ['east',{x:32,z:2.52,yaw:-2.061,pitch:.059}],
+  ['blossom',{x:-9.7,z:-3.22,yaw:-2.225,pitch:.128}],
+  ['streambed',{x:8.8,z:6.07,yaw:1.26,pitch:.11}],
+]
+for(const shot of details)if(requested.has(shot[0]))shots.push(shot)
 await withGame(async(page)=>{
   await page.evaluate(async quality=>{
     await document.fonts.ready
@@ -50,11 +60,16 @@ await withGame(async(page)=>{
           g.played=23;cam.reset(view.yaw)
           if('pitch' in view)cam.pitch=view.pitch
         }
+        g.village.frameAt=0 // restart the guide refresh when rewinding scene time
         g.village.near(g.motor.position)
         g.hints()
       }
       g.ui.alert('')
       document.querySelector('#toast').hidden=true
+      if(!view){
+        // Allow a few tenths of a second for the cover pose to settle.
+        g.draw(.12);g.draw(.12)
+      }
       const start=performance.now()
       for(let j=0;j<2;j++){
         g.elapsed=3.4+j*.07

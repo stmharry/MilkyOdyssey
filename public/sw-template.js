@@ -1,6 +1,7 @@
 // This file is versioned with the build by scripts/offline.mjs.
 const version = '__CACHE__'
 const assets = __ASSETS__
+const integrity = __INTEGRITY__
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
@@ -8,7 +9,16 @@ const scopePrefix = 'milky-odyssey@'
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(version)
-    await cache.addAll(assets.map(path => new Request(new URL(path,base),{cache:'reload'})))
+    // Do not activate a mixed release if a CDN edge has the new worker
+    // but is still serving some previous files or a fallback HTML page.
+    try{
+      await cache.addAll(assets.map((path,i)=>new Request(new URL(path,base),{
+        cache:'reload',integrity:integrity[i],
+      })))
+    }catch(error){
+      await caches.delete(version)
+      throw error
+    }
     await self.skipWaiting()
   })())
 })
@@ -43,9 +53,15 @@ self.addEventListener('fetch', event => {
     const cache=await caches.open(version)
     const cached=await cache.match(url,{ignoreSearch:true})
     if(cached)return cached
+    // A tab can already have the previous HTML when clients.claim() runs.
+    // Look up its content-hashed modules before trying the new deployment.
+    if(path.startsWith('assets/')&&!assets.includes(path)){
+      const previous=await caches.match(url,{ignoreSearch:true})
+      if(previous)return previous
+    }
     try{
       const response=await fetch(request)
-      if(response.ok&&response.type==='basic') {
+      if(response.ok&&response.type==='basic'&&!response.headers.get('Content-Type')?.includes('text/html')) {
         try{await cache.put(url,response.clone())}catch{}
         return response
       }

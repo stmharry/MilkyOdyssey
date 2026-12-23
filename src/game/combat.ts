@@ -84,6 +84,7 @@ export class Combat {
       const model=crate()
       model.position.set(x,l.floor(x,z),z);model.rotation.y=i*.71
       this.root.add(model);this.crates.push({id,model})
+      g.camera.lookPast(model,1.058,.72)
     }
     this.health=this.maxHP
   }
@@ -144,7 +145,7 @@ export class Combat {
       this.boss=undefined
     }
     if(removeAll){
-      for(const c of this.crates)disposeTree(c.model)
+      for(const c of this.crates){this.game.camera.forget(c.model);disposeTree(c.model)}
       this.crates=[]
     }
     this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.stopped=0

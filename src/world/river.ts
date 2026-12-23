@@ -5,13 +5,38 @@ import type { BankReflection } from './reflection.ts'
 import type { GroundContacts } from './pigment.ts'
 import type { Land } from './valley.ts'
 
+// Emit ripples in world space at footfalls. Old rings advect downstream
+// and decay even after the player stops, jumps or leaves the shallows.
+export class Wake {
+  rings=Array.from({length:4},()=>new T.Vector4(0,0,0,0))
+  active={value:0}
+  private cursor=0
+  private wet=false
+  private last=new T.Vector3()
+  update(player:T.Vector3,wet:boolean,dt:number) {
+    this.active.value=0
+    for(const ring of this.rings){
+      if(ring.w<=0)continue
+      ring.w=Math.max(0,ring.w-.891*dt)
+      ring.x+=dt*.33;ring.z+=dt*(.96+ring.w*.64)
+      if(ring.w>0)this.active.value=1
+    }
+    if(wet&&(!this.wet||this.last.distanceToSquared(player)>.746)){
+      const ring=this.rings[this.cursor++%this.rings.length]
+      ring.set(player.x,player.z,this.wet?.195:.365,this.wet?.83:1.)
+      this.last.copy(player);this.active.value=1
+    }
+    this.wet=wet
+  }
+}
+
 /** Two lengths of travelling wavelets, a slow current of milk and curling
  * shoreline foam. The far bank is projected separately from the sky so
  * surface roughness can break up its reflection without bending the shore. */
-export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts) {
+export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts,wake:Wake) {
   const material=new T.ShaderMaterial({
     uniforms:{
-      table:{value:noiseAtlas()},time:{value:0},hero:{value:new T.Vector3()},wake:{value:0},
+      table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,
       milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},
       contact:{value:contacts.map},bank:mirror.image,bankView:mirror.vp,shimmer:mirror.visibility,
     },
@@ -34,7 +59,8 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
       varying vec4 reflected;
       varying float edge;
       uniform sampler2D table,bank,contact;
-      uniform vec3 milk,sky,hero,sunDir;
+      uniform vec3 milk,sky,sunDir;
+      uniform vec4 ripples[4];
       uniform float time,wake,shimmer;
       void main(){
         vec3 view=normalize(cameraPosition-wp);
@@ -46,11 +72,18 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         vec4 silk=texture2D(table,(flow+vec2(.362,.081)*time)*vec2(.021,.094)+.037*curl);
         vec4 a=texture2D(table,wp.xz*vec2(.065,.282)-vec2(.038,.031)*time+.047*curl);
         vec4 b=texture2D(table,(wp.xz+vec2(-.843,.12)*time)*vec2(.154,.119)+.018*silk.gr);
-        float r=distance(hero.xz,wp.xz);
-        float splash=smoothstep(.25,.58,r)*(1.-smoothstep(.88,3.7,r))*wake;
-        float phase=16.*r-time*10.+swells.r*1.7;
         vec2 slopes=(a.rg-.5)*.196+(b.br-.5)*.106+curl*.113;
-        slopes+=splash*sin(phase)*.126*(wp.xz-hero.xz)/max(.16,r);
+        float rings=0.;
+        if(wake>.0)for(int i=0;i<4;i++){
+          vec4 k=ripples[i];
+          vec2 v=wp.xz-k.xy;
+          float radial=length(v);
+          float d=radial-k.z+.122*curl.g+.044*(a.r-.5);
+          float profile=1.-smoothstep(.0,.19,abs(d));
+          float weight=k.w*profile;
+          slopes+=sin(23.*d)*weight*.184*v/max(.15,radial);
+          rings+=weight*(.28+.56*a.b);
+        }
         vec3 normal=normalize(vec3(slopes.x,1.,slopes.y));
         vec3 refl=reflect(-view,normal);
         float sun=max(0.,dot(refl,sunDir));
@@ -67,15 +100,16 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         float milky=smoothstep(.277,.623,current+.134*channel);
         vec3 pool=mix(vec3(.446,.729,.658),vec3(.134,.536,.566),channel);
         vec3 under=mix(pool,vec3(.919,.962,.903),milky*.9);
-        vec3 color=mix(under,mirror,.169+.55*fresnel+.205*scene.a);
+        vec3 color=mix(under,mirror,.154+.431*fresnel+.21*scene.a);
         color*=mix(vec3(.332,.496,.55),vec3(1.),shadow);
         float shore=1.-smoothstep(.026,.243,edge+(swells.r-.5)*.186);
         float froth=smoothstep(.575,.733,a.b*.24+b.r*.29+swells.b*.22+silk.r*.25);
         float ribbons=smoothstep(.57,.627,current)*(.23+.58*silk.b);
         float tide=1.-smoothstep(.009,.045,abs(edge-.143+curl.y*.2));
         float lace=max(max(shore*.62,tide*.79),froth*(.36+shore*.69));
-        float rings=smoothstep(.64,1.,cos(phase))*splash;
-        float light=clamp(lace+ribbons+rings*.61,0.,.98);
+        float boil=1.-smoothstep(.01,1.,length((wp.xz+vec2(47.74,7.1))*vec2(.154,.2))+.28*curl.y);
+        float foam=boil*smoothstep(.197,.612,swells.b*.577+a.g*.53);
+        float light=clamp(lace+ribbons+rings*.61+foam+.236*boil,0.,.98);
         color=mix(color,milk,light*(.29+.71*shadow));
         float glitter=smoothstep(.661,.82,a.b*.78+b.b*.22)*smoothstep(.515,.638,a.r);
         color+=vec3(1.,.881,.606)*(gleam+glitter*(.31+.74*pow(sun,5.)))*shadow;

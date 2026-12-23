@@ -81,6 +81,7 @@ export class Adventure {
     this.ui.screen('title',this.input)
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
+        this.display.pace.pause()
         if(this.ui.mode==='playing')this.pause()
         this.save();this.audio.pause(true)
       }else{this.last=0;this.audio.pause(false)}
@@ -107,6 +108,7 @@ export class Adventure {
     if(started)this.motor.reset(this.physics.resume(at))
     this.camera.reset(at.yaw)
     if(!started&&!this.saveData.settings.reduced)this.camera.enter()
+    this.display.pace.clear()
     this.saveData.started=true
     this.played=0;this.guided=false
     this.ui.screen('playing',this.input)
@@ -131,6 +133,7 @@ export class Adventure {
     el('status').innerHTML=`<div class="place">${icon('hill')} 奶蛙村 <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
   }
   pause(page='menu') {
+    this.display.pace.pause()
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
@@ -156,7 +159,7 @@ export class Adventure {
       case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
       case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.active?.use();break
       case 'lock':this.fight.toggle();break
-      case 'settings':this.ui.settings(this.saveData.settings);break
+      case 'settings':this.ui.settings(this.saveData.settings,this.display.snapshot());break
       case 'controls':this.ui.controls();break
       case 'changes':this.ui.changes();break
       case 'menu':case 'map':this.pause(id);break
@@ -219,19 +222,22 @@ export class Adventure {
     if(this.ui.mode!=='playing')return
     this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
       this.audio.play('coin')
-      this.effects.burst('coin',pos)
+      this.effects.burst('coin',pos,0,.492)
       this.status()
       if(this.dew.count===this.dew.items.length){
         this.audio.play('win')
         this.ui.toast('白河的第一道光　·　晨露已集齊',3900)
-      }else this.ui.toast(`${label}的晨露　+8 蛙幣`,1850)
+      }else this.ui.toast(`${label}的晨露　+8 蛙幣`,1850,true)
       this.save()
     })
     if(this.played>=this.nextSave)this.save()
   }
   tick=(now:number)=>{
     requestAnimationFrame(this.tick)
-    if(document.hidden||!this.display.sample(now))return
+    if(document.hidden)return
+    const still=this.ui.mode==='paused'||this.ui.mode==='title'&&!!this.ui.page
+    if(still)this.display.pace.pause()
+    else if(!this.display.sample(now))return
     const dt=this.last?clamp((now-this.last)*.001,0,.12):DT
     this.last=now
     const h=this.input
@@ -242,7 +248,8 @@ export class Adventure {
     if(this.ui.mode!=='playing'){
       this.ui.navigate(h)
       h.end()
-      if(this.ui.mode==='title')this.draw(dt)
+      if(this.ui.mode==='title'&&(!this.ui.page||this.display.dirty))this.draw(dt)
+      else if(this.ui.mode==='paused'&&this.display.dirty)this.display.draw()
       return
     }
     const wantsMap=h.pressed('map')

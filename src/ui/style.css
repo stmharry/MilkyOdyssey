@@ -168,3 +168,15 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 @media(max-width:675px) and (orientation:landscape){
   .touch #guide{width:37vw;white-space:normal;font-size:11px;padding:.46em 1em;line-height:1.6}
 }
+#ui[data-mode=playing] #toast.pickup {
+  left:var(--left);top:calc(var(--top) + clamp(61px,10vmin,86px));transform:none;
+  font:500 clamp(12px,1.97vmin,16px)/1.65 Text,system-ui,sans-serif;letter-spacing:.036em;
+  background:linear-gradient(90deg,#0a212cbf 10%,#162e3aaa 68%,transparent);
+  border-left:1.5px solid #ffdc87;padding:.225em 1.8em .225em .571em;
+  animation:reward 1.85s ease both;
+}
+#ui:not([data-mode=playing]) #toast.pickup{display:none}
+@keyframes reward{
+  from{translate:0 6px;opacity:0}12%,75%{translate:0 0;opacity:1}to{translate:0 -4px;opacity:0}
+}
+.readout{display:block;color:#c7dacd;font:500 .839em/1.61 system-ui,Text,sans-serif;font-variant-numeric:tabular-nums;padding:.4em .32em .62em}

@@ -48,15 +48,15 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      table:{value:noiseAtlas()},soilMap:{value:pigment.loam},leafMap:{value:pigment.grass},
+      table:{value:noiseAtlas()},soilMap:{value:pigment.loam},leafMap:{value:pigment.grass},cliffMap:{value:pigment.slate},
       occlusion:{value:contacts.map},
     })
-    shader.vertexShader='varying vec3 soil;attribute vec2 layer; varying vec2 surfaceLayer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='varying vec3 soil,soilN;attribute vec2 layer; varying vec2 surfaceLayer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      soil = position;surfaceLayer=layer;`)
+      soil=position;soilN=normal;surfaceLayer=layer;`)
     shader.fragmentShader=relief+`
-      uniform sampler2D table,soilMap,leafMap,occlusion;
-      varying vec3 soil;varying vec2 surfaceLayer;
+      uniform sampler2D table,soilMap,leafMap,occlusion,cliffMap;
+      varying vec3 soil,soilN;varying vec2 surfaceLayer;
     `+shader.fragmentShader
       .replace('#include <color_fragment>',`
       #include <color_fragment>
@@ -82,8 +82,21 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
       terrain*=clamp(1.+textureValue+warp*.56,.41,1.705);
       terrain*=mix(vec3(.568,.625,.72),vec3(1.),smoothstep(-.66,.68,surfaceLayer.y));
       terrain*=vec3(pow(gap,1.115),gap,pow(gap,.68));
-      diffuseColor.rgb=terrain;
       float facets=mix(grassDetail*.027,sandDetail*.058,pebbles);
+      float gradient=1.-abs(soilN.y)+.11*(low.b-.5)+.07*(grit.g-.5);
+      float outcrop=smoothstep(.127,.296,gradient)*(1.-.83*road);
+      if(outcrop>.001){
+        vec3 stoneUV=soil*.224;
+        float k=smoothstep(.26,.816,abs(soilN.x));
+        vec3 granite=mix(texture2D(cliffMap,stoneUV.xy).rgb,texture2D(cliffMap,stoneUV.zy).rgb,k);
+        float lines=tone(granite)-.432;
+        float terrace=smoothstep(.49,.69,low.g+lines*.97);
+        vec3 mineral=mix(vec3(.099,.126,.141),vec3(.248,.217,.182),low.r);
+        mineral*=clamp(.937+lines*4.16,.387,1.708)*gap;
+        terrain=mix(terrain,mineral,outcrop*(1.-terrace*.607));
+        facets=mix(facets,lines*.103,outcrop);
+      }
+      diffuseColor.rgb=terrain;
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>

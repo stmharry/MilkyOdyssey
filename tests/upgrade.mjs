@@ -1,0 +1,107 @@
+import { chromium } from 'playwright'
+import { strict as assert } from 'node:assert'
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+
+// Start with the previous production bundle in dist and a Vite preview on
+// port 4182. Only the bundle changes mid-test. Keep the same browser profile,
+// origin, tab, worker scope and local storage throughout the entire upgrade.
+const read=p=>JSON.parse(readFileSync(p,'utf8'))
+const from=read('dist/build.json'),to=read('package.json')
+assert.notEqual(from.version,to.version,'Start with a previous release in dist')
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,headless:true,
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+const key='milky-odyssey:journey'
+try{
+  const ctx=await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:812,height:375},deviceScaleFactor:1})
+  const page=await ctx.newPage(),errors=[]
+  page.setDefaultTimeout(85000)
+  page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)})
+  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,360))})
+  page.on('requestfailed',r=>console.warn('Request failed',r.url().slice(0,160),r.failure()?.errorText))
+  page.on('response',r=>{
+    if(r.status()>=400)errors.push(r.status()+' '+r.url())
+    if(/\.js$/.test(r.url())&&!/javascript/.test(r.headers()['content-type'])){
+      const msg='Unexpected response for '+r.url()+' '+r.headers()['content-type']+' worker='+r.fromServiceWorker()
+      console.warn(msg);errors.push(msg)
+    }
+  })
+  const save=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+  const record={schema:2,started:true,at:{x:-3.6,z:10.26,yaw:-.86},coins:232,found:['dew0/1','crate0/1','memory0/0'],
+    flags:['met','well','bellStart','mill','echo','boss0'],settings:{sound:false,quality:0,sensitivity:1.15,reduced:true}}
+  await page.addInitScript(({key,record})=>{
+    if(!sessionStorage.getItem('seeded')){
+      localStorage.setItem(key,JSON.stringify(record))
+      sessionStorage.setItem('seeded','1')
+    }
+  },{key,record})
+  async function loaded(version){
+    console.log('Launching',version,await page.evaluate(()=>document.querySelector('script[type=module]')?.src))
+    try{ await page.waitForSelector('#load',{state:'detached'}) }
+    catch(e){
+      console.error('Interrupted launch',await page.evaluate(()=>[
+        document.getElementById('loadText')?.innerText,
+        document.getElementById('progress')?.style.width,
+        document.querySelector('script[type=module]')?.src,
+      ]))
+      throw e
+    }
+    const label=await page.locator('.version').innerText()
+    assert.ok(label.includes(version),label)
+    assert.ok((await page.locator('.begin').textContent()).includes('繼續'))
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  }
+  async function resume(){
+    await page.locator('.begin').tap()
+    await page.locator('#hud [data-do=menu]').tap()
+    const state=await save()
+    for(const field of ['at','coins','found','flags'])assert.deepEqual(state[field],record[field])
+    for(const [name,v] of Object.entries(record.settings))assert.equal(state.settings[name],v)
+  }
+  await page.goto('http://localhost:4182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
+  await loaded(from.version)
+  await resume()
+  console.log('Resumed previous release',from.id)
+  execFileSync('npm',['run','build'],{stdio:'inherit'})
+  const next=read('dist/build.json')
+  await page.reload({waitUntil:'domcontentloaded'})
+  await loaded(to.version)
+  // A cache already exists while install is still fetching. Wait for the
+  // entire precache and activation, not just creation or the update check.
+  await page.evaluate(async ({id,assets})=>{
+    const reg=await navigator.serviceWorker.ready
+    await reg.update()
+    const start=performance.now(),name='milky-odyssey@'+id
+    while(performance.now()-start<55000){
+      if(!reg.installing&&!reg.waiting&&reg.active?.state==='activated'&&await caches.has(name)){
+        const contents=(await (await caches.open(name)).keys()).map(k=>k.url)
+        if(assets.every(path=>contents.includes(new URL(path,location.href).href)))return
+      }
+      await new Promise(r=>setTimeout(r,100))
+    }
+    throw new Error('Missing offline files or activation for '+name)
+  },next)
+  console.log('Worker caches',await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>[
+    key,(await (await caches.open(key)).keys()).length]))))
+  // A second tab may still be loading the previous HTML, even if the
+  // server would return a 200 HTML fallback for its obsolete asset URLs.
+  const oldModules=from.assets.filter(path=>path.endsWith('.js')&&!next.assets.includes(path))
+  assert.ok(oldModules.length)
+  for(const path of oldModules){
+    const type=await page.evaluate(async path=>(await fetch(path)).headers.get('content-type'),path)
+    assert.match(type,/javascript/)
+  }
+  await resume()
+  const saved=await save()
+  console.log('New game data preserved. Reloading offline.')
+  await ctx.setOffline(true)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await loaded(to.version)
+  // pagehide performs one last autosave, refreshing the write timestamp.
+  const restored=await save()
+  assert.ok(restored.updatedAt>=saved.updatedAt)
+  assert.deepEqual(restored,{...saved,updatedAt:restored.updatedAt})
+  await resume()
+  assert.deepEqual(errors,[])
+  console.log('Production upgrade and offline resume passed',from.version,'→',next.id,record.at,record.coins,record.flags)
+}finally{await browser.close()}

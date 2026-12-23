@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { Zone } from '../game/attacks.ts'
 import type { Land } from '../world/valley.ts'
 import { mix, TAU } from '../engine/math.ts'
-import { MeshBuilder } from './mesh.ts'
+import { MeshBuilder,tint } from './mesh.ts'
+import { timber } from '../world/pigment.ts'
 
 export class Warning {
   readonly mesh:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
@@ -70,20 +71,26 @@ export class Warning {
 
 export function crate() {
   const m=new MeshBuilder()
-  const dark=0x603724,side=0xac6539
+  const dark=0x5f3827,side=0xa56339,brace=0xb88047,nail=0x423c37
   m.box([0,.512,0],[1.01,1.018,1.01],dark)
-  for(const s of [-1,1]){
-    for(let i=0;i<5;i++){
-      const x=(i-2)*.191
-      m.box([x,.532,0],[.174,1.06,1.036],side)
-      m.box([0,.48,x],[1.036,.916,.175],side)
-    }
-    m.box([0,.55,.54*s],[1.29,.112,.087],0xe3a258,[0,0,.77*s])
-    m.box([.54*s,.55,0],[.087,.112,1.29],0xe3a258,[.77*s,0,0])
-    for(const h of [.091,.966]){
-      m.box([0,h,0],[1.162,.123,1.147],0x8f4e2b)
-      for(const j of [-1,1])m.box([.438*j,h,.57*s],[.064,.073,.026],0x47464b)
-    }
+  for(let i=0;i<5;i++){
+    const x=(i-2)*.191
+    const plank=tint(side,.876+.197*Math.sin(i*1.521))
+    m.box([x,.532,0],[.174,1.06,1.036],plank)
+    m.box([0,.48,x],[1.036,.916,.175],plank)
   }
-  return m.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+  for(const h of [.091,.966])m.box([0,h,0],[1.162,.123,1.147],0x8f4e2b)
+  for(const s of [-1,1]){
+    m.box([0,.55,.54*s],[1.29,.112,.087],brace,[0,0,.77*s])
+    m.box([.54*s,.55,0],[.087,.112,1.29],brace,[.77*s,0,0])
+    for(const h of [.091,.966]){
+      for(const j of [-1,1]){
+        m.box([.438*j,h,.578*s],[.05,.052,.022],nail)
+        m.box([.581*s,h,.429*j],[.027,.052,.05],nail)
+      }
+    }
+    m.box([.413*s,.538,.006],[.072,1.042,1.151],dark)
+    m.box([0,1.073,.397*s],[1.054,.035,.093],brace)
+  }
+  return m.mesh(timber())
 }

@@ -472,7 +472,17 @@ class Village extends MeshBuilder {
         this.box([x,y+.523,z],[.211,1.127,.211],wood)
         this.box([x,y+.117,z],[.313,.298,.313],stone)
         this.box([x,y+1.107,z],[.275,.105,.274],cut)
-        this.pillar([x,y+1.212,z],.149,.045,.142,brass,6)
+        if(Math.abs(i)===4) {
+          // Stone foot, wrought straps and a projecting bracket. The
+          // lantern hangs over the river, clear of the walking surface.
+          this.box([x,y+1.96,z],[.198,1.68,.198],wood)
+          this.box([x+s*.28,y+2.792,z],[1.129,.136,.189],cedar)
+          this.timber([x,y+2.28,z],[x+s*.426,y+2.748,z],.094,wood)
+          for(const dy of [1.36,2.31,2.868])this.box([x,y+dy,z],[.213,.072,.216],brass)
+          this.pillar([x,y+2.94,z],.237,.097,.124,red,4,[0,PI/4,0])
+          this.oval([x,y+3.064,z],[.074,.094,.074],brass,undefined,6)
+          this.lantern(x+s*.668,y+2.746,z,1.09)
+        } else this.pillar([x,y+1.212,z],.149,.045,.142,brass,6)
         if (i===4) continue
         const next = z+1.71, h = road(next)
         for (const dy of [.337,.951])

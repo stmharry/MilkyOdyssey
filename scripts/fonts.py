@@ -12,6 +12,7 @@ copy = "".join(f.read_text() for f in sources if f.exists())
 copy = "".join(sorted({ch for ch in copy if ord(ch) > 255}))
 for src, output, size, chars in [
     ("bakudai", "Shorebrush", 0, "奶蛙傳說白河之晨霧森林粉荒漠沉沒城凝乳雪山腐化地西格瑪神域村家歸途"),
+    ("notoseriftc", "Whiteriver", 740, "正在渡過白河"),
     ("notoseriftc", "Shoresong", 760, copy),
     ("notosanstc", "Shoretext", 540, copy),
 ]:

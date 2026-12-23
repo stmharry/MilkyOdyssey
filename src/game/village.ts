@@ -99,6 +99,7 @@ export class Village {
     const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
     root.position.set(x,this.ground.floor(x,z),z)
     this.root.add(root);this.points.push(point)
+    if(id!=='gate')this.game.camera.lookPast(root,height,.59)
     return point
   }
   private guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
