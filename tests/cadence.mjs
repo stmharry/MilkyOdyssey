@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { observeFrames, collectFrames } from './frame-observer.mjs'
+import { observeFrames, collectFrames, pipelineCapture } from './frame-observer.mjs'
 
 // An external observer for the production build. No DevTools throttling,
 // renderer patches, simulated clock or frame stepping. The page's own meter
@@ -77,11 +77,13 @@ try{
       await page.locator('.begin')[touch?'tap':'click']()
       await page.waitForSelector('#hud')
       await page.waitForTimeout(1400)
-      await page.evaluate(()=>{
+      const stopCapture=process.env.PIPELINE_TRACE==='1'?await pipelineCapture(browser):null
+      await page.evaluate(capture=>{
+        if(capture)performance.mark('odyssey-begin')
         const out=window.intervals={t:[],active:true}
         const next=t=>{if(out.active){out.t.push(t);requestAnimationFrame(next)}}
         requestAnimationFrame(next)
-      })
+      },!!stopCapture)
       // The same sequence of real input events is sent in all runs.
       if(action==='walk'){
         await page.keyboard.down('KeyW')
@@ -121,6 +123,7 @@ try{
       // Open the menu immediately to freeze the game's last 120 presents.
       await page.locator('#hud [data-do=menu]')[touch?'tap':'click']()
       await page.waitForSelector('#overlay')
+      if(stopCapture)writeFileSync(resolve(dir,name+'-pipeline.json'),JSON.stringify(await stopCapture()))
       if(process.env.FRAME_TRACE==='1'){
         const trace=await page.evaluate(collectFrames)
         writeFileSync(resolve(dir,name+'-trace.json'),JSON.stringify(trace))
