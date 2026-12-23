@@ -75,4 +75,6 @@ Run `node tests/interrupted.mjs` against a local production preview to simulate 
 
 Open 遊戲設定 after moving to inspect the current drawing resolution, mean frame submission rate and 95th percentile of up to 120 recent render intervals. This diagnostic stays on the device. The game excludes time spent paused.
 
+Run `node tests/cadence.mjs` with hardware graphics available and the production preview running. It reads the game’s frame meter and measures browser callbacks independently across two viewport sizes, with walking, combat, camera turns and a night scene. `ODYSSEY_GPU=vulkan` requests an NVIDIA Vulkan path and fails if the renderer is different. `ODYSSEY_GPU=simulation SCENES=low` exercises the reporting code with software graphics. Use `SHOTS=path` to choose the output directory.
+
 Browser emulation does not establish hardware frame rates or physical Safari results. The project targets 60 fps with adaptive quality and a 30 fps presentation fallback.

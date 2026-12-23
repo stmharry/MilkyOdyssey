@@ -18,7 +18,7 @@ await withGame(async page=>{
     const old=renderer.renderBufferDirect.bind(renderer)
     renderer.renderBufferDirect=(cam,sc,geo,mat,obj,group)=>{
       const part=owner(obj),n=geo.index?.count??geo.attributes.position.count
-      const tris=Math.round(Math.min(geo.drawRange.count,n)/3*(geo.isInstancedBufferGeometry?geo.instanceCount:1))
+      const tris=Math.round(Math.min(geo.drawRange.count,n)/3*(obj.isInstancedMesh?obj.count:geo.isInstancedBufferGeometry?geo.instanceCount:1))
       const stats=data[part]??=( {triangles:0,draws:0,shadowTriangles:0,shadowDraws:0,reflectionTriangles:0,reflectionDraws:0} )
       if(cam===camera){stats.triangles+=tris;stats.draws++}
       else if(cam.isOrthographicCamera){stats.shadowTriangles+=tris;stats.shadowDraws++}
