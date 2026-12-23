@@ -1,3 +1,4 @@
+import { smooth } from '../../engine/math.ts'
 import type { Actor } from '../contracts.ts'
 import { gold, ink, ivory, Rig, sides, wash } from './rig.ts'
 
@@ -8,7 +9,7 @@ const { PI, abs, sin, cos } = Math
 export function beanArt():Actor {
   const r = new Rig('bean',.521)
   const petrol=0x133950, aqua=0x2ac8b8, orange=0xff7431, lemon=0xffeb73
-  r.feet(.274,.421,gold,petrol,.146)
+  r.feet(.274,.421,gold,petrol,.146,0,'roller')
   r.oval([0,.91,0],[.703,.709,.674],wash(0xeb882c,lemon,.28,1.12),undefined,32)
 
   // Open strip on the ellipsoid, with a rounded lip and V-shaped inlays.
@@ -62,12 +63,12 @@ export function tricksterArt():Actor {
   r.feet(.239,.432,caramel,plum,.129)
   r.oval([0,.394,0],[.614,.154,.54],caramel,undefined,22)
   const glaze=wash(caramel,honey,.34,.57)
-  r.rings(32,32,(v,_,a)=>{
+  r.rings(41,36,(v,_,a)=>{
     const phase=4*PI*v-a
     const ridge=(.5-.5*cos(phase))**.39
     const radius=.557-.176*v+.131*ridge-.154*(1-v)**12-.095*v**12
     return [radius*sin(a)-.043*v,.325+.829*v,.88*radius*cos(a)]
-  },(x,y,_,v,u)=>cos(4*PI*v-2*PI*u)>.95?0xc65b21:glaze(x,y))
+  },(x,y,_,v,u)=>glaze(x,y).multiplyScalar(1-.32*smooth(.784,1,cos(4*PI*v-2*PI*u))))
   r.lathe([[.925,.235],[1.012,.451,.398,.03],[1.186,.501,.432,.033],
     [1.357,.437,.387,.014],[1.486,.282,.261,-.015,-.052],[1.54,.065,.078,-.03,-.096]],
     wash(0xf69c2e,butter,.966,.48),24,3)

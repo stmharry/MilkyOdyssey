@@ -29,7 +29,7 @@ export class Chase {
     this.view.fov=portrait?56:45.5
     this.view.updateProjectionMatrix()
     const d=(portrait?6.32:4.99)+Math.sin(t*.19)*.049
-    const offset=portrait ? -.043 : Math.min(2.84,this.view.aspect*1.082)
+    const offset=portrait ? -.043 : Math.min(3.041,this.view.aspect*1.17)
     const yaw=(portrait?-.21:-.183)+.011*Math.sin(t*.161)
     this.view.position.set(pos.x-offset+Math.sin(yaw)*d,pos.y+(portrait?1.39:1.41),pos.z+Math.cos(yaw)*d)
     this.view.lookAt(pos.x-offset,pos.y+(portrait?1.579:1.202),pos.z)
@@ -61,7 +61,11 @@ export class Chase {
       if(side>radius+1.07)continue
       const weight=smooth(.18,.85,depth)*(1-smooth(radius*.55,radius+.94,side))
       const y=obj.position.y+height+.21-p.y-.94-.96*depth/Math.max(.4,limit)
-      const angle=clamp(Math.atan2(y,Math.max(1.11,depth)),0,.823)
+      // The well and the stall have overhanging eaves. Lift above the
+      // near roof edge while passing them instead of aiming past the post.
+      const roof=height>3.2
+      const edge=roof?depth-.58*radius:depth
+      const angle=clamp(Math.atan2(y,Math.max(.93,edge)),0,roof?1.129:.823)
       offset=Math.max(offset,(angle-tilt)*weight)
     }
     return offset

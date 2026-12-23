@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { contact } from '../contact.ts'
 import { clamp, decay, mix, TAU } from '../../engine/math.ts'
 import { names } from '../../game/roster.ts'
 import type { Actor, OtherRole } from '../contracts.ts'
@@ -36,8 +37,9 @@ export class Rig extends MeshBuilder {
   body:T.Bone
   head:T.Bone
   private seed:number
+  private paint?:{color:T.Color; values:Float32Array}
 
-  constructor(role:OtherRole, hip:number, neck?:number) {
+  constructor(private role:OtherRole, hip:number, neck?:number) {
     super()
     this.root.name = names[role]
     this.seed = Object.keys(names).indexOf(role)*1.41
@@ -67,6 +69,16 @@ export class Rig extends MeshBuilder {
   }
 
   motion(fn:(m:Motion)=>void) { this.motions.push(fn) }
+
+  // Interpolate the outline distance across the mesh before shading it.
+  // A separate, nearly touching layer can expose triangles during a bend.
+  motif(start:number,ink:number,distance:(x:number,y:number,z:number)=>number) {
+    const values=new Float32Array(this.positions.length/3).fill(1)
+    for(let i=start/3;i<values.length;i++){
+      values[i]=distance(this.positions[i*3],this.positions[i*3+1],this.positions[i*3+2])
+    }
+    this.paint={values,color:new T.Color(ink)}
+  }
 
   ring(p:Point, radius:number, wire:number, color:number, rot:Point=[0,0,0], count=24) {
     const geometry = new T.TorusGeometry(radius,wire,6,count)
@@ -101,7 +113,7 @@ export class Rig extends MeshBuilder {
     this.at(this.head)
   }
 
-  feet(x:number,height:number,color:number,shoe:number,r=.13,z=0) {
+  feet(x:number,height:number,color:number,shoe:number,r=.13,z=0,style:'shoe'|'talon'|'fin'|'roller'='shoe') {
     for(const s of sides) {
       const cx = s*x
       const leg = this.joint('leg.'+s,[cx,height,z],this.model)
@@ -111,8 +123,27 @@ export class Rig extends MeshBuilder {
       this.oval(knee,[r*.73,r*.73,r*.73],color,undefined,10)
       this.beam([cx,r,z],knee,r*.67,color,r*.71,10)
       const foot = this.joint('boot.'+s,[cx,.83*r,z],calf)
-      this.oval([cx,.83*r,z+.46*r],[r,.83*r,r*1.43],shoe,[0,s*.16,0],14)
-      this.pillar([cx,r*1.52,z],r*.88,r*.98,r*.46,shoe)
+      if(style==='talon'){
+        this.oval([cx,.645*r,z],[r*.84,.629*r,r],shoe)
+        for(const d of [-1,0,1]){
+          const tip:Point=[cx+d*r*.82,.305*r,z+r*(2.19-abs(d)*.36)]
+          this.beam([cx,r*.48,z],tip,r*.421,shoe,r*.25,8)
+          this.beam(tip,[tip[0]+.006*d,.22*r,tip[2]+r*.389],.031,ivory,.004,8)
+        }
+      }else if(style==='fin'){
+        this.oval([cx,.69*r,z+.22*r],[r*.72,r*.669,r*1.01],shoe,[0,s*.27,0])
+        for(const d of [-1,0,1])this.oval([cx+d*.63*r,.34*r,z+1.48*r],
+          [.54*r,.31*r,1.31*r],d===0?gold:shoe,[.023,.385*d,0],10)
+      }else if(style==='roller'){
+        this.oval([cx,r*1.1,z],[r*.91,r*.64,r*1.37],shoe)
+        for(const a of [-1,1]){
+          this.pillar([cx,r*.442,z+a*r*.74],r*.44,r*.44,r*1.32,0x24313c,10,[0,0,Math.PI/2])
+          this.pillar([cx,r*.442,z+a*r*.74],r*.213,r*.213,r*1.52,gold,8,[0,0,Math.PI/2])
+        }
+      }else{
+        this.oval([cx,.83*r,z+.46*r],[r,.83*r,r*1.43],shoe,[0,s*.16,0],14)
+        this.pillar([cx,r*1.52,z],r*.88,r*.98,r*.46,shoe)
+      }
       this.motion(({run,step,air,charge})=>{
         const lift = max(0,s*sin(step))
         const bend = 1.08*lift*run+.65*air+.84*charge
@@ -154,6 +185,23 @@ export class Rig extends MeshBuilder {
   finish(roughness=.62):Actor {
     const mat = new T.MeshStandardMaterial({vertexColors:true,roughness})
     const mesh = new T.SkinnedMesh(this.geometry(),mat)
+    const paint=this.paint
+    if(paint){
+      const values=new Float32Array(this.positions.length/3).fill(1)
+      values.set(paint.values)
+      mesh.geometry.setAttribute('mark',new T.BufferAttribute(values,1))
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.inkColor={value:paint.color}
+        shader.vertexShader='attribute float mark; varying float markDistance;\n'+shader.vertexShader
+          .replace('#include <begin_vertex>','#include <begin_vertex>\nmarkDistance=mark;')
+        shader.fragmentShader='uniform vec3 inkColor;varying float markDistance;\n'+shader.fragmentShader
+          .replace('#include <color_fragment>',`
+            #include <color_fragment>
+            float width=max(fwidth(markDistance)*.56,.016);
+            diffuseColor.rgb=mix(inkColor,diffuseColor.rgb,smoothstep(-width,width,markDistance));`)
+      }
+      mat.customProgramCacheKey=()=>'companion-mark'
+    }
     mesh.name = this.root.name
     mesh.frustumCulled = false
     mesh.castShadow = mesh.receiveShadow = true
@@ -163,6 +211,8 @@ export class Rig extends MeshBuilder {
     const {body,head,model,root,motions} = this
     const hip = body.position.y, split = body!==head
     let t=this.seed, step=0, runSpeed=0, air=0, lean=0
+    const settle=contact(root,model,mesh)
+    const dart=this.role==='dog'||this.role==='cat'||this.role==='fish'
     const actor:Actor = {root,animate(dt,pose){
       t+=dt
       const {speed=0,stance,roll=0,slam=0,charge=0,hurt=0,punch=0,swing=0,look=0}=pose
@@ -185,11 +235,12 @@ export class Rig extends MeshBuilder {
         .06*run*sin(step)+.029*sin(1.7*t)+.08*lean)
       if(split) head.rotation.set(nod-.12*run,turn,.045*sin(2*t)-.14*lean)
       const dodge=sin(Math.PI*roll)
-      model.rotation.x = TAU*roll
-      model.scale.set(1+.18*dodge,1-.36*dodge,1+.12*dodge)
+      model.rotation.x = dart?-.09*dodge:TAU*roll
+      model.scale.set(1+.115*dodge,1-(dart?.25:.31)*dodge,1+(dart?.216:-.124)*dodge)
       model.position.y = .95*(1-cos(TAU*roll))*model.scale.y+.07*dodge
       const motion = {t,punch,run,step,air,action,talk,glide,charge}
       for(const move of motions) move(motion)
+      if(roll>0&&roll<1)settle((dart?.141:.07)*dodge)
       mat.emissive.set(0xff7836).multiplyScalar(hurt)
     }}
     actor.animate(0,{})

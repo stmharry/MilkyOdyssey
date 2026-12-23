@@ -19,11 +19,36 @@ const tiles = {
 class Village extends MeshBuilder {
   palette: typeof tiles.rust
   rand: ReturnType<typeof random>
+  private lightSeed: ReturnType<typeof random>
+  readonly rooms:{first:number;ink:number;aspect:number}[]=[]
 
   constructor(roof: Roof, seed: number, readonly distant=false) {
     super()
     this.palette = tiles[roof]
     this.rand = random(seed)
+    this.lightSeed=random(7907*seed)
+  }
+
+  /** One four-byte coordinate for each vertex, only on buildings with
+   * windows. The rest of the village still uses unmodified timber. */
+  override geometry() {
+    const geo=super.geometry()
+    if(this.rooms.length){
+      const pixels=new Uint8Array(4*geo.getAttribute('position').count)
+      for(const {first,ink,aspect} of this.rooms){
+        const p=Math.round(ink*255),r=Math.min(255,Math.round(aspect*85))
+        pixels.set([0,0,p,r, 255,0,p,r, 255,255,p,r, 0,255,p,r],first*4)
+      }
+      geo.setAttribute('paper',new T.BufferAttribute(pixels,4,true))
+    }
+    return geo
+  }
+
+  private paper(x:number,y:number,w:number,h:number) {
+    const a=x-w*.5,b=x+w*.5,c=y-h*.5,d=y+h*.5
+    const ink=this.lightSeed(w>2||y>5?.63:.045,1)
+    this.rooms.push({first:this.positions.length/3,ink,aspect:w/h})
+    this.panel([a,c,.142],[b,c,.142],[b,d,.142],[a,d,.142],light)
   }
 
   bay(angle: number, radius: number, draw: () => void) {
@@ -164,7 +189,7 @@ class Village extends MeshBuilder {
         this.panel([a,c,z],[b,c,z],[b,d,z],[a,d,z],paint)
       }
       face(x,y,w+.21,h+.19,.121,wood)
-      face(x,y,w,h,.142,light)
+      this.paper(x,y,w,h)
       face(x,y,.097,h,.167,cedar)
       for(const s of both){
         face(x+s*w*.27,y,.058,h,.162,wood)
@@ -173,7 +198,7 @@ class Village extends MeshBuilder {
       return
     }
     this.box([x,y,.04],[w+.21,h+.19,.16],wood)
-    this.box([x,y,.126],[w,h,.026],light)
+    this.paper(x,y,w,h)
     for (const s of both) {
       this.box([x+s*w*.27,y,.16],[.05,h,.07],wood)
       this.box([x,y+s*h*.28,.162],[w,.06,.07],wood)
@@ -651,12 +676,12 @@ class Village extends MeshBuilder {
 export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop {
   const root = new T.Group(), batch = new Village(roof, seed)
   root.name = kind
-  const material = timberMaterial()
   switch (kind) {
     case 'cottage': case 'shop': batch.house(kind==='shop'); break
     default: batch[kind]()
   }
   // Keep the full eave and step envelopes inside the village placement budget.
+  const material = timberMaterial(batch.rooms.length?'paper':kind==='bridge'?'bridge':'plain')
   const body = batch.mesh(material)
   if (kind === 'cottage') body.scale.set(.893,1,.858)
   if (kind === 'shop') body.scale.set(.784,1,.768)
@@ -683,7 +708,7 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
   if (kind !== 'mill') return prop
   const rotor = new Village(roof, seed)
   rotor.sails()
-  const sails = rotor.mesh(material)
+  const sails = rotor.mesh(timberMaterial())
   sails.name = 'sails'
   sails.position.set(0,8.641,3.87)
   root.add(sails)

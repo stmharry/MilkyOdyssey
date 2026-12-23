@@ -28,6 +28,14 @@ const shots=[
   ['watcher',{x:6,z:13,yaw:.163,pitch:-.027}],
 ]
 const details=[
+  ['cottage',{x:-6.93,z:-5.58,yaw:.86,pitch:.096}],
+  ['rear',{x:-13.15,z:-12.68,yaw:-2.622,pitch:.052}],
+  ['market',{x:-4.92,z:-12.75,yaw:.18,pitch:.034}],
+  ['courtyard',{x:1.52,z:-11.35,yaw:-.39,pitch:.055}],
+  ['crossing',{x:.95,z:6.51,yaw:-.37,pitch:.19}],
+  ['terrace',{x:8.11,z:-5.94,yaw:-.65,pitch:-.04}],
+  ['gate',{x:10.55,z:-30.04,yaw:-.035,pitch:-.099}],
+  ['shrine',{x:15.27,z:23.09,yaw:-1.124,pitch:.084}],
   ['falls',{x:-37.1,z:-2.836,yaw:1.335,pitch:-.061}],
   ['gorge',{x:-25.84,z:6.21,yaw:1.198,pitch:.083}],
   ['shore',{x:-14.26,z:-3.42,yaw:1.464,pitch:.085}],
@@ -56,6 +64,8 @@ await withGame(async(page)=>{
           frameLogic(view.frames)
           g.input.z=0
         }else{
+          const at=g.motor.physics.resume(view)
+          if(at!==view)throw new Error('Blocked camera mark '+id+' at '+JSON.stringify(view)+' nearest '+JSON.stringify(at))
           g.motor.reset(view,view.yaw+Math.PI)
           g.played=23;cam.reset(view.yaw)
           if('pitch' in view)cam.pitch=view.pitch

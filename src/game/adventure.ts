@@ -52,6 +52,12 @@ export class Adventure {
     const settings=this.book.data.settings
     if(settings.quality!==-1)this.display.select(settings.quality)
     this.world=new Landscape(scene,small)
+    // Low walkable structures have overhanging roofs beyond their
+    // movement colliders. Include the eaves when composing the camera.
+    for(const {root} of this.world.props){
+      if(root.name==='well')this.camera.lookPast(root,3.82,1.46)
+      if(root.name==='stall')this.camera.lookPast(root,3.66,1.62)
+    }
     this.physics=new Collision(this.world.land,this.world.walls)
     this.motor=new Motor(this.physics,e=>this.motion(e))
     this.life=new Breeze(this.world.land.seed)

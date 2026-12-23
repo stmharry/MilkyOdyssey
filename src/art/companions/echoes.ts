@@ -17,12 +17,9 @@ function skin(r:Rig, profile:Profile[], neck:number, chin:number, belly:Point) {
   const head = r.bind!(0,0)[0]
   r.bind = y => [body,head,smooth(neck,chin,y)]
   const [cy,rx,ry] = belly
-  const milk = new T.Color(ivory), sun = new T.Color(yolk), color = new T.Color()
-  r.lathe(profile,(x,y,z)=>{
-    const edge = Math.hypot(x/rx,(y-cy)/ry)
-    return color.set(apricot).lerp(sun,smooth(cy-ry,cy+.1,y))
-      .lerp(milk,(1-smooth(.9,1.04,edge))*smooth(.12,.3,z))
-  },40,3)
+  const start=r.positions.length
+  r.lathe(profile,wash(apricot,yolk,cy-ry,ry+.1),40,3)
+  r.motif(start,ivory,(x,y,z)=>Math.max(.18-z,Math.hypot(x/rx,(y-cy)/ry)-1))
   r.at(r.head)
 }
 
@@ -52,7 +49,10 @@ function finish(r:Rig) {
   const actor = r.finish(.54)
   actor.root.traverse(part=>{
     if (!(part instanceof T.SkinnedMesh)) return
-    part.material.onBeforeCompile = (shader:T.WebGLProgramParametersWithUniforms)=>{
+    const base=part.material.onBeforeCompile.bind(part.material)
+    part.material.customProgramCacheKey=()=>'echo-mark'
+    part.material.onBeforeCompile = (shader:T.WebGLProgramParametersWithUniforms, renderer:T.WebGLRenderer)=>{
+      base(shader,renderer)
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
         float edge = pow(1.0-saturate(dot(normal, normalize(vViewPosition))), 3.);
         outgoingLight += edge*(0.065+0.19*max(0.,normal.y))*vec3(1.,0.87,0.57);
@@ -216,13 +216,5 @@ export function sigmaArt():Actor {
   r.rock([0,.623,.404],[.111,.13,.059],gold)
   r.rock([0,.623,.45],[.052,.079,.031],mint)
   astrolabe(r)
-  const actor = finish(r)
-  // The dial sweeps a larger arc than the standard roll. Lift the visual
-  // model only, leaving the actor root and the gear attachment space intact.
-  const model = r.body.parent!, animate = actor.animate
-  actor.animate = (dt,pose)=>{
-    animate(dt,pose)
-    model.position.y += .58*sin(PI*(pose.roll??0))**2
-  }
-  return actor
+  return finish(r)
 }

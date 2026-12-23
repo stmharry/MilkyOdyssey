@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, smooth } from '../engine/math.ts'
 import type { Wall } from './valley.ts'
+import { paperVertex, paperFragment, windowVaryings } from './paper.ts'
 
 // Unmodified CC0 scans. See the file digest and credits in scripts/materials.json.
 // Layers provide fine relief. The broad colors and shapes are authored in the valley.
@@ -93,10 +94,15 @@ function coordinates(shader:Compiled){
 }
 
 /** Hand-planed planks, lacquer, painted ceramics and sunlit paper panels. */
-export function timber() {
+export function timber(surface:'plain'|'paper'|'bridge'='plain') {
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     coordinates(shader)
+    if(surface==='paper'){
+      shader.vertexShader='attribute vec4 paper;\n'+windowVaryings+shader.vertexShader
+        .replace('#include <project_vertex>','#include <project_vertex>\n'+paperVertex)
+      shader.fragmentShader=windowVaryings+shader.fragmentShader
+    }
     shader.uniforms.timber={value:pigment.wood}
     shader.uniforms.slate={value:pigment.slate}
     shader.fragmentShader='uniform sampler2D timber,slate;\n'+shader.fragmentShader
@@ -114,8 +120,20 @@ export function timber() {
         float lamp=step(.966,c.r)*step(.294,c.g)*(1.-smoothstep(.29,.512,c.b));
         float trim=mix(1.7*chalk,timberDetail*.82,wood)*(1.-.8*lamp);
         diffuseColor.rgb*=1.+trim;
-        diffuseColor.rgb*=.79+.21*smoothstep(-.02,.59,localP.y);
+        diffuseColor.rgb*=.6+.4*smoothstep(-.03,.69,localP.y+chalk*.51);
         float smallRelief=trim*.0054;
+        ${surface==='paper'?paperFragment:surface==='bridge'?`
+          // The lanterns are paired at the ends of the bridge. Sample one
+          // light pool in its nearest quadrant and shade the rail bases.
+          vec3 lampOffset=abs(localP)-vec3(2.692,2.19,6.84);
+          float attenuation=1./(1.+dot(lampOffset,lampOffset)*1.64);
+          vec3 paperLight=vec3(.87,.318,.034)*attenuation*sqrt(max(c,vec3(0.)));
+          float post=1.-smoothstep(.066,.38,length(vec2(abs(localP.x)-2.026,
+            mod(localP.z+.855,1.71)-.855)));
+          float deck=step(.7,axis.y)*step(-.1,localP.y)*step(localP.y,.72);
+          float wear=1.-smoothstep(.134,1.675,abs(localP.x)+timberDetail*.123);
+          diffuseColor.rgb*=1.+deck*(wear*.17-.14-.41*post);
+        `:'vec3 paperLight=vec3(0.);'}
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
@@ -127,10 +145,10 @@ export function timber() {
       `)
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        totalEmissiveRadiance+=vec3(.45,.23,.061)*lamp;
+        totalEmissiveRadiance+=vec3(.45,.23,.061)*lamp+paperLight;
       `)
   }
-  material.customProgramCacheKey=()=> 'village-grain'
+  material.customProgramCacheKey=()=> 'village-grain-'+surface
   return material
 }
 

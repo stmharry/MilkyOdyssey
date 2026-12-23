@@ -35,8 +35,8 @@ test('rigged heroes have normalized weights, finite poses, and distinct hands',(
   for(const pink of [false,true]){
     const hero=new Hero(pink)
     const skin=hero.mesh.geometry.getAttribute('skinWeight')
-    assert.equal(hero.mesh.skeleton.bones.length,15)
-    for(let i=0;i<skin.count;i++)assert.ok(Math.abs(skin.getX(i)+skin.getY(i)-1)<.00001)
+    assert.equal(hero.mesh.skeleton.bones.length,17)
+    for(let i=0;i<skin.count;i++)assert.ok(Math.abs(skin.getX(i)+skin.getY(i)+skin.getZ(i)+skin.getW(i)-1)<.00001)
     for(const pose of [{stance:'ponder' as const},{punch:-1},{speed:6.3},{air:1},{roll:.5},{stance:'proud' as const}]){
       hero.animate(.9,pose);hero.model.updateMatrixWorld(true)
       for(const b of hero.bones)assert.ok(b.matrixWorld.elements.every(Number.isFinite))

@@ -33,7 +33,7 @@ function plume(r:Rig, from:Point, bend:Point, to:Point, normal:Point,
 export function roosterArt():Actor {
   const r=new Rig('rooster',.545,1.209)
   const sea=0x108880, night=0x1b2b4b, jade=0x46d1ad, comb=0xe63932
-  r.feet(.195,.604,0xd76926,gold,.132)
+  r.feet(.195,.604,0xd76926,gold,.132,0,'talon')
   r.lathe([[.36,.02],[.43,.304,.308,-.05],[.67,.495,.5,-.068],[.936,.535,.535,-.048],
     [1.18,.448,.464,-.012],[1.38,.305,.308,.055],[1.45,.04,.06,.073]],
     wash(night,sea,.53,.657),22)
@@ -83,7 +83,7 @@ export function roosterArt():Actor {
     r.oval([s*.203,1.697,.429],[.158,.154,.052],0xbf5528,[0,s*.53,s*.18],14)
     r.oval([s*.276,1.546,.378],[.081,.047,.026],0xf48653,[0,s*.69,0],10)
   }
-  r.eyes(.193,1.706,.473,.112,0x85e5ca,.14)
+  r.eyes(.193,1.706,.473,.091,0xf3dca5,.14,1.056)
   const cap=r.joint('comb',[0,1.972,.143])
   const scarlet=wash(0xa71830,comb,1.955,.199)
   r.oval([0,2.023,.088],[.127,.121,.338],scarlet)
@@ -108,14 +108,14 @@ export function roosterArt():Actor {
 export function fishArt():Actor {
   const r=new Rig('fish',.54)
   const copper=0xb65229, scale=0x159fa6, fin=0xff692c, teal=0x123954, foam=0xc5fff0
-  r.feet(.212,.537,teal,0xde6629,.158)
+  r.feet(.212,.537,teal,0xde6629,.158,0,'fin')
   r.lathe([[.297,.014],[.42,.334,.438,-.009],[.711,.492,.651,-.101],
     [1.092,.551,.734,-.071],[1.416,.493,.619,-.078],[1.641,.309,.439,-.069],
     [1.724,.01,.034,-.115]],wash(0xffedbd,scale,.674,.644),24)
   r.pillar([0,1.146,.491],.477,.459,.224,copper,24,[PI/2,0,0])
   r.ring([0,1.146,.61],.446,.044,gold)
   r.oval([0,1.146,.603],[.431,.431,.199],wash(teal,0x18687a,1.061,.501),undefined,22)
-  r.eyes(.183,1.228,.778,.135,foam,0,1.06)
+  r.eyes(.183,1.228,.778,.124,foam,0,1.01)
   const lips=r.joint('lips',[0,1.023,.796])
   r.oval([0,1.023,.796],[.15,.084,.051],fin)
   r.motion(({t,talk,action})=>{

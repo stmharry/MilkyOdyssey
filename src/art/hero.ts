@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { contact } from './contact.ts'
 import { clamp, decay, mix, smooth, TAU } from '../engine/math.ts'
-import { MeshBuilder, tint, type Point, type Profile } from './mesh.ts'
+import { tint, type Point } from './mesh.ts'
+import { bodySkin, legWidth, upper as a, lower as b, rest, shoulder as shoulders, shoulderY as armHeight, shoulderZ as armDepth } from './form.ts'
 
 export type Stance = 'walk' | 'ponder' | 'proud' | 'talk' | 'stun' | 'glide'
 export interface Pose {
@@ -19,18 +21,54 @@ export interface Pose {
 
 const down = new T.Vector3(0,-1,0)
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z)
-const shoulders = .475, armHeight = 1.41, armDepth = .015
-const a = .525, b = .515
-const leg = .305, legWidth = .247
-const skinShader = () => {
-  const mat = new T.MeshStandardMaterial({vertexColors:true, roughness:.67})
+const leg=.305
+const skinShader = (pink:boolean, contacts:T.Vector3[]) => {
+  const mat = new T.MeshStandardMaterial({vertexColors:true, roughness:.718})
   mat.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float rim = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
-      outgoingLight += rim*(.075+.19*max(0.,normal.y))*vec3(1.,.83,.53);
-      outgoingLight += diffuseColor.rgb*vec3(.095,.045,.018);
-      #include <opaque_fragment>`)
+    shader.uniforms.contact={value:contacts}
+    shader.vertexShader='varying vec3 restPoint;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nrestPoint=position;')
+    shader.fragmentShader=`
+      varying vec3 restPoint;
+      uniform vec3 contact[4];
+      float occlusion(vec3 offset,vec3 n,float radius){
+        float d2=max(.001,dot(offset,offset));
+        float facing=dot(n,offset)*inversesqrt(d2);
+        return smoothstep(-.156,.963,facing)*min(1.,radius*radius/d2);
+      }
+    `+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 p=restPoint;
+        // Paint the bib on the undeformed surface so its edge remains
+        // smooth when the spine bends and follows the soft abdomen.
+        float dy=(p.y-${pink?'1.338':'1.3'})/${pink?'.347':'.363'};
+        vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.489':'.483'},dy);
+        float edge=dot(ellipse,ellipse);
+        float paper=(1.-smoothstep(.91,1.04,edge))*smoothstep(.12,.245,p.z);
+        vec3 cream=${pink?'vec3(1.,.818,.755)':'vec3(1.,.823,.516)'};
+        diffuseColor.rgb=mix(diffuseColor.rgb,cream,paper);
+        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(.15,2.125,.419);
+        float socket=1.-smoothstep(.049,.092,length(eye));
+        float chin=smoothstep(.15,.325,p.z)*(1.-smoothstep(.015,.144,abs(p.y-1.946)));
+        diffuseColor.rgb*=1.-.22*socket-.196*chin;
+      `)
+      .replace('#include <opaque_fragment>',`
+        float edgeLight = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
+        float bounce = saturate(dot(normal,vec3(-.38,.721,.576))*.65+.35);
+        vec3 glaze = ${pink?'vec3(1.,.899,.92)':'vec3(1.,.92,.723)'};
+        outgoingLight += edgeLight*(.043+.115*bounce)*glaze;
+        outgoingLight += diffuseColor.rgb*(.13+.134*bounce)*glaze;
+        float shade=occlusion(contact[0]+vViewPosition,normal,.177)
+          +occlusion(contact[1]+vViewPosition,normal,.153)
+          +occlusion(contact[2]+vViewPosition,normal,.16)
+          +occlusion(contact[3]+vViewPosition,normal,.153);
+        outgoingLight *= 1.-min(.53,.54*shade);
+        float depth=1.-smoothstep(.001,.165,abs(p.y-1.904));
+        outgoingLight*=1.-.161*depth*smoothstep(.18,.39,p.z);
+        #include <opaque_fragment>`)
   }
+  mat.customProgramCacheKey=()=>pink?'rose-skin':'gold-skin'
   return mat
 }
 
@@ -52,12 +90,13 @@ export class Hero {
   hip: T.Bone
   spine: T.Bone
   head: T.Bone
-  material = skinShader()
+  material: T.MeshStandardMaterial
   eyes: T.Group[] = []
   pupils: T.Group[] = []
   mouth: T.Mesh
   limbs: {side:number; arm:T.Bone; fore:T.Bone; hand:T.Bone; thigh:T.Bone; calf:T.Bone; foot:T.Bone}[]=[]
   mesh: T.SkinnedMesh
+  private settle: ReturnType<typeof contact>
   private time = 0
   private stride = .1
   private run = 0
@@ -69,6 +108,8 @@ export class Hero {
 
   constructor(pink = false) {
     this.pink = pink
+    const contacts=[V(),V(),V(),V()]
+    this.material=skinShader(pink,contacts)
     this.root.name = pink ? '奶粉' : '奶蛙'
     this.root.add(this.model)
     const bone = (name:string, parent:T.Object3D, x:number,y:number,z:number) => {
@@ -80,43 +121,19 @@ export class Hero {
     this.hip = bone('pelvis',this.model,0,.755,0)
     this.spine = bone('chest',this.hip,0,.45,0)
     this.head = bone('head',this.spine,0,.52,.105)
-    const builder = new MeshBuilder()
-    const skin = new T.Color(pink?0xff8da5:0xffc627)
-    const belly = new T.Color(pink?0xffdbcd:0xffe6b5)
-    const hands = pink?0x653a42:0x725039, feet = pink?0x753d42:0x785037
-    builder.bind = y => y < 1.24 ? [0,1,smooth(.84,1.24,y)] : [1,2,smooth(1.49,1.94,y)]
-    const profile:Profile[] = [
-      [.565,.004,.004,0],[.59,.259,.26,0],[.66,.472,.443,.009],[.78,.592,.558,.034],
-      [.99,.647,.611,.061],[1.17,.633,.577,.054],[1.38,.561,.496,.029],
-      [1.54,.482,.41,.015],[1.72,.387,.36,.063],[1.88,.354,.356,.124],
-      [2.018,.344,.339,.151],[2.134,.295,.297,.151],[2.222,.203,.208,.14],
-      [2.263,.105,.112,.136],[2.276,.006,.005,.132],
-    ]
-    if (pink) for (const p of profile) {
-      p[1] *= p[0]<1.48 ? 1.055 : .984
-      p[2]! *= p[0]<1.48 ? 1.095 : .98
-    }
-    const color = new T.Color()
-    builder.lathe(profile,(x,y,z)=>{
-      const patch = Math.hypot(x/(pink?.541:.503), (y-1.064)/.46)
-      const warmth = .81+.19*smooth(.67,1.26,y)-.09*Math.exp(-45*(y-1.495)**2)*Math.abs(x)
-      return color.copy(skin).lerp(belly,(1-smooth(.953,1.034,patch))*smooth(.165,.365,z))
-        .multiplyScalar(warmth)
-    },64,5)
-    const sclera = surface(pink?0x78b992:0x8bd15a,.41), iris = surface(0x0e1713,.32)
-    const sparkle = new T.MeshBasicMaterial({color:0xffffed})
-    for (const side of [-1,1]) {
-      const eye = new T.Group()
-      this.head.add(eye); this.eyes.push(eye)
-      eye.position.set(side*.207,.274,.304)
-      eye.rotation.y = side*.447
-      ball(eye,sclera,[0,0,0],[.098,.101,.067],28)
-      const pupil = new T.Group()
-      eye.add(pupil); this.pupils.push(pupil)
-      pupil.position.set(-side*.017,-.006,.052)
-      ball(pupil,iris,[0,0,0],[.056,.059,.025])
-      ball(pupil,sparkle,[-.018,.021,.023],[.009,.009,.005],10)
-      const i = this.bones.length
+    const sclera=surface(pink?0x80c394:0x95d66b,.58),iris=surface(0x070b09,.418)
+    const sparkle=new T.MeshBasicMaterial({color:0xfffee1})
+    for(const side of [-1,1]){
+      const eye=new T.Group()
+      this.head.add(eye);this.eyes.push(eye)
+      eye.position.set(side*(pink?.132:.15),pink?.367:.404,pink?.287:.285)
+      eye.rotation.y=side*(pink?.524:.528)
+      ball(eye,sclera,[0,0,0],pink?[.057,.061,.036]:[.066,.068,.037],28)
+      const pupil=new T.Group()
+      eye.add(pupil);this.pupils.push(pupil)
+      pupil.position.set(-side*.009,-.003,.033)
+      ball(pupil,iris,[0,0,0],[.035,.035,.012],24)
+      ball(pupil,sparkle,[-.017,.017,.011],[.0037,.0037,.0015],10)
       const arm = bone('shoulder.'+side,this.spine,side*shoulders,armHeight-1.205,armDepth)
       const fore = bone('elbow.'+side,arm,0,-a,0)
       const hand = bone('palm.'+side,fore,0,-b,0)
@@ -124,37 +141,14 @@ export class Hero {
       const calf = bone('knee.'+side,thigh,0,-leg,0)
       const foot = bone('ankle.'+side,calf,0,-leg,0)
       this.limbs.push({side,arm,fore,hand,thigh,calf,foot})
-      const ax = side*shoulders, az = armDepth
-      const wrist = armHeight-a-b, elbow = armHeight-a
-      builder.bind = y => y < wrist+.085 ? [i+2,i+1,smooth(wrist-.04,wrist+.085,y)] :
-        [i+1,i,smooth(elbow-.15,elbow+.15,y)]
-      const cross:Profile[] = [
-        [wrist-.04,.018],[wrist,.081],[wrist+.118,.108],[wrist+.28,.13],
-        [elbow,.133],[elbow+.23,.148],[armHeight-.055,.181],
-        [armHeight+.045,.161],[armHeight+.119,.096],[armHeight+.15,.003],
-      ]
-      for (const p of cross) {p[1] *= pink ? 1.09 : 1; p[2]=p[1]*1.1;p[3]=az;p[4]=ax}
-      builder.lathe(cross,(_,y)=> color.set(hands).lerp(skin,smooth(wrist-.005,wrist+.075,y)),24,3)
-      builder.bind=()=>[i+2]
-      builder.oval([ax,wrist-.071,az],[.087,.115,.104],hands,undefined,20)
-      for (let k=-1;k<=1;k++) builder.oval([ax-side*.011,wrist-.147+Math.abs(k)*.012,az+.054*k],
-        [.042,.071,.037],hands,[k*.053,0,-side*.11])
-      builder.oval([ax-side*.056,wrist-.066,az+.082],[.041,.079,.041],hands,[-.52,0,-side*.25])
-      builder.bind = y => y<.239 ? [i+5,i+4,smooth(.108,.239,y)] : [i+4,i+3,smooth(.34,.558,y)]
-      const tx = legWidth*side
-      const legProfile:Profile[] = [
-        [.09,.01,.01,0,tx],[.138,.082,.097,0,tx],[.23,.105,.113,0,tx],
-        [.416,.154,.149,.016,tx],[.57,.195,.201,.011,tx],[.715,.217,.253,0,tx],
-        [.816,.186,.215,0,tx],[.888,.013,.015,0,tx],
-      ]
-      builder.lathe(legProfile,(_,y)=>color.set(feet).lerp(skin,smooth(.133,.247,y)).multiplyScalar(.83),24,3)
-      builder.bind=()=>[i+5]
-      builder.oval([tx,.079,.053],[.126,.083,.19],feet,undefined,20)
-      for (let k=-1;k<=1;k++) builder.oval([tx+k*.079,.051,.198-Math.abs(k)*.02],
-        [.051,.049,.081],feet,[0,k*.22,0])
+      arm.rotation.z=side*rest
     }
-    this.mouth = ball(this.head,surface(0x422118),[0,.086,.366],[.131,.009,.014])
-    const geo = builder.geometry()
+    for(const {side,arm} of this.limbs)bone('bend.'+side,arm,0,-a,0)
+    this.mouth=ball(this.head,surface(pink?0x552830:0x442619),[0,pink?.284:.293,pink?.332:.372],[.089,.006,.012],24)
+    const lip=this.mouth.geometry.getAttribute('position')
+    for(let i=0;i<lip.count;i++)lip.setZ(i,lip.getZ(i)-1.69*lip.getX(i)**2)
+    this.mouth.geometry.computeVertexNormals()
+    const geo=bodySkin(pink)
     this.mesh = new T.SkinnedMesh(geo,this.material)
     this.mesh.name = 'skin'
     this.mesh.frustumCulled=false
@@ -162,30 +156,59 @@ export class Hero {
     this.model.add(this.mesh)
     this.model.updateMatrixWorld(true)
     this.mesh.bind(new T.Skeleton(this.bones))
+    // Soft contact from the arms moving over the abdomen. Centers are in
+    // camera space so they work with the title, dialogue and wardrobe views.
+    this.mesh.onBeforeRender=(_,__,camera)=>{
+      for(let k=0;k<2;k++){
+        const {fore,hand}=this.limbs[k]
+        contacts[2*k].set(0,-.034,0).applyMatrix4(fore.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+        contacts[2*k+1].set(0,-.082,0).applyMatrix4(hand.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      }
+    }
+    this.settle=contact(this.root,this.model,this.mesh)
     this.blinkSeed = pink ? .17 : .51
     this.animate(0,{})
   }
 
-  private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number) {
+  private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number, hold:number) {
     const {arm,fore,hand,side} = this.limbs[index]
     const len = Math.max(.001,target.length())
-    const stretch = Math.max(1,len/(a+b-.002))
-    target.multiplyScalar(1/stretch)
-    const r = len/stretch, direction = target.clone().divideScalar(r)
-    const center = (a*a-b*b+r*r)/(2*r)
+    // Only the forearm extends. The upper arm keeps its shoulder volume
+    // intact even when the striking hand reaches beyond its natural arc.
+    const length=a+.037*this.proud
+    fore.position.y=this.bones[15+index].position.y=-length
+    const span=Math.max(b+(side===1?.24:.021)*this.think+.124*this.proud, len-length+.001)
+    const direction=target.clone().divideScalar(len)
+    const center=(length*length-span*span+len*len)/(2*len)
     const elbow = pole.addScaledVector(direction,-pole.dot(direction)).normalize()
-      .multiplyScalar(Math.sqrt(Math.max(0,a*a-center*center))).addScaledVector(direction,center)
+      .multiplyScalar(Math.sqrt(Math.max(0,length*length-center*center))).addScaledVector(direction,center)
     const lower = target.sub(elbow).normalize()
     arm.quaternion.setFromUnitVectors(down,elbow.normalize())
-    arm.scale.set(1,stretch,1)
+    hand.position.y=-span
     const local = lower.applyQuaternion(arm.quaternion.clone().invert())
     fore.quaternion.setFromUnitVectors(down,local)
-    if (stretch>1) {
-      // During an extension the whole arm approaches a straight line.
-      fore.quaternion.slerp(new T.Quaternion(),smooth(1,1.8,stretch))
+    this.bones[15+index].quaternion.identity().slerp(fore.quaternion,.5)
+    hand.rotation.set(-.115,side*.12,.103*side)
+    const direct=(direction:T.Vector3,amount:number,free=false)=>{
+      if(amount<.001)return
+      const toLocal=arm.quaternion.clone().multiply(fore.quaternion).invert()
+      if(free){
+        // The hands rest behind the hips. Following the shortest arc
+        // leaves the wrists round even when the elbow turns forward.
+        hand.quaternion.slerp(new T.Quaternion().setFromUnitVectors(down,direction.normalize().applyQuaternion(toLocal)),amount)
+        return
+      }
+      const y=direction.normalize().negate()
+      const x=V().crossVectors(y,V(0,1,0)).normalize()
+      const z=V().crossVectors(x,y)
+      const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
+      q.premultiply(toLocal)
+      hand.quaternion.slerp(q,amount)
     }
-    hand.rotation.set(-.28*this.think,side*(.15+this.think*.7),.12*side)
-    hand.scale.set(1+fist*.94,(1+fist*.35)/stretch,1+fist*.82)
+    direct(V(-side,.034,.386),hold)
+    direct(side===-1?V(.76,.388,-.185):V(-.84,.08,-.42),this.think)
+    direct(V(side*.192,-.46,-1.),this.proud,true)
+    hand.scale.set(1+fist*.94,1+fist*.35,1+fist*.82)
   }
 
   animate(dt:number, pose:Pose) {
@@ -196,18 +219,18 @@ export class Hero {
     this.run = mix(this.run,speed,decay(14,dt))
     this.airborne = mix(this.airborne,air,decay(17,dt))
     this.think = mix(this.think,+(stance==='ponder'),decay(5,dt))
-    this.proud = mix(this.proud,+(stance==='proud'),decay(7,dt))
-    this.stride+=dt*(4.9+9*speed)*Math.min(1,this.run*6)
+    this.proud = mix(this.proud,+(stance==='proud'||(this.pink&&stance==='walk'&&speed<.1&&air<.01&&!punch&&!roll&&!slam&&!charge&&!swing)),decay(7,dt))
+    this.stride+=dt*(this.pink?5.4+9.8*speed:4.9+8.76*speed)*Math.min(1,this.run*6)
     const run = this.run*(1-this.airborne), phase=this.stride
     const breath=Math.sin(t*2.45), leap=this.airborne, dodge=Math.sin(roll*Math.PI)
     const stunned = stance==='stun' ? 1 : 0
     this.hip.position.y=.755+.012*breath+run*(.045-.066*Math.cos(phase*2))-.155*charge-.16*slam-.21*stunned
     this.hip.rotation.set(.1*run+.18*leap+.32*charge+.18*stunned,run*.18*Math.cos(phase)-swing*.34,
-      .054*run*Math.sin(phase)+.035*this.think)
+      (this.pink?.036:.071)*run*Math.sin(phase)+.035*this.think)
     this.spine.rotation.set(.085*run+.023*breath+.3*slam-.14*stunned,-.29*run*Math.cos(phase)+.33*punch-swing*.6,
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
-    this.head.rotation.set(-.12*run-.045*breath+.069*this.think+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
-      -.105*this.think+Math.sin(t*1.18)*.025)
+    this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
+      +.184*this.think+Math.sin(t*1.18)*.025)
     this.model.rotation.x = roll*TAU
     this.model.scale.set(1+.19*dodge,1-.36*dodge,1+.12*dodge)
     this.model.position.y = 1.07*(1-Math.cos(roll*TAU))*this.model.scale.y+.07*dodge
@@ -215,28 +238,42 @@ export class Hero {
     for(let k=0;k<2;k++) {
       const {side,thigh,calf,foot} = this.limbs[k]
       this.eyes[k].scale.y = .98-.92*Math.max(0,1-Math.abs(blink-1.78)/.095)-.22*stunned
-      this.pupils[k].position.x = -side*.017+Math.sin(t*1.6)*.008-.019*this.think
-      this.pupils[k].position.y = -.006+.009*this.think
+      this.pupils[k].position.x = -side*.009+Math.sin(t*1.6)*.004-.006*this.think
+      this.pupils[k].position.y = -.003+.005*this.think-.021*this.proud
       const walk = side*Math.cos(phase), lift = Math.max(0,side*Math.sin(phase))
-      thigh.rotation.set(-.101-run*(.81*walk+.46*lift)-(.51+side*.38)*leap-.6*charge-.5*slam-.98*dodge,
-        side*.08,side*(.115+.046*run+.24*charge))
-      calf.rotation.x=.177+run*(.15+.96*lift)+.65*leap+.93*charge+.9*slam+.93*dodge
+      thigh.rotation.set(-.101-run*((this.pink?.745:.824)*walk+(this.pink?.559:.441)*lift)-(.51+side*.38)*leap-.6*charge-.5*slam-.98*dodge,
+        side*.08,side*(.143-.065*run+.24*charge+(this.pink?.131:0)))
+      calf.rotation.x=.133+run*(.15+.96*lift)+.65*leap+.93*charge+.9*slam+.93*dodge
       foot.rotation.x=-.09+run*(.28*walk-.2)+.19*leap
+      foot.rotation.y=side*(.397-.301*run)
       const strike = side*punch>0 ? Math.abs(punch) : 0
-      const target=V(side*(.226+.081*run),-.934+.013*breath+run*(.24+.24*Math.abs(walk)),.164-.66*walk*run)
+      const target=V(side*(.175+.058*run),-.766+.009*breath+run*(.23+.251*Math.abs(walk)),.112+run*(.111-.514*walk))
+      const hold=this.pink?0:clamp(1-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.think-this.proud-stunned)
+      target.lerp(V(-side*.12,-.301+.006*breath,.496),hold)
+      if(this.pink)target.lerp(V(side*.147,-.132+.13*walk,.417-.226*walk),run*.747)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
       if(stance==='glide') target.set(side*1.025,.05,.1)
-      target.lerp(side===1?V(-.385,.182,.627):V(.49,-.281,.798),this.think)
-      target.lerp(V(.172*side,-.478,-.021),this.proud)
+      target.lerp(side===-1?V(.255,.327,.527):V(-.537,-.144,.57),this.think)
+      target.lerp(V(.256*side,-.476,-.106),this.proud)
       target.lerp(V(.32*side,.035,-.47),charge)
       target.lerp(V(side*.2,-.685,.75),slam)
       target.lerp(V(side*.15,-.26,.564),dodge)
       target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
-      const pole=V(side*(.33+this.proud+(side===-1?.64:0)*this.think),-.83,-.69+(side===1?1.25:1.86)*this.think+.68*strike)
-      this.reach(k,target,pole,Math.max(strike,charge,slam))
+      const pole=V(side*(.62+.12*run),-.54,-.42+.68*strike)
+      pole.lerp(V(side*.31,-.806,.381),hold)
+      pole.lerp(V(side, .318,-.409),this.proud)
+      pole.lerp(side===-1?V(-.42,-.97,.8):V(.75,-.64,1.18),this.think)
+      this.reach(k,target,pole,Math.max(strike,charge,slam),hold)
     }
-    this.mouth.scale.y=.009+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
+    this.mouth.scale.y=.0054+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
+    // Contacts alternate with a short flight at speed. The motor owns
+    // takeoff, gravity and landing, so never pin an airborne skeleton.
+    if(roll>0&&roll<1)this.settle(.063*dodge)
+    else if(!air&&leap<.09){
+      const flight=(this.pink?.037:.06)*run*smooth(.59,1,Math.abs(Math.cos(phase)))
+      this.settle(flight,false)
+    }
     this.material.emissive.copy(tint(0xff7836,pose.hurt??0))
   }
 }

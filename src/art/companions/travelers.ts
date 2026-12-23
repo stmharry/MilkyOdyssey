@@ -63,14 +63,18 @@ function stride(r:Rig, s:number, front:boolean, cat:boolean, coat:number, toes:n
 export function dogArt():Actor {
   const r=new Rig('dog',.64,1.27)
   const fur=0xe99039, toast=0x803a29, vest=0x23615b
+  const bodyStart=r.positions.length
   r.lathe([[.361,.014,.021,-.159],[.421,.324,.593,-.192],[.645,.498,.846,-.24],
     [.872,.52,.872,-.231],[1.041,.513,.774,-.182],
     [1.179,.482,.555,.011],[1.356,.419,.398,.103],[1.47,.184,.146,.128]],
     wash(0xc86b31,0xffc055,.38,.97),24)
   r.oval([0,.842,.497],[.337,.398,.171],ivory,undefined,18)
-  // The saddle follows the slope from the high chest down to the haunches.
-  r.lathe([[.584,.467,.454,-.268],[.797,.543,.589,-.236],[1.022,.531,.645,-.184],
-    [1.143,.491,.613,-.058],[1.226,.448,.448,.045]],wash(0x13383e,vest,.7,.52),24)
+  // Fit a continuous harness over the fur instead of intersecting the chest.
+  r.motif(bodyStart,vest,(_,y,z)=>Math.max(Math.abs(z+.217-(y-.87)*.465)-.157,.54-y))
+  for(const s of sides){
+    r.oval([s*.52,.902,-.202],[.033,.115,.121],leather,undefined,12)
+    r.oval([s*.545,.902,-.202],[.025,.079,.081],gold,undefined,12)
+  }
   r.oval([0,1.222,.056],[.516,.119,.498],0xb33728,undefined,20)
   const bell=r.joint('bell',[0,1.197,.546],r.body)
   r.ring([0,1.139,.564],.079,.023,gold,[0,0,0],14)

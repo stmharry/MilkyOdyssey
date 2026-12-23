@@ -11,10 +11,18 @@ self.addEventListener('install', event => {
     const cache = await caches.open(version)
     // Do not activate a mixed release if a CDN edge has the new worker
     // but is still serving some previous files or a fallback HTML page.
+    // A fresh page already fetched its content-hashed modules, fonts and
+    // textures. Reuse the HTTP cache for those files only. Keep the SRI
+    // check and the atomic Cache.addAll even when a local copy is found.
+    const files=refresh=>assets.map((path,i)=>new Request(new URL(path,base),{
+      cache:!refresh&&path.startsWith('assets/')?'force-cache':'reload',
+      integrity:integrity[i],
+    }))
     try{
-      await cache.addAll(assets.map((path,i)=>new Request(new URL(path,base),{
-        cache:'reload',integrity:integrity[i],
-      })))
+      try{await cache.addAll(files(false))}catch{
+        // A stale HTTP entry must not block a valid release indefinitely.
+        await cache.addAll(files(true))
+      }
     }catch(error){
       await caches.delete(version)
       throw error

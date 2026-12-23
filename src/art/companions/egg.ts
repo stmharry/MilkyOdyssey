@@ -7,7 +7,7 @@ const sea = 0x207e7a, deep = 0x103e4c, pearl = 0xfff4d8, brass = 0xb36026
 function face(r:Rig) {
   for (const s of sides) {
     r.at(r.body)
-    r.oval([s*.301,1.066,.412],[.079,.039,.014],0xf68859,[-.22,s*.64,0])
+    r.oval([s*.301,1.066,.412],[.064,.03,.012],0xf68859,[-.22,s*.64,0])
     const brow = r.joint('brow.'+s,[s*.181,1.344,.352])
     r.oval([s*.181,1.344,.352],[.063,.018,.021],leather,[-.55,s*.49,-s*.12])
     // Mount the whole eye on the slope of the shell so it blinks into the face.
@@ -23,7 +23,8 @@ function face(r:Rig) {
     const restY = brow.position.y, restZ = brow.position.z
     r.motion(({t,talk,action})=>{
       lid.rotation.set(-.32,s*.35,0,'YXZ')
-      lid.scale.y = 1-.94*Math.max(0,1-Math.abs(t%3.98-2.65)/.105)
+      const close=.94*Math.max(0,1-Math.abs(t%3.98-2.65)/.105)
+      lid.scale.set(.829,(1-close)*.793,.91)
       gaze.position.x = -.009*s+.008*sin(t*1.59)
       const raise = .012*talk-.021*action
       brow.position.y = restY+raise
