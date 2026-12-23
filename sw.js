@@ -1,6 +1,6 @@
 // This file is versioned with the build by scripts/offline.mjs.
-const version = 'milky-odyssey@0.2.0-af6cc890b406'
-const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-DQ6V5Iat.woff2","assets/Shoretext-DGqOQa64.woff2","assets/index-DPk1v2S9.js","assets/index-Dpv8LOlm.css","assets/physics-Bk9zrqjz.js","assets/three-D5VLf0r5.js","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/three.txt","manifest.webmanifest"]
+const version = 'milky-odyssey@0.3.0-f4c10388d661'
+const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-CFQLVJMk.woff2","assets/Shoretext-DCBwhNOF.woff2","assets/index-C6an5hq6.js","assets/index-Se516FsH.css","assets/physics-Bk9zrqjz.js","assets/three-D39TN6Bk.js","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/three.txt","manifest.webmanifest"]
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
