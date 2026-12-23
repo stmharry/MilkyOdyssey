@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { landmark } from '../../../art/landmarks/2.ts'
-import { assemble, Craft, cos, PI, random, sin, TAU } from '../../../art/landmarks/craft.ts'
+import { assemble, Craft, cos, PI, random, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { ashlar, spall } from './stone.ts'
@@ -10,6 +10,195 @@ import { causeway } from './causeway.ts'
 const chalk=0xffdc9b,clay=0xc27242,bronze=0x793e32,tile=0x174459,jade=0x169591,gold=0xffb838
 const stones=[0xd88b53,0xc47746,0xf2bb76,0xe1a05e]
 
+// The winged dial sits in the same cut sandstone batch as the approach.
+// Work in the monument's local units so the bearings line up with its hours.
+function observatory(b:Craft,scale:number,base:number){
+  const start=b.positions.length
+  const brass=0xffcf62,ink=0x112f43,verdigris=0x38beb0
+  // Turn the lip back into the bore. From the road below, the underside
+  // and inside wall of the wheel are almost as visible as its face.
+  const profile=[
+    [4.09,-.79,bronze],[3.97,-.71,gold],[3.97,-.47,brass],[4.01,-.39,ink],
+    [4.01,.38,tile],[3.94,.48,gold],[3.94,.74,brass],[4.08,.88,gold],
+    [4.18,.86,bronze],[4.23,.74,tile],[4.65,.74,tile],[4.72,.88,jade],
+    [4.86,.89,verdigris],[4.98,.76,brass],[4.98,.55,gold],[4.91,.46,bronze],
+    [4.91,-.51,tile],[4.97,-.62,gold],[4.97,-.79,brass],[4.82,-.83,bronze],
+  ]
+  b.rings(profile.length-1,60,(v,_,a)=>{
+    const [r,z]=profile[Math.round(v*(profile.length-1))]
+    return [r*sin(a),22+r*cos(a),z]
+  },(_,__,___,v)=>profile[Math.round(v*(profile.length-1))][2])
+
+  // Each hour has a luminous stone in the old dial. Set it in a boss,
+  // with four shorter graduations between it and the next stone.
+  const bezel=[[.22,.81,ink],[.31,.89,tile],[.4,.93,brass],[.48,.73,bronze]]
+  for(let i=0;i<60;i++){
+    const a=i*TAU/60
+    if(i%5){
+      const short=i%5===1||i%5===4
+      b.box([4.45*sin(a),22+4.45*cos(a),.79],[.105,short?.22:.36,.12],short?jade:brass,[0,0,-a])
+    }else{
+      b.rings(3,8,(v,_,u)=>{
+        const [r,z]=bezel[Math.round(v*3)]
+        return [4.47*sin(a)+r*sin(u),22+4.47*cos(a)+r*cos(u),z]
+      },(_,__,___,v)=>bezel[Math.round(v*3)][2])
+    }
+    if(i%5===0||i%5===2||i%5===3){
+      b.box([3.98*sin(a),22+3.98*cos(a),0],[i%5?.11:.25,.11,.81],brass,[0,0,-a])
+    }
+  }
+
+  for(const s of [-1,1]){
+    // Swept pinions pivot on the east and west bearings. Each copper
+    // blade has a folded spine, a gilt leading edge and a dark return.
+    for(let j=0;j<5;j++){
+      const first=b.positions.length/3
+      for(let k=0;k<=6;k++){
+        const t=k/6,w=(1-t**4)*(.32-.018*j)+.018
+        const x=4.17-.09*j+t*(4.74-.45*j)
+        const y=22.08-.46*j+.38*t+(2.22-.38*j)*t*t
+        const z=.16-.22*t-.055*j
+        for(const [dy,dz,c] of [[-w,0,bronze],[-.74*w,.1,ink],[.29*w,.32,j?jade:gold],
+          [.72*w,.22,j?verdigris:brass],[w,0,brass],[0,-.26,bronze]]){
+          b.vertex(s*x,y+dy,z+dz,c)
+        }
+        if(k)for(let m=0;m<6;m++){
+          const u=first+k*6+m,v=first+k*6+(m+1)%6
+          if(s>0)b.quad(u-6,u,v,v-6)
+          else b.quad(v-6,v,u,u-6)
+        }
+      }
+      const tip=b.positions.length/3-6
+      for(let m=1;m<5;m++){
+        if(s>0)b.indices.push(tip,tip+m+1,tip+m)
+        else b.indices.push(tip,tip+m,tip+m+1)
+      }
+    }
+    // Split sighting horns leave a slot of sky over the noon mark.
+    for(let j=0;j<3;j++){
+      const a=s*(.11+j*.47),h=7.51-.71*j
+      const point=(r:number,u:number,z:number):Point=>[r*sin(a)+u*cos(a),22+r*cos(a)-u*sin(a),z]
+      const k=b.positions.length/3
+      for(const [r,u,z,c] of [[4.73,0,.38,bronze],[5.44,.39,.29,gold],[h,0,.04,brass],
+        [5.44,-.39,.29,brass],[5.66,0,.72,jade],[5.56,0,-.37,tile]]){
+        b.vertex(...point(r,u,z),c)
+      }
+      for(let i=0;i<4;i++){
+        const u=k+i,v=k+(i+1)%4
+        b.indices.push(u,v,k+4,v,u,k+5)
+      }
+      b.beam(point(5.42,0,.7),point(h,0,.04),.085,brass,.012,5)
+    }
+
+    // The tapered stelae keep their original inset stones. Fluted rails
+    // and dark enamel separate them from the sun-bleached outer arrises.
+    const x=s*1.56
+    for(const side of [-1,1]){
+      const k=b.positions.length/3
+      for(const y of [10.1,16.55]){
+        const r=.69-.0414*(y-9.93)
+        for(const [u,d,c] of [[0,.026,ink],[.65,.026,tile],[.7,.11,gold],
+          [.79,.16,brass],[.91,.085,bronze],[1.12,.12,chalk],[1.28,-.15,clay],[.96,-.32,bronze]]){
+          b.vertex(x+side*u*r,y,r+d,c)
+        }
+      }
+      for(let j=k;j<k+7;j++){
+        if(side>0)b.quad(j,j+1,j+9,j+8)
+        else b.quad(j+1,j,j+8,j+9)
+      }
+    }
+    for(let j=0;j<9;j++){
+      const y=10.58+j*.69,z=.81-j*.024
+      if(j%3===0){
+        b.pillar([x,y,z],.26,.2,.13,ink,8,[PI/2,0,0])
+        b.jewel([x,y,z+.085],.16,.54,brass,4)
+      }else b.box([x,y,z],[.13,.13,.052],verdigris,[0,0,PI/4])
+    }
+    // Splayed lotus capitals cradle the lower arc of the dial.
+    b.stack(x,0,[[16.08,.63,bronze],[16.19,.71,brass],[16.33,.73,ink],
+      [16.48,.68,jade],[17.02,1.14,tile],[17.15,1.21,gold],[17.29,1.14,chalk],
+      [17.44,.99,bronze],[17.69,.86,tile],[17.7,.01,clay]],12)
+    for(let j=0;j<12;j++){
+      const a=j*TAU/12,i=b.positions.length/3
+      for(const [u,y,r,c] of [[0,16.36,.75,bronze],[.24,16.93,1.13,jade],
+        [0,17.17,1.26,brass],[-.24,16.93,1.13,verdigris],[0,16.85,1.26,gold]]){
+        b.vertex(x+r*sin(a+u),y,r*cos(a+u),c)
+      }
+      for(let m=0;m<4;m++)b.indices.push(i+m,i+(m+1)%4,i+4)
+    }
+    // Cap each lantern with a small open meridian and a plumb jewel.
+    const tower=3.42*s
+    for(const [y,w,c] of [[13.12,1.92,tile],[13.25,1.79,gold],[14.94,1.81,jade],[15.06,2.16,brass]]){
+      b.box([tower,y,-2.49],[w,.13,w],c)
+    }
+    b.hoop([tower,16.81,-2.49],.59,.11,gold,16)
+    b.pillar([tower,17.31,-2.49],.045,.045,.28,bronze,5)
+    b.jewel([tower,16.88,-2.49],.23,.79,verdigris)
+    b.jewel([tower,17.48,-2.49],.14,.51,brass)
+  }
+  for(let i=start;i<b.positions.length;i+=3){
+    b.positions[i]*=scale
+    b.positions[i+1]=base+b.positions[i+1]*scale
+    b.positions[i+2]=-32+b.positions[i+2]*scale
+  }
+}
+
+// The sun shares its unlit batch with the lanterns and hour stones. Only
+// the sphere gets a hot centre, rolling amber limb and fine mottling.
+function sunlight(material:T.MeshBasicMaterial){
+  material.fog=false
+  material.customProgramCacheKey=()=>'sanctuary-sun'
+  material.onBeforeCompile=shader=>{
+    const varyings='varying vec3 solarPos,solarNormal,solarView;\n'
+    shader.vertexShader=varyings+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      solarPos=position-vec3(0.,22.,0.);
+      solarNormal=normalMatrix*solarPos;
+      solarView=-mvPosition.xyz;
+    `)
+    shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(dot(solarPos,solarPos)<4.){
+        vec3 p=normalize(solarPos);
+        float face=max(0.,dot(normalize(solarNormal),normalize(solarView)));
+        vec3 flow=sin(p.yzx*8.+sin(p.zxy*11.)+p*4.);
+        float grain=dot(flow,sin(p*23.+flow*3.))*.036;
+        float heat=face+.14*p.y-.08*p.x+grain;
+        vec3 fire=mix(vec3(1.,.25,.02),vec3(1.,.78,.135),smoothstep(.02,.61,heat));
+        diffuseColor.rgb=mix(fire,vec3(1.,1.,.78),smoothstep(.45,1.06,heat));
+        diffuseColor.rgb+=vec3(0.,.54,.25)*(1.-smoothstep(.04,.23,face));
+      }
+    `)
+  }
+}
+
+// A single depth-tested solar aureole. Place it through the equator of
+// the orb so nearer spokes and the solid sun itself mask the light.
+function aureole(){
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec2 disc;
+      void main(){
+        disc=position.xy;
+        vec4 centre=modelViewMatrix*vec4(0.,0.,0.,1.);
+        centre.xy+=disc*length(modelMatrix[0].xyz);
+        gl_Position=projectionMatrix*centre;
+      }`,
+    fragmentShader:`
+      varying vec2 disc;
+      void main(){
+        float d=max(0.,length(disc)-1.74);
+        float glow=.52*exp(-4.6*d)+.31*exp(-1.45*d);
+        gl_FragColor=vec4(1.,.49,.072,glow*(1.-smoothstep(1.5,2.25,d)));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mesh=new T.Mesh(new T.PlaneGeometry(8,8),material)
+  mesh.position.y=22
+  return mesh
+}
+
 export function sanctuary(land:Land,walls:Wall[]){
   const b=new Craft(),rng=random(937)
   const monument=landmark('monument')
@@ -17,8 +206,12 @@ export function sanctuary(land:Land,walls:Wall[]){
   monument.root.name='日輪神殿'
   // Keep the luminous core legible even through the long view's sand haze.
   monument.root.traverse(o=>{
-    if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.fog=false
+    if(!(o instanceof T.Mesh))return
+    if(o.material instanceof T.MeshBasicMaterial)sunlight(o.material)
+    else erode(o.material,true)
   })
+  monument.root.add(aureole())
+  observatory(b,scale,y)
   monument.root.scale.setScalar(scale)
   monument.root.position.set(0,y,-32)
   walls.push({x:0,y:y+5,z:-32,width:9.1*scale,height:10.6,depth:9.1*scale},

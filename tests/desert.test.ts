@@ -100,3 +100,30 @@ test('the sun wheel fits the initial view above the ruins within the mobile scen
     assert.equal(ray.intersectObjects(blockers).length,0)
   }
 })
+
+test('the sun stays visible inside the turning wheel from the scenic overlook',()=>{
+  const camera=new T.PerspectiveCamera(42,844/390,.089,440)
+  camera.position.set(-2,land.floor(-2,-7)+1.37,-7)
+  const sun=props.find(p=>p.root.name==='日輪神殿')!
+  const core=sun.root.localToWorld(new T.Vector3(0,22,0))
+  camera.lookAt(core)
+  camera.updateMatrixWorld()
+  const solids:T.Mesh[]=[]
+  for(const p of props){
+    p.root.updateMatrixWorld()
+    p.root.traverse(o=>{if(o instanceof T.Mesh&&o.material.depthWrite)solids.push(o)})
+  }
+  // Sample the centre and a circle just inside the projected 31px limb.
+  const ray=new T.Raycaster()
+  for(const t of [0,1.5]){
+    sun.update?.(t)
+    sun.root.updateMatrixWorld()
+    for(let i=0;i<=8;i++){
+      const a=i*TAU/8,r=i?28:0
+      ray.setFromCamera(new T.Vector2(r*Math.cos(a)/422,r*Math.sin(a)/195),camera)
+      const hit=ray.intersectObjects(solids)[0]
+      assert.ok(hit?.object instanceof T.Mesh&&hit.object.material instanceof T.MeshBasicMaterial)
+      assert.ok(hit.point.distanceTo(core)<2)
+    }
+  }
+})
