@@ -24,6 +24,12 @@ export class Display {
     window.addEventListener('resize',()=>this.resize())
     window.visualViewport?.addEventListener('resize',()=>this.resize())
   }
+  /** Issue program links while the cover or travel fade is still on screen.
+   * Use the actual lights and materials, even for a distant LOD or a hidden
+   * particle batch. No extra draws, readbacks or waits on the driver. */
+  prepare(objects:T.Object3D[]){
+    for(const root of objects)this.renderer.compile(root,this.camera,this.scene)
+  }
   resize() {
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight)
     const {width,height}=resolution(w,h,devicePixelRatio,this.quality,this.pace.relief)

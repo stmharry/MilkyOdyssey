@@ -137,7 +137,16 @@ export class Adventure {
     if(!document.fullscreenEnabled&&!document.documentElement.requestFullscreen)
       document.querySelector<HTMLElement>('[data-do="fullscreen"]')!.hidden=true
     this.draw(0)
+    this.prepareApproach()
     requestAnimationFrame(this.tick)
+  }
+  private prepareApproach(){
+    const roots=[...this.world.approach,this.effects.root,this.trail.root]
+    if(this.here===0){
+      if(this.book.has('rescued0'))roots.push(this.village.get('table').root)
+      if(this.book.has('met'))roots.push(this.village.get('tripod').root)
+    }
+    this.display.prepare(roots)
   }
   private sightlines(){
     // Exclude roof overhangs from foot collision. The orbit still has to see them.
@@ -172,6 +181,7 @@ export class Adventure {
     this.village=pack?new Expedition(this,pack):new Village(this)
     this.village.placeCamera()
     d.scene.add(this.village.root)
+    this.prepareApproach()
     this.ui.arrive(0)
     this.accumulator=0;this.last=0
     d.pace.clear()

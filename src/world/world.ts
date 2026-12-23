@@ -30,6 +30,8 @@ export class Landscape {
   water:ReturnType<typeof water>
   private quality=1
   props:Prop[]=[]
+  // Each branch represents a shader first reached on a run or a fast turn.
+  readonly approach:T.Object3D[]=[]
   constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring,readonly region?:Region) {
     const l=land
     scene.add(this.root)
@@ -44,12 +46,17 @@ export class Landscape {
     const trees=grove(l,climate,this.walls,time,reflected,detail,shade)
     this.meadow=new Meadow(l,climate,time,shade)
     this.root.add(ground,this.meadow.root,stones,trees)
-    if(l.id===0)this.add(bellSquare(l,this.walls))
+    if(l.id===0){
+      const square=bellSquare(l,this.walls)
+      this.add(square)
+      this.approach.push(square.root,this.wildlife.root)
+    }
     for(const [i,lot] of l.lots.entries()){
       const prop=structure(lot.type,lot.roof,l.seed+i)
       prop.root.position.set(lot.x,lot.base,lot.z)
       prop.root.rotation.y=lot.yaw
       this.add(prop)
+      if(l.id===0&&lot.type==='mill')this.approach.push(prop.root)
       this.walls.push(...lotWalls(lot))
     }
     if(l.id===0)this.root.add(stonework(l,this.contacts),market(l,this.meadow.time),cascade(this.meadow.time,reflected),outflow(this.meadow.time,reflected))

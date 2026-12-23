@@ -22,7 +22,7 @@ export async function withGame(check,options={}){
       // Keep WebGL initialization, resource setup, rigs, UI, Rapier and
       // simulation intact. Opt-in only for tests without visual assertions.
       for(const [file,patch] of [
-        ['engine/display','Display.prototype.draw=function(){this.dirty=false}; window.__simulationOnly=true'],
+        ['engine/display','Display.prototype.draw=function(){this.dirty=false};Display.prototype.prepare=()=>{}; window.__simulationOnly=true'],
         ['world/reflection','BankReflection.prototype.render=()=>{}'],
         ['art/studio','Studio.prototype.draw=()=>{}'],
         ['art/sites','Sites.prototype.draw=()=>{}'],
