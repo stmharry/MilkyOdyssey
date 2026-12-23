@@ -33,9 +33,11 @@ function observe(){
     if(!loader)return
     // 81% is the join before the final assembly, warmup and first draw.
     if(document.getElementById('progress')?.style.width==='81%')sample.readyMs??=performance.now()
-    if(loader.style.pointerEvents==='none')sample.titleMs??=performance.now()
+    if(loader.style.opacity==='0')sample.fadeStartMs??=performance.now()
+    if(!document.getElementById('ui')?.inert&&loader.style.pointerEvents==='none')sample.titleMs??=performance.now()
     if(!loader.isConnected){
       sample.loadMs=performance.now()
+      sample.titleMs??=sample.loadMs
       observer.disconnect()
     }
   }).observe(document,{subtree:true,childList:true,attributeFilter:['style']})
@@ -75,11 +77,11 @@ try{
           return {file,startTime:entry.startTime,responseEnd:entry.responseEnd,initiator:entry.initiatorType}
         })
         const last=Math.max(...prerequisites.map(r=>r.responseEnd))
-        const {loadMs,titleMs,readyMs,longTasks}=window.startupSample
+        const {loadMs,titleMs,readyMs,fadeStartMs,longTasks}=window.startupSample
         const gl=document.getElementById('game').getContext('webgl2')
         const info=gl.getExtension('WEBGL_debug_renderer_info')
         const renderer=gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER)
-        return {loadMs,titleMs,readyMs,afterResponsesMs:titleMs-last,afterReadyMs:titleMs-readyMs,fadeMs:loadMs-titleMs,longTasks,prerequisites,renderer}
+        return {loadMs,titleMs,fadeStartMs,readyMs,afterResponsesMs:titleMs-last,afterReadyMs:titleMs-readyMs,fadeMs:loadMs-fadeStartMs,longTasks,prerequisites,renderer}
       },files)
       if(backend!=='simulation')assert.doesNotMatch(sample.renderer,/SwiftShader|llvmpipe|software|softpipe|lavapipe/i)
       if(backend==='vulkan'){

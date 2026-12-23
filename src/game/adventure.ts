@@ -153,6 +153,14 @@ export class Adventure {
       document.querySelector<HTMLElement>('[data-do="fullscreen"]')!.hidden=true
     this.prepareApproach()
     this.draw(0)
+  }
+  revealTitle(){
+    // Sample held pad buttons and the stick before allowing any actions.
+    // A button already down needs a new press and the stick must centre.
+    this.input.frame(0)
+    this.input.clear()
+    this.ui.controller(this.input.labels)
+    this.ui.dom.inert=false
     requestAnimationFrame(this.tick)
   }
   private prepareApproach(){

@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  waitForMe:['我還沒按','I didn’t press that','我还没按'],
+  waitForMeText:[
+    '點進度條不會啟程了。手把的按鈕也要等標題畫面出來，放開再按一次。太陽還是會躲。',
+    'Tapping the loading bar no longer starts a journey. Holding a controller button? Release it and press again on the title screen. The sun still ducks.',
+    '点进度条不会启程了。手柄的按键也要等标题画面出来，松开再按一次。太阳还是会躲。',
+  ],
   morning:['天亮了沒','Is it morning yet?','天亮了没'],
   morningText:[
     '渡河時點一下畫面。太陽會下山看看天亮了沒。村子一邊收材料，一邊長草。等太陽回來再開口問，牠也不會說。',

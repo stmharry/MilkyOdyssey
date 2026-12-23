@@ -37,13 +37,7 @@ async function boot() {
   ])
   await new Promise(requestAnimationFrame)
   const game=new Adventure(display,world)
-  if(import.meta.env.DEV)Object.assign(window,{game})
   advance(19)
-  requestAnimationFrame(()=>{
-    el('load').style.opacity='0'
-    el('load').style.pointerEvents='none'
-    setTimeout(()=>el('load')?.remove(),680)
-  })
   if(import.meta.env.PROD&&'serviceWorker' in navigator){
     // A CDN can still serve the previous sw.js after this entry is live.
     const scope=import.meta.env.BASE_URL
@@ -51,9 +45,19 @@ async function boot() {
     void navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'})
       .catch(()=>game.ui.toast(t('offline')))
   }
+  // The portrait progress bar overlaps Set out. Keep intercepting taps
+  // until the actual fade ends. Reduced motion has no transition to await.
+  await new Promise(requestAnimationFrame)
+  const loader=el('load')
+  loader.style.opacity='0'
+  await Promise.allSettled(loader.getAnimations().map(animation=>animation.finished))
+  game.revealTitle()
+  loader.remove()
+  if(import.meta.env.DEV)Object.assign(window,{game})
 }
 boot().catch(e=>{
   console.error(e)
+  el('load').style.opacity='1'
   el('loadText').textContent=e instanceof GraphicsUnavailable?e.message:t('mist')
   el('retry').hidden=false
 })

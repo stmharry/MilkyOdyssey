@@ -49,6 +49,7 @@ export class Input {
   private cursor=0
   private axisRepeat=0
   private title=new TitleGestures(key=>this.tap(key))
+  private padBlocked=false
   private padInUse=false
   private waitForRest=false
   constructor(readonly area:HTMLElement,unlock:()=>void) {
@@ -56,6 +57,7 @@ export class Input {
     this.dot=document.querySelector('#stick b')!
     document.documentElement.classList.toggle('touch',this.touch)
     addEventListener('pointerdown',e=>{
+      if(area.inert)return
       unlock()
       this.titleDevice=e.pointerType==='touch'?'touch':'keys'
       this.haptics.select(this.titleDevice)
@@ -146,7 +148,7 @@ export class Input {
       if(this.active){e.preventDefault();this.wheel+=e.deltaY*.004}
     },{passive:false})
     addEventListener('keydown',e=>{
-      if(e.ctrlKey||e.altKey||e.metaKey||(!this.menuKey&&editable(e.target)))return
+      if(area.inert||e.ctrlKey||e.altKey||e.metaKey||(!this.menuKey&&editable(e.target)))return
       if(!e.repeat){this.titleDevice='keys';this.haptics.select('keys');unlock()}
       // Menus handle navigation synchronously, including on form controls.
       // Dialogue and play keep their own frame-based action bindings.
@@ -167,6 +169,7 @@ export class Input {
       }
     })
     addEventListener('keyup',e=>{
+      if(area.inert)return
       this.down.delete(e.code)
       const key=binding[e.code]
       if(key)this.button(key,e.code,false)
@@ -220,13 +223,22 @@ export class Input {
     this.pointers.clear()
     if(!this.active&&document.pointerLockElement===this.area)document.exitPointerLock()
   }
+  private connectedPad(){
+    if(this.padBlocked)return
+    try{return navigator.getGamepads?.().find(p=>p?.connected)}
+    catch(error){
+      // An embedding page can disable Gamepad access. Touch and keys still work.
+      if(!(error instanceof DOMException&&error.name==='SecurityError'))throw error
+      this.padBlocked=true
+    }
+  }
   frame(dt:number){
     const key=(code:string)=> +this.down.has(code)
     const gain=stickScale(this.thumbX,this.thumbZ,.057)
     let x=key('KeyD')-key('KeyA')+this.thumbX*gain,z=key('KeyS')-key('KeyW')+this.thumbZ*gain
     const title=this.title.active
     if(title){x+=this.title.x;z+=this.title.z}
-    const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected)
+    const pad=this.connectedPad()
     if(!pad){
       this.waitForRest=this.padInUse=false
       if(this.gamepad){

@@ -66,7 +66,7 @@
   <body>
     <main id="app">
       <canvas id="game" aria-label="奶蛙傳說 3D 冒險"></canvas>
-      <div id="ui"></div>
+      <div id="ui" inert></div>
       <div id="load" role="status">
         <svg id="landscape" viewBox="0 0 1600 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <defs>
@@ -146,11 +146,18 @@
       // The sun is awake before the game code arrives.
       {
         const sun=document.getElementById('daybreak')
+        const loader=document.getElementById('load')
+        const retry=document.getElementById('retry')
         const rise=()=>sun.classList.remove('hide')
         sun.addEventListener('animationend',rise)
         sun.addEventListener('animationcancel',rise)
-        document.getElementById('load').addEventListener('pointerdown',event=>{
-          if(event.isPrimary&&event.button===0&&document.getElementById('retry').hidden&&
+        // A finger can land on the meter and lift after it disappears.
+        // Suppress the synthetic click on the newly exposed title button.
+        loader.addEventListener('touchstart',event=>{
+          if(retry.hidden&&event.cancelable)event.preventDefault()
+        },{passive:false})
+        loader.addEventListener('pointerdown',event=>{
+          if(event.isPrimary&&event.button===0&&retry.hidden&&
             !matchMedia('(prefers-reduced-motion: reduce)').matches)sun.classList.add('hide')
         })
       }
