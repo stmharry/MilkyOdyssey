@@ -5,7 +5,8 @@ import { noiseAtlas, rgb, type Climate } from './sky.ts'
 import { sunward } from './skyline.ts'
 import type { BankReflection } from './reflection.ts'
 import type { GroundContacts } from './pigment.ts'
-import type { Land } from './valley.ts'
+import { river, type Land } from './valley.ts'
+import { chartRiver, whiteCurrent, whiteLight, whiteFinish } from './whiteRiver.ts'
 
 // Emit ripples in world space at footfalls. Old rings advect downstream
 // and decay even after the player stops, jumps or leaves the shallows.
@@ -13,15 +14,25 @@ export class Wake {
   rings=Array.from({length:4},()=>new T.Vector4(0,0,0,0))
   active={value:0}
   contact={value:new T.Vector3()}
+  velocity={value:new T.Vector2()}
+  whiteRiver=false
   private cursor=0
   private wet=false
   private last=new T.Vector3()
   update(player:T.Vector3,wet:boolean,dt:number) {
     this.active.value=0
-    this.contact.value.set(player.x,player.z,wet?1:0)
+    const p=this.contact.value
+    if(this.whiteRiver&&wet&&this.wet&&dt>0){
+      const speed=this.velocity.value,blend=1-Math.exp(-9*dt)
+      speed.x+=((player.x-p.x)/dt-speed.x)*blend
+      speed.y+=((player.z-p.y)/dt-speed.y)*blend
+      speed.clampLength(0,5)
+    }else this.velocity.value.set(0,0)
+    p.set(player.x,player.z,wet?1:0)
     for(const ring of this.rings){
       if(ring.w<=0)continue
       ring.w=Math.max(0,ring.w-.891*dt)
+      if(this.whiteRiver)ring.y+=river(ring.x+dt*.33)-river(ring.x)
       ring.x+=dt*.33;ring.z+=dt*(.96+ring.w*.64)
       if(ring.w>0)this.active.value=1
     }
@@ -38,14 +49,17 @@ export class Wake {
  * shoreline foam. The far bank is projected separately from the sky so
  * surface roughness can break up its reflection without bending the shore. */
 export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts,wake:Wake) {
+  const white=land.id===0
+  wake.whiteRiver=white
   const material=new ScenicMaterial({
     uniforms:{
       evening:{value:0},clearRiver:{value:0},table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,wader:wake.contact,
-      milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},
+      velocity:wake.velocity,milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},
       contact:{value:contacts.map},bank:mirror.image,bankView:mirror.vp,shimmer:mirror.visibility,
     },
     vertexShader:`
       attribute float depth;
+      ${white?'attribute vec4 stream; varying vec4 course;':''}
       varying vec3 wp;
       varying vec4 reflected;
       varying float edge;
@@ -55,7 +69,14 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         wp=(modelMatrix*vec4(position,1.)).xyz;
         edge=depth;
         reflected=bankView*vec4(wp,1.);
+        ${white?`
+        course=stream;
+        wp.y+=.016*sin(2.13*stream.x+1.24*stream.y-1.74*time)
+             +.009*cos(2.68*stream.x-1.63*stream.y-1.64*time);
+        edge+=wp.y-modelMatrix[3].y;
+        `:`
         wp.y+=.018*sin(1.8*wp.x+3.*wp.z-1.1*time)+.009*cos(3.*wp.x+2.2*wp.z+time);
+        `}
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
     fragmentShader:`
@@ -65,11 +86,13 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
       uniform sampler2D table,bank,contact;
       uniform vec3 milk,sky,sunDir,wader;
       uniform vec4 ripples[4];
+      ${white?'varying vec4 course; uniform vec2 velocity;':''}
       uniform float time,wake,shimmer,clearRiver,evening;
       void main(){
         vec3 view=normalize(cameraPosition-wp);
         float up=clamp(abs(view.y),.001,1.);
         float fresnel=pow(1.-up,2.86);
+        ${white?whiteCurrent:`
         vec2 flow=wp.xz-vec2(.91*time,0.);
         vec4 swells=texture2D(table,flow*vec2(.039,.123));
         vec2 curl=vec2(swells.r-.5,swells.g-.5);
@@ -77,6 +100,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         vec4 a=texture2D(table,wp.xz*vec2(.065,.282)-vec2(.038,.031)*time+.047*curl);
         vec4 b=texture2D(table,(wp.xz+vec2(-.843,.12)*time)*vec2(.154,.119)+.018*silk.gr);
         vec2 slopes=(a.rg-.5)*.196+(b.br-.5)*.106+curl*.113;
+        `}
         float rings=0.;
         if(wake>.0)for(int i=0;i<4;i++){
           vec4 k=ripples[i];
@@ -94,16 +118,25 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         if(wader.z>.5){
           vec2 rel=wp.xz-wader.xy;
           float len=length(rel);
+          ${white?`
+          vec2 drift=.78*along-velocity;
+          vec2 axis=drift/max(.001,length(drift));
+          rel=vec2(dot(rel,axis),dot(rel,vec2(-axis.y,axis.x)));
+          `:''}
           float roll=len-.375-.056*curl.x-.043*sin(14.*len-2.9*time);
           float bow=1.-smoothstep(.037,.14,abs(roll));
           float tail=smoothstep(.14,.84,rel.x)*(1.-smoothstep(.85,1.78,rel.x));
           float trail=abs(abs(rel.y)-.29-.096*rel.x-.122*curl.y);
           hull=bow*(.76+.27*a.r)+tail*(1.-smoothstep(.0,.16,trail))*.71*b.b;
-          slopes+=.21*hull*rel/max(.23,len);
+          ${white?`
+          hull*=mix(.4,1.19,smoothstep(.0,1.17,length(drift)));
+          `:''}
+          slopes+=.21*hull*(wp.xz-wader.xy)/max(.23,len);
         }
         vec3 normal=normalize(vec3(slopes.x,1.,slopes.y));
         vec3 refl=reflect(-view,normal);
         float sun=max(0.,dot(refl,sunDir));
+        ${white?whiteLight:`
         vec2 offset=vec2(slopes.x*.127,slopes.y*.214)*(1.+.45*fresnel);
         vec2 uv=.5+.5*reflected.xy/max(.0001,reflected.w)+offset;
         vec4 scene=texture2D(bank,uv);
@@ -117,6 +150,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         float milky=smoothstep(.277,.623,current+.134*channel);
         vec3 pool=mix(vec3(.446,.729,.658),vec3(.134,.536,.566),channel);
         vec3 under=mix(pool,vec3(.919,.962,.903),milky*.9);
+        `}
         // At the family breakfast the held morning finally dissolves.
         // Distort a stationary bed beneath the current, never the shoreline.
         if(clearRiver>.5){
@@ -131,6 +165,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
           under=mix(sand,green,.25+.719*channel);
           under+=vec3(.191,.33,.208)*vein*(1.-.72*channel)*(.24+.88*stones.r);
         }
+        ${white?whiteFinish:`
         vec3 color=mix(under,mirror,.154+.431*fresnel+.21*scene.a);
         color*=mix(vec3(.332,.496,.55),vec3(1.),shadow);
         float shore=1.-smoothstep(.026,.243,edge+(swells.r-.5)*.186);
@@ -150,6 +185,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         color=mix(color,milk,light*(.29+.71*shadow));
         float glitter=smoothstep(.661,.82,a.b*.78+b.b*.22)*smoothstep(.515,.638,a.r);
         color+=vec3(1.,.881,.606)*(gleam+glitter*(.31+.74*pow(sun,5.)))*shadow;
+        `}
         color=mix(color,vec3(.626,.786,.813),smoothstep(23.,78.,distance(cameraPosition,wp))*.76);
         ${darkRiver}
         gl_FragColor=vec4(color,1.);
@@ -160,6 +196,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
   const p=g.getAttribute('position'), depth=[]
   for(let k=0;k<p.count;k++)depth.push(land.water-land.ground(p.getX(k),p.getZ(k)))
   g.setAttribute('depth',new T.Float32BufferAttribute(depth,1))
+  if(white)chartRiver(g,depth)
   const index=g.index!,ids:number[]=[]
   for(let i=0;i<index.count;i+=3){
     const a=index.getX(i),b=index.getX(i+1),d=index.getX(i+2)
