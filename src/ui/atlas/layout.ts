@@ -5,12 +5,13 @@ import type { Land } from '../../world/valley.ts'
 type Box = XZ & { halfWidth: number; halfHeight: number }
 export const lettering = 3.95
 
-export function places(region?: Region, shops = false): Site[] {
+export function places(region?: Region, shops = false, garden = false): Site[] {
   // The key already names both gates. Never displace a duplicate name
   // into another district when the objective sits on the gate.
   if (region) return region.labels.filter(([, , name]) => name !== region.points.next[2] && name !== region.points.back[2])
   const village: Site[] = [[21,-11,'風車'],[-18,-24,'鐘野'],[14,-40,'山門'],[-14,23,'竹窗'],[0,33,'風起坡'],[24,26,'日照祠']]
   if (shops) village.push([-8.8,-17.4,'旅裝舖'],[-32.8,-18,'道場'])
+  if (garden) village.push([30.2,18.4,'花圃'])
   return village
 }
 

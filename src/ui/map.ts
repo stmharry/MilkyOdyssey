@@ -13,12 +13,12 @@ function key(symbol: string, label: string) {
   return `<span><svg viewBox="-5 -5 10 10" aria-hidden="true">${symbol}</svg>${label}</span>`
 }
 
-export function chart(land:Land,player:XZ,yaw:number,dew:Dew,shops=false,region?:Region,objective?:Objective) {
+export function chart(land:Land,player:XZ,yaw:number,dew:Dew,shops=false,region?:Region,objective?:Objective,garden=false) {
   const target = objective?.point?.root.position
   const doors = gates(land, region)
   const motif = vignette(land.id)
   const obstacles = markerBounds(land, player, motif, doors, dew.items.map(item => item.position), target)
-  const names = captions(places(region, shops), obstacles)
+  const names = captions(places(region, shops, garden), obstacles)
   const doorArt = doors.map((_,i) => gate(i ? returning : onward))
   const objectiveKey = target ? '<svg viewBox="-7 -7 14 14" aria-hidden="true">'+destination+'</svg>' : ''
   return `<div class="cartography">

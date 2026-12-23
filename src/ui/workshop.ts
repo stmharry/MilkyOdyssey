@@ -1,3 +1,4 @@
+import { flowerCount } from '../game/seeds.ts'
 import type { Adventure } from '../game/adventure.ts'
 import {
   buy,chooseTalent,collect,disciplines,hasMember,incomeRate,items,locked,piece,price,projectCost,
@@ -79,6 +80,7 @@ export class Workshop {
   }
   town(message=''){
     const s=this.s,i=this.lot,project=projects[i],rank=s.houses[i],rate=incomeRate(s)
+    const flowers=flowerCount(s)
     const due=this.balance=unclaimed(s)
     const why=!s.flags.includes('chapter0')?'先在日照祠吃過早飯':s.region?'回到奶蛙村即可修復':''
     const step=project.stages[rank]
@@ -86,7 +88,7 @@ export class Workshop {
       ${tabs(projects.map(p=>p.name),i,'town')}
       <div class="method">${pips(rank,3)}<span>${project.at}　＋${rank*project.income} / 5 分</span></div>
       ${step?this.pay(projectCost[rank],'build:'+i,step,why):`<p class="flavour">${craft[i]}</p>`}
-      <div class="receipts"><div><b>村莊收益　${rate} / 5 分</b><small>離線最多累積 8 小時</small></div>${cta('collect','收取 '+coin(due),due>0&&this.safe,'claim')}</div>
+      <div class="receipts"><div><b>村莊收益　${rate} / 5 分</b><small>${flowers?'含花圃 '+flowers+'　·　':''}離線最多累積 8 小時</small></div>${cta('collect','收取 '+coin(due),due>0&&this.safe,'claim')}</div>
       <small role="status" class="try">${message|| (step?'每次修復增加 '+project.income+' 蛙幣 / 5 分':'修復完成')}</small>`,'村務')
     if(!s.region)this.g.village.view?.draw(i,0)
   }

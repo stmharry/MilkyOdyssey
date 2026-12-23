@@ -25,7 +25,7 @@ export function chooseJourney(g:Adventure,id:string){
     }else if(g.ui.page==='morning'&&Math.abs(n-s.run)===1){
       if(pieces[1]==='new'&&b.canBegin&&n>s.run&&!b.archived(n)){
         panel('新旅程＋',`<article>
-          <p>從奶蛙村重新出發。帶著所有旅伴、羈絆、蛙幣、技能與裝備，也保留村莊建設、收益與最佳紀錄。</p>
+          <p>從奶蛙村重新出發。帶著所有旅伴、羈絆、蛙幣、技能與裝備，也保留村莊建設、已開的花、風景明信片、收益與最佳紀錄。</p>
           <p>故事、選擇、晨露和木匣會重新開始。舊日旅伴能作為回聲同行，仍可在各地救回這一趟的家人。敵人會更強。</p>
           <p>確認後回到標題。隨時可從明日之書回來。</p></article>`+
           option('morning','再想一想','back')+option('morning:begin:'+n,'確定開始第 '+n+' 趟','star'))

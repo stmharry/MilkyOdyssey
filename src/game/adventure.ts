@@ -21,6 +21,7 @@ import { Breeze } from '../world/life.ts'
 import { Shell, el, option, shell } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
 import { chart } from '../ui/map.ts'
+import { ripe,seeds } from './seeds.ts'
 import { Dew } from './dew.ts'
 import { Director } from './director.ts'
 import { Village } from './village.ts'
@@ -251,7 +252,7 @@ export class Adventure {
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
-      this.ui.panel('map',this.place,'小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective))
+      this.ui.panel('map',this.place,'小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met'),this.world.region,this.village.objective,this.book.has('chapter0')))
       return
     }
     const state=this.saveData
@@ -393,10 +394,12 @@ export class Adventure {
       this.party.gain()
       this.audio.play('coin')
       this.effects.burst('coin',pos,0,.492)
+      if(!this.here&&this.book.has('chapter0'))this.village.refresh()
       this.status()
       if(this.dew.count===this.dew.items.length){
         this.audio.play('win')
-        this.ui.toast(this.place+'　·　晨露已集齊',3900)
+        const ready=this.book.has('chapter0')&&ripe(this.saveData,this.here)
+        this.ui.toast(ready?'晨露已集齊　·　回日照祠東邊澆灌'+seeds[this.here].name:this.place+'　·　晨露已集齊',3900)
       }else this.ui.toast(`${label}的晨露　+${reward(this.saveData,8)} 蛙幣`,1850,true)
       this.save()
     })

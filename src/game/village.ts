@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Locality,type PointOfInterest } from './locality.ts'
+import { Garden } from './garden.ts'
+import { gardenNotes } from './seeds.ts'
 import { Fetch } from './fetch.ts'
 import { stump } from './throw.ts'
 import { postbox } from '../art/branch.ts'
@@ -50,6 +52,7 @@ export class Village extends Locality {
   private highland:ReturnType<typeof spire>
   egg=eggArt()
   private festival:Festival
+  private garden?:Garden
   private served=false
   private steam={value:0}
   private tone=0
@@ -358,6 +361,10 @@ export class Village extends Locality {
       this.game.physics.world.step()
     }
     this.fetch?.refresh()
+    if(b.has('chapter0')){
+      this.garden??=new Garden(this.game,this.point.bind(this))
+      this.garden.refresh()
+    }
     const waiting=unlit(b.data).sort((a,b)=>distance(player,a)-distance(player,b))
     const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
     if(!b.has('met'))goal('到坡下找奶蛋','egg')
@@ -380,6 +387,7 @@ export class Village extends Locality {
       if(!this.game.party?.has('dog'))this.objective.invite='dog'
     }else if(waiting.length)goal('點亮家人的河燈　'+lights(b.data).length+'/16','home/'+waiting[0].role)
     else if(this.fetch&&!b.has('fetch'))goal('到風起坡西南找奶狗的信','twig')
+    else if(this.garden?.next)goal('到日照祠東邊'+this.garden.next.label,this.garden.next.id)
     else goal('探索白河流域，收集晨露與木匣')
     this.objective=this.fetch?.objective??this.objective
     this.keys=earned(b.data)
@@ -436,6 +444,7 @@ export class Village extends Locality {
       ${this.fetch?.journal()??''}
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
       ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　'+bestTimes(this.book.data,0):''}</p></div>`:''}
+      ${gardenNotes(this.book.data)}
       ${festivalNotes(this.book.data)}
       ${familyNotes(this.book.data)}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
@@ -448,6 +457,7 @@ export class Village extends Locality {
     this.highland.detailed.visible=g.display.camera.position.distanceToSquared(this.watcher.root.position)<24*24
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible){this.festival.cover();return}
+    this.garden?.update(t)
     this.festival.update(t,dt)
     this.fetch?.update(t)
     if(this.rack){

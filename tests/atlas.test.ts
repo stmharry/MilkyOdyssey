@@ -14,12 +14,12 @@ import { captions, gates, places, markerBounds } from '../src/ui/atlas/layout.ts
 import { trails } from '../src/ui/atlas/terrain.ts'
 
 const regions: (Region | undefined)[] = [undefined,forest,desert,city,snow,orchard,domain]
-const villageGoals: Site[] = [[-1.44,16.52,'奶蛋'],[-2.746,-8.617,'陶伯'],[-14.67,-20.67,'查看爪印'],[11,-35.7,'山門']]
+const villageGoals: Site[] = [[-1.44,16.52,'奶蛋'],[-2.746,-8.617,'陶伯'],[-14.67,-20.67,'查看爪印'],[11,-35.7,'山門'],[29.51,21.67,'竹筒'],[28.56,26.13,'飯粒花'],[24.95,21.67,'潮汐枝'],[28.56,17.21,'曉星蓮']]
 
 test('labels fit inside the dial and clear each other, gates, dew, landmarks, player and objective', () => {
   for (const region of regions) {
     const land = region?.land ?? village
-    const sites = places(region,true)
+    const sites = places(region,true,true)
     const doors = gates(land,region)
     const dew = (region?.dew ?? dewLocations).map(at)
     const targets = region ? Object.values(region.points) : villageGoals
@@ -51,6 +51,8 @@ test('landmarks have distinct regional art, and the key retains gate names witho
   }
   assert.equal(art.size,regions.length)
   assert.equal(places(undefined,false).length+2,places(undefined,true).length)
+  assert.ok(!places(undefined,true).some(([, ,name])=>name==='花圃'))
+  assert.ok(places(undefined,true,true).some(([, ,name])=>name==='花圃'))
 })
 
 test('inked trails retain real endpoints and interruptions, excluding plaza clearings', () => {

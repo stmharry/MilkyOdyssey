@@ -12,6 +12,7 @@ import { Locality,type PointOfInterest } from './locality.ts'
 import { ready,type Passage } from './travel.ts'
 import { createActor,taller } from './souls.ts'
 import { names,regions,chapters,type Role } from './roster.ts'
+import { gardenNotes } from './seeds.ts'
 import { glow } from './dew.ts'
 import { el } from '../ui/shell.ts'
 
@@ -186,6 +187,7 @@ export class Expedition extends Locality {
       <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
       ${this.canReplay?`<div class="record"><h3>回聲試煉　·　${this.bossName}</h3><p>回到封印前的發光印記，挑戰守護者。${bestTimes(this.state,this.id)}</p></div>`:''}
       ${this.story.record?.()??''}
+      ${gardenNotes(this.state)}
       ${this.region.secrets.map(([,,name],i)=>{
         const open=this.state.found.includes('memory'+this.id+'/'+i)
         return `<div class="record"><h3>${open?name:'未拆的木匣'}</h3><p>${open?this.ch.memories[i]:name}</p></div>`

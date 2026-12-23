@@ -1,3 +1,4 @@
+import {flowerCount,flowerKey,ripe} from './seeds.ts'
 import type { Save } from './save.ts'
 import type { Role } from './roster.ts'
 
@@ -44,7 +45,7 @@ export const piece=(id:string)=>items.find(p=>p.id===id)
 export const price=(s:Save,p:Piece)=>Math.floor(p.price*(hasMember(s,'mouse')?.82:1))
 export const hasMember=(s:Save,r:Role)=>s.lead===r||(s.party.length>1&&s.partner===r)
 export const active=(s:Save,tree:number,path:number)=>s.skills[tree]>=2&&s.talents[tree]===path
-export const incomeRate=(s:Save)=>s.houses.reduce((n,r,i)=>n+projects[i].income*r,0)
+export const incomeRate=(s:Save)=>s.houses.reduce((n,r,i)=>n+projects[i].income*r,flowerCount(s))
 const interval=300000,limit=interval*96
 
 // Store fractional earnings in coin-milliseconds. Settle at the old rate
@@ -63,6 +64,15 @@ export function collect(s:Save,now=Date.now()){
     s.coins+=coins
   }
   return coins
+}
+// Account for elapsed time at the old rate, including fractions of a
+// coin. The newly opened flower only starts paying from this visit.
+export function water(s:Save,i:number,now=Date.now()){
+  if(s.region!==0||!s.flags.includes('chapter0')||!ripe(s,i))return false
+  s.reserve=balance(s,now)
+  s.lastIncome=Math.max(s.lastIncome,now)
+  s.found.push(flowerKey(i))
+  return true
 }
 export function renovate(s:Save,index:number,now=Date.now()){
   if(!Number.isInteger(index)||!projects[index]||s.region!==0||!s.flags.includes('chapter0'))return false

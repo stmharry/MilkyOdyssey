@@ -1,3 +1,4 @@
+import { ripe } from './seeds.ts'
 import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
 import { placeShield } from '../art/shield.ts'
@@ -225,6 +226,15 @@ export class Party {
       if(twig&&!g.book.has('fetch')&&(this.trace?.id!==twig.id||!options.length)){
         if(this.buddyId==='dog')options.length=0
         options.push({id:twig.id,name:'一根咬過的樹枝',position:twig.root.position})
+      }
+    }
+    if(!options.length&&!g.here){
+      // A ripe bowl is the last scent in the village. Preserve the order
+      // of letters, drops and keepsakes on existing journeys.
+      for(const p of g.village.points){
+        if(p.id.startsWith('garden/')&&ripe(this.state,Number(p.id.slice(7)))){
+          options.push({id:p.id,position:p.root.position,name:'等著吃飯的花'})
+        }
       }
     }
     const from=g.motor.position

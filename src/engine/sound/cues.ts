@@ -2,7 +2,7 @@ import { vowelLength } from '../voice.ts'
 import type { Role } from '../../game/roster.ts'
 import type { Note } from './synth.ts'
 
-export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
+export type Cue = 'step'|'splash'|'pour'|'bamboo'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
   'drawStar'|'starfall'|'twig'|'toss'|'clapper'|'clasp'|'chuckle'|'windArc'|'windLine'|'windWell'|'windEcho'|'evade'|
   'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
@@ -44,6 +44,21 @@ export function effect(cue: Cue, note: Note) {
       note('skin', 155 * jitter, land ? .25 : .12, land ? .155 : .079, { end: 64, slide: .048 })
       break
     }
+    case 'bamboo':
+      note('wood',489,.193,.157,{end:318,attack:.002})
+      note('wood',963,.072,.076,{end:819})
+      note('skin',324,.118,.049,{delay:.087,end:276,pan:-.14})
+      break
+    case 'pour':
+      // Eight drops, closer together as the bowl tips. The last
+      // bubble leaves a moment of stillness before the new note.
+      note('noise',970,.771,.071,{attack:.239,end:4060})
+      for(let i=0;i<8;i++){
+        const hz=429+64*i,delay=.081+.134*i-.005*i*i
+        note('skin',hz,.095,.058,{delay,end:1.582*hz,pan:.25-.069*i})
+      }
+      note('wood',828,.24,.062,{delay:.809,end:1140})
+      break
     case 'splash':
       note('noise', 350, .65, .214, { end: 3700, attack: .035 })
       note('noise', 4400, .44, .12, { end: 660, delay: .07 })
