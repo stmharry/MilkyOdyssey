@@ -95,57 +95,115 @@ function lip(r:Rig,y:number,z:number,w:number,bend:number,cue:Expression) {
 /** A small sidestep on the left foot. Look first, balance with the arms,
  * show the other sole, then break into a grin as the foot comes down. */
 function skip(r:Rig) {
-  const cue={glance:0,lift:0,grin:0,step:0,answer:0}
+  const cue={glance:0,lift:0,grin:0,step:0,reach:0,balance:0,answer:0}
   const beat=(phase:number,a:number,b:number,c:number,d:number)=>smooth(a,b,phase)-smooth(c,d,phase)
-  const leg=r.body.parent!.getObjectByName('leg.1')!
-  const knee=leg.getObjectByName('knee.1')!
-  const foot=knee.getObjectByName('boot.1')!
-  r.motion(({t,run,action,air,charge,climb})=>{
+  r.motion(({t,run,step,action,air,charge,climb})=>{
     const idle=climb===undefined?1-clamp(run+action+air+charge):0
     const phase=(t+2.11)%4.6
-    const shift=idle*beat(phase,.37,.97,2.49,3.12)
-    cue.step=idle*beat(phase,.65,1.28,2.23,2.87)
-    cue.answer=idle*beat(phase,1.92,2.63,3.14,3.8)
-    cue.glance=idle*(.17*beat(phase,.02,.26,1.16,1.66)-.096*beat(phase,2.18,2.6,3.11,3.53))
-    cue.lift=.083*shift-.04*cue.answer
-    cue.grin=.16+.72*idle*beat(phase,1.24,2.04,2.94,3.73)
-    r.body.position.x=-.109*shift
-    r.body.position.y+=.023*cue.step-.049*(shift-cue.step)
-    r.body.rotation.z+=.092*shift
-    r.head.rotation.z+=idle*.061*sin(2.3*t)+.125*shift-.146*cue.answer
-    r.head.rotation.y+=.71*cue.glance
-    leg.rotation.x-=1.25*cue.step
-    leg.rotation.z+=.42*cue.step
-    leg.position.z=.13*cue.step
-    knee.rotation.x+=.24*cue.step
-    foot.rotation.x-=.36*cue.step
+    // Watch, crouch, overshoot the step. The first arm only catches up
+    // after the knee is up. The other copies it a beat too late.
+    const shift=idle*beat(phase,.3,.89,2.6,3.19)
+    const dip=idle*beat(phase,2.39,2.64,2.65,3.01)
+    cue.step=idle*beat(phase,.7,1.12,2.24,2.63)
+    cue.reach=idle*beat(phase,1,1.47,2.17,2.54)
+    cue.balance=idle*beat(phase,.99,1.39,1.45,1.94)
+    cue.answer=idle*beat(phase,2.36,2.86,3.24,3.76)
+    cue.glance=idle*(.145*beat(phase,.04,.25,1.18,1.43)-.14*beat(phase,2.1,2.52,3.22,3.52))
+    cue.lift=.069*shift-.12*dip
+    cue.grin=.08+.89*idle*beat(phase,1.22,1.62,2.71,3.47)
+    r.body.position.x=-.142*shift-.06*run*sin(step)
+    r.body.position.y+=.083*cue.step-.054*shift-.022*dip
+    r.body.rotation.z+=.036*shift+.08*run*sin(step)
+    r.head.rotation.z+=.214*shift-.196*cue.answer-.092*run*sin(step-.69)
+    r.head.rotation.y+=.91*cue.glance
+    r.head.rotation.x+=.16*dip-.07*cue.step
   })
   return cue
 }
 
+/** A broad toe narrows into a rounded heel. The flat pad and the upper
+ * share their edge so the colour break survives the coarser mesh. */
+function littleFoot(r:Rig,s:number,cue:ReturnType<typeof skip>) {
+  const x=s*.207, start=r.positions.length
+  const leg=r.joint('leg.'+s,[x,.414,0],r.body.parent!)
+  r.oval([x,.357,0],[.13,.18,.129],yolk,undefined,12)
+  const knee=r.joint('knee.'+s,[x,.282,0],leg)
+  r.oval([x,.235,0],[.122,.163,.12],wash(apricot,yolk,.113,.17),undefined,12)
+  const foot=r.joint('boot.'+s,[x,.123,0],knee)
+  const sections=[
+    [0,0,0,.086],[0,.137,.198,.088],[.016,.167,.235,.094],
+    [.048,.184,.263,.097],[.092,.192,.273,.096],[.151,.18,.256,.085],
+    [.202,.148,.207,.051],[.251,.11,.124,.008],[.28,0,0,0],
+  ]
+  r.rings(sections.length-1,32,(v,_,a)=>{
+    const [y,w,d,center]=sections[Math.round(v*(sections.length-1))]
+    const z=center+d*cos(a)
+    return [x+.135*s*z+w*sin(a)*(1+.18*cos(a)),y,z]
+  },(_,y)=>y<.02?0xffe497:y<.06?0xe98322:0xffae28)
+  r.coat(start,'shell')
+  r.motion(({step,run,charge,air})=>{
+    // On the support half of the stride cancel the ankle pitch and
+    // compensate for the shortening of the swinging leg.
+    const kick=s>0?cue.step:0
+    const lift=Math.max(0,s*sin(step))*run
+    const stride=.72*s*cos(step)*run
+    const bend=.84*lift+.58*air+.63*charge+.28*kick
+    const pitch=stride-.53*bend-(.26+s*.65)*air-1.4*kick
+    const spread=s*(.28*air+.13*charge+.41*lift+.8*kick)
+    leg.rotation.set(pitch,0,spread)
+    knee.rotation.x=bend
+    leg.position.x=x+.072*kick
+    leg.position.y=.414-.291*(1-cos(stride))+.223*lift+kick*(.047+.24*(1-kick)**2)
+    leg.position.z=.184*kick
+    // Undo the knee and most of the splay, keeping the pad facing out.
+    const push=(1.37+.82*s*cos(step))*lift*lift
+    foot.rotation.set(-bend-stride+push,.77*kick,-.8*spread,'XZY')
+  })
+}
+
+/** A single unpolished dark disc per eye. The narrow rim stays fixed
+ * against the cheek as the gaze slides across it. */
+function littleEyes(r:Rig,cue:Expression) {
+  for(const s of sides){
+    const x=s*.225, y=1.203, z=.385
+    const lid=r.joint('blink.'+s,[x,y,z])
+    lid.rotation.set(-.115,s*.51,0,'YXZ')
+    const start=r.positions.length
+    const rim=r.bind!(0,0)[0]
+    const gaze=r.joint('gaze.'+s,[x,y,z],lid)
+    const pupil=r.bind!(0,0)[0]
+    // Move the rim's inside edge with the pupil to keep the disc round
+    // even at the very end of a sideways glance.
+    const lens=[[0,.043],[.07,.038],[.101,.025],[.104,.024],[.121,.004],[.12,-.036]]
+    r.bind=(_,v)=>[pupil,rim,smooth(.6,.8,v)]
+    r.rings(lens.length-1,24,(v,_,a)=>{
+      const [radius,depth]=lens[Math.round(v*(lens.length-1))]
+      return [x+radius*sin(a),y+radius*cos(a),z+depth]
+    },(_,py,__,v)=>v<.6?ink:v>.8?yolk:py<y?0xc6ce4f:0x939e36)
+    r.coat(start,'ink')
+    r.motion(({t,action,charge})=>{
+      const blink=smooth(.094,.018,abs(t%3.98-2.65))
+      lid.scale.set(1,(1-.93*blink)*(1-.08*action-.13*charge),1-.54*blink)
+      gaze.position.set(.109*cue.glance,.103*cue.lift,0)
+    })
+  }
+  r.at(r.head)
+}
+
 export function littleArt():Actor {
   const r = new Rig('little',.422,.954)
-  r.feet(.199,.414,yolk,0xffac36,.17)
-  r.coat(0,'shell')
-  for(const s of sides){
-    r.at(r.body.parent!.getObjectByName('boot.'+s) as T.Bone)
-    const sole=r.positions.length
-    r.oval([s*.209,.049,.088],[.134,.053,.187],0xffd770,[0,s*.16,0],16)
-    r.coat(sole,'shell')
-  }
   const cue=skip(r)
+  for(const s of sides)littleFoot(r,s,cue)
   skin(r,[
     [.178,.008],[.203,.257,.245],[.319,.445,.392,.011],[.51,.532,.463,.03],
     [.681,.512,.451,.042],[.898,.434,.396,.034],[1.073,.432,.396,.048],
     [1.231,.427,.39,.054],[1.387,.369,.324,.04],[1.505,.238,.212,.019],
     [1.563,.112,.102,.009],[1.575,.006],
-  ],.746,1.015,[.531,.443,.39])
-  eyes(r,true,cue)
-  lip(r,1.018,.441,.157,.031,cue)
+  ],.746,1.015,[.489,.417,.363])
+  littleEyes(r,cue)
+  lip(r,1.024,.442,.154,.016,cue)
   for (const s of sides) {
     r.at(r.head)
-    r.oval([s*.302,1.045,.329],[.068,.032,.022],coral,[0,s*.766,0])
-    r.oval([s*.36,1.084,.27],[.018,.018,.012],ivory)
     const band = s<0?pool:coral
     const arm = r.joint('arm.'+s,[s*.387,.814,.031],r.body)
     const sleeve=r.positions.length
@@ -169,11 +227,13 @@ export function littleArt():Actor {
     r.motion(({t,step,run,talk,charge,air,action,punch,glide})=>{
       const wave = .5+.5*sin(t*4.6-s*.89)
       const reach = action*(s*punch<0?.3:1)
-      const hello=s<0?cue.step:cue.answer
-      const lift=.56+.38*wave+.37*talk+.55*air+.36*glide+1.21*hello+.23*cue.step
-      arm.rotation.set(-.28+s*.87*run*cos(step)-1.34*reach,-s*.29*hello,
-        s*mix(lift,.21,clamp(run+reach+charge)))
-      hand.rotation.z = s*(.22*wave+.28*talk+.45*hello*sin(t*10))
+      const hello=s<0?cue.reach:cue.answer
+      const brace=s<0?.35*cue.step:.85*cue.step+.22*cue.balance
+      const lift=.57+.16*wave+.36*talk+.56*air+.35*glide+1.54*hello+brace
+      const swing=s*cos(step-.62)*run
+      arm.rotation.set(-.28-1.06*swing-1.34*reach,-s*.29*hello,
+        s*mix(lift,.89+.26*s*sin(step-.62)*run-.68*reach,clamp(run+reach+charge)))
+      hand.rotation.z=s*(.1*wave+.28*talk+.36*hello*sin(t*10)-.28*swing)
       hand.scale.setScalar(1+.23*reach)
       tail.rotation.x = .13+.14*wave+.37*run+.39*air
       tail.rotation.z = .18*sin(t*4+s)+.16*run*cos(step)
