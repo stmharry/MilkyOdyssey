@@ -1,3 +1,4 @@
+import { houseDetails } from './porch.ts'
 import * as T from 'three'
 import { timber as timberMaterial } from '../world/pigment.ts'
 import { mix, random, TAU } from '../engine/math.ts'
@@ -698,9 +699,12 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
     distant.scale.copy(body.scale)
     distant.visible=false
     root.add(distant)
+    const nearby=kind==='shop'||kind==='cottage'?houseDetails(kind==='shop',seed,body.scale):null
+    if(nearby)root.add(nearby)
     // A small dead band prevents chattering as the camera follows footsteps.
     prop.detail=(distance,quality)=>{
       const limit=(quality===2?42:quality===1?27:22)+(distant.visible?-1.7:1.7)
+      if(nearby)nearby.visible=distance<(13.91+quality*4.21+(nearby.visible?.88:-.88))
       body.visible=distance<limit
       distant.visible=!body.visible
     }

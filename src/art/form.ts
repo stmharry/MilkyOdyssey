@@ -42,9 +42,10 @@ function section(rows:Row[],y:number,n:number) {
 }
 
 // Immutable rest meshes are shared across the actor and the wardrobe.
-const forms=new Map<boolean,T.BufferGeometry>()
-export function bodySkin(pink:boolean){
-  const known=forms.get(pink)
+const forms=new Map<number,T.BufferGeometry>()
+export function bodySkin(pink:boolean,compact=false){
+  const key=Number(pink)+2*Number(compact)
+  const known=forms.get(key)
   if(known)return known
   const rows=pink?rose:yellow
   const m=new MeshBuilder(),skin=new T.Color(pink?0xfa95b1:0xffcf47)
@@ -129,7 +130,7 @@ export function bodySkin(pink:boolean){
     m.vertex(x,y,z,color)
     m.bones.push(first,second,a,b)
     m.weights.push((1-t)*(1-reach),t*(1-reach),(1-v)*reach,v*reach)
-  })
+  },compact)
 
   // A short thumb wraps around four tapered fingers. The last digits
   // converge in a closed pose while leaving distinct grooves in profile.
@@ -140,7 +141,7 @@ export function bodySkin(pink:boolean){
       const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle)
       const p=new T.Vector3(x*s,-run,z).applyQuaternion(q)
       q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),s*curl))
-      m.oval([s*shoulder+p.x,shoulderY+p.y,shoulderZ+p.z],[w,h,d],tips,q,12)
+      m.oval([s*shoulder+p.x,shoulderY+p.y,shoulderZ+p.z],[w,h,d],tips,q,compact?8:12)
     }
     m.bind=()=>[id+2]
     for(let j=-1.5;j<2;j++)add(.002,.924-Math.abs(j)*.012,j*.039,.033,.068,.0227,-.235)
@@ -148,6 +149,6 @@ export function bodySkin(pink:boolean){
 
   }
   const geo=m.geometry()
-  forms.set(pink,geo)
+  forms.set(key,geo)
   return geo
 }

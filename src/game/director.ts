@@ -1,3 +1,4 @@
+import { articulation } from '../engine/voice.ts'
 import * as T from 'three'
 import { decay, mix, clamp, heading } from '../engine/math.ts'
 import { icon } from '../ui/icons.ts'
@@ -15,7 +16,6 @@ export interface Line {
 }
 export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
 export const prose=(who:string,say:string,shot?:Line['shot']):Line=>({who,say,shot})
-export const speaking=(line:Line|undefined,t:number,actor?:Role)=>line&&line.actor===actor ? .26+.61*Math.abs(Math.sin(t*15.7)) : 0
 
 export class Director{
   distance=0
@@ -26,6 +26,11 @@ export class Director{
   private pending:Line[]=[]
   private finish?:()=>void
   private age=0
+  get mouth(){
+    const l=this.current
+    if(!l||l.shot==='far'||l.shot==='summit'||l.shot==='prop'||l.shot==='boss')return 0
+    return articulation(this.age,l.actor)
+  }
   private choice=0
   private anchor=new T.Vector3()
   private center=new T.Vector3()

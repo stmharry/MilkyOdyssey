@@ -17,6 +17,7 @@ export interface Pose {
   hurt?: number
   look?: number
   mouth?: number
+  glance?: number
 }
 
 const down = new T.Vector3(0,-1,0)
@@ -97,12 +98,16 @@ export class Hero {
   limbs: {side:number; arm:T.Bone; fore:T.Bone; hand:T.Bone; thigh:T.Bone; calf:T.Bone; foot:T.Bone}[]=[]
   mesh: T.SkinnedMesh
   private settle: ReturnType<typeof contact>
+  private compact=false
+  private support:[ReturnType<typeof contact>,ReturnType<typeof contact>?]
   private time = 0
   private stride = .1
   private run = 0
   private think = 0
   private proud = 0
   private airborne = 0
+  private glance = 0
+  private sole=V()
   private blinkSeed = 0
   readonly pink: boolean
 
@@ -166,8 +171,38 @@ export class Hero {
       }
     }
     this.settle=contact(this.root,this.model,this.mesh)
+    this.support=[this.settle]
     this.blinkSeed = pink ? .17 : .51
     this.animate(0,{})
+  }
+
+  /** A second sampling of the same continuous surface for the running
+   * silhouette. Eye, mouth and hand joints retain their exact transforms. */
+  detail(compact:boolean){
+    if(compact===this.compact)return
+    this.compact=compact
+    this.mesh.geometry=bodySkin(this.pink,compact)
+    const slot=Number(compact)
+    this.settle=this.support[slot]??=contact(this.root,this.model,this.mesh)
+  }
+
+  /** Tilt each foot into the tangent of the path. Share the height
+   * change between both leg segments and keep the chest upright. */
+  incline(hx:number,hz:number) {
+    const weight=1-.52*this.run
+    if(Math.abs(hx)+Math.abs(hz)<.003)return
+    const gradient=Math.hypot(hx,hz)
+    const amount=weight*Math.min(1,.625/gradient)
+    hx*=amount;hz*=amount
+    for(const {calf,foot} of this.limbs){
+      const p=foot.localToWorld(this.sole.set(0,-.139,.076))
+      const dy=clamp(hx*(p.x-this.root.position.x)+hz*(p.z-this.root.position.z),-.17,.16)
+      calf.position.y+=dy*.475
+      foot.position.y+=dy*.525
+      const angle=this.root.rotation.y+foot.rotation.y,c=Math.cos(angle),s=Math.sin(angle)
+      foot.rotation.x-=Math.atan(hx*s+hz*c)
+      foot.rotation.z=Math.atan(hx*c-hz*s)
+    }
   }
 
   private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number, hold:number) {
@@ -217,6 +252,7 @@ export class Hero {
     const speed = clamp((pose.speed??0)/5.8), air = pose.air??0, roll=pose.roll??0
     const punch=pose.punch??0, swing=pose.swing??0, charge = pose.charge??0, slam=pose.slam??0
     this.run = mix(this.run,speed,decay(14,dt))
+    this.glance = mix(this.glance,pose.glance??0,decay(10,dt))
     this.airborne = mix(this.airborne,air,decay(17,dt))
     this.think = mix(this.think,+(stance==='ponder'),decay(5,dt))
     this.proud = mix(this.proud,+(stance==='proud'||(this.pink&&stance==='walk'&&speed<.1&&air<.01&&!punch&&!roll&&!slam&&!charge&&!swing)),decay(7,dt))
@@ -229,7 +265,7 @@ export class Hero {
       (this.pink?.036:.071)*run*Math.sin(phase)+.035*this.think)
     this.spine.rotation.set(.085*run+.023*breath+.3*slam-.14*stunned,-.29*run*Math.cos(phase)+.33*punch-swing*.6,
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
-    this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
+    this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.117*this.glance+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
       +.184*this.think+Math.sin(t*1.18)*.025)
     this.model.rotation.x = roll*TAU
     this.model.scale.set(1+.19*dodge,1-.36*dodge,1+.12*dodge)
@@ -239,7 +275,9 @@ export class Hero {
       const {side,thigh,calf,foot} = this.limbs[k]
       this.eyes[k].scale.y = .98-.92*Math.max(0,1-Math.abs(blink-1.78)/.095)-.22*stunned
       this.pupils[k].position.x = -side*.009+Math.sin(t*1.6)*.004-.006*this.think
-      this.pupils[k].position.y = -.003+.005*this.think-.021*this.proud
+      this.pupils[k].position.y = -.003+.005*this.think-.021*this.proud-.017*this.glance
+      calf.position.y=foot.position.y=-leg
+      foot.rotation.z=0
       const walk = side*Math.cos(phase), lift = Math.max(0,side*Math.sin(phase))
       thigh.rotation.set(-.101-run*((this.pink?.745:.824)*walk+(this.pink?.559:.441)*lift)-(.51+side*.38)*leap-.6*charge-.5*slam-.98*dodge,
         side*.08,side*(.143-.065*run+.24*charge+(this.pink?.131:0)))

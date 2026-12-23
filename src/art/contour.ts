@@ -4,8 +4,9 @@ import type { MeshBuilder } from './mesh.ts'
 // the zero contour allocate a vertex. Averaging the edge crossings preserves
 // thin cuffs and makes the two sides meet without a row of duplicate normals.
 export function contour(m:MeshBuilder,field:(x:number,y:number,z:number)=>number,
-  vertex:(x:number,y:number,z:number)=>void) {
-  const step=.029, width=83,height=83,depth=43
+  vertex:(x:number,y:number,z:number)=>void,compact=false) {
+  const step=compact?.041:.029
+  const width=compact?59:83,height=compact?59:83,depth=compact?31:43
   const dx=1,dy=width,dz=width*height
   const row=[dx,dy,dz],corners=[0,dx,dy,dx+dy,dz,dz+dx,dz+dy,dz+dx+dy]
   const values=new Float32Array(width*height*depth)

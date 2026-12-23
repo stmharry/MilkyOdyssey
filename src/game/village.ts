@@ -313,7 +313,7 @@ export class Village {
       if(point.actor){
         const d=distance(point.root.position,player)
         if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
-        point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?.29+.54*Math.abs(Math.sin(t*13)):0})
+        point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})
       }
     }
     this.guide(t)

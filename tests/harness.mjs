@@ -17,6 +17,23 @@ export async function withGame(check,options={}){
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
     page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,900))}})
     if(options.save)await page.addInitScript(save=>localStorage.getItem('milky-odyssey:journey')||localStorage.setItem('milky-odyssey:journey',JSON.stringify(save)),options.save)
+    if(process.env.LOGIC_ONLY==='1'){
+      assert.equal(process.env.SHOTS,undefined,'Screenshots require the real renderer')
+      // Keep WebGL initialization, resource setup, rigs, UI, Rapier and
+      // simulation intact. Opt-in only for tests without visual assertions.
+      await page.route('**/src/main.ts*',async route=>{
+        const response=await route.fetch()
+        const code=await response.text()
+        const base=new URL('.',route.request().url()).pathname
+        const patch=`import {Display as TestDisplay} from '${base}engine/display.ts'
+          import {BankReflection as TestMirror} from '${base}world/reflection.ts'
+          TestDisplay.prototype.draw=function(){this.dirty=false}
+          TestMirror.prototype.render=()=>{}
+          window.__simulationOnly=true
+        `
+        await route.fulfill({response,body:patch+code})
+      })
+    }
     await page.goto(process.env.DEV_URL||'http://localhost:5182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.game?.display)
     await page.evaluate(()=>{

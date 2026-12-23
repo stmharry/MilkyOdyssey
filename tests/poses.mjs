@@ -27,6 +27,7 @@ const dir=resolve(process.env.SHOTS||'test-results/posture')
 const selected=process.argv.slice(2)
 for(const id of selected.length?selected:roles){
   const actor=id==='frog'||id==='powder'?new Hero(id==='powder'):companionArt(id)
+  if(actor instanceof Hero&&process.env.COMPACT)actor.detail(true)
   const watch=(count,make)=>Array.from({length:count},(_,frame)=>{
     actor.animate(1/60,make(frame))
     return extents(actor)[0]

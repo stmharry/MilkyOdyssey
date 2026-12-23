@@ -1,3 +1,4 @@
+import { vowelLength } from '../voice.ts'
 import type { Role } from '../../game/roster.ts'
 import type { Note } from './synth.ts'
 
@@ -159,7 +160,7 @@ const voices: Record<Role, [number, number]> = {
 export function greeting(role: Role, note: Note) {
   const [base, reply] = voices[role]
   const hz = base * (.97 + Math.random() * .06)
-  const length = role === 'sigma' ? .29 : .126
+  const length = vowelLength(role)
   note('vowel', hz * .83, length, .121, { end: hz * 1.06, attack: .016, slide: length * .47 })
   note('noise', 1730, .137, .064, { end: 610 })
   note('vowel', hz * reply, length * 1.44, .105, { end: hz * reply * .79, attack: .023, delay: length + .019 })

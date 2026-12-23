@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Hero, type Pose } from '../art/hero.ts'
-import { dropShadow } from '../art/mesh.ts'
+import { heroShadow } from '../art/sole.ts'
 import { Effects } from '../art/effects.ts'
 import { Display } from '../engine/display.ts'
 import { Soundscape } from '../engine/audio.ts'
@@ -26,7 +26,7 @@ export class Adventure {
   physics:Collision
   camera:Chase
   hero=new Hero()
-  shadow=dropShadow()
+  shadow=heroShadow(this.hero)
   effects=new Effects()
   audio=new Soundscape()
   life:Breeze
@@ -284,6 +284,7 @@ export class Adventure {
     const cover=this.ui.mode==='title'
     const pose:Pose={speed:m.speed,roll:m.roll,air:m.grounded?0:1}
     this.hero.root.position.copy(p)
+    if(m.grounded&&!m.roll)this.hero.root.position.y+=.012
     this.dew.root.visible=!cover&&this.ui.mode!=='scene'
     if(cover){
       this.camera.cover(p,t)
@@ -291,7 +292,8 @@ export class Adventure {
     }else if(this.ui.mode==='scene'){
       this.director.frame(dt)
       pose.stance='ponder';pose.speed=0
-      pose.mouth=this.director.current?.actor==='frog'?.27+.5*Math.abs(Math.sin(t*14)):0
+      pose.mouth=this.director.current?.actor==='frog'?this.director.mouth:0
+      if(this.director.focus===this.village.egg.root)pose.glance=this.director.current?.shot==='summit'?-.82:1
     }else{
       this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
@@ -300,12 +302,14 @@ export class Adventure {
     }
     this.hero.root.visible=this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55
     this.shadow.visible=this.hero.root.visible
+    this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
     const land=this.world.land
     const floor=Math.max(land.water,land.floor(p.x,p.z))
-    this.shadow.position.set(p.x,floor+.041,p.z)
+    this.shadow.position.set(p.x,floor+.059,p.z)
     const hx=(land.floor(p.x+.1,p.z)-land.floor(p.x-.1,p.z))*5
     const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
+    if(m.grounded&&m.roll===0&&p.y>=land.water)this.hero.incline(hx,hz)
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),new T.Vector3(-hx,1,-hz).normalize())
     this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
     this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher.root.position:p)

@@ -67,8 +67,12 @@ export class GroundContacts {
   wall(w:Wall) {
     if(w.width>7||w.depth>7||w.height<.8)return
     const scale=Math.min(w.width,w.depth),solid=scale>1.85
-    this.stamp(w.x,w.z,w.width,w.depth,w.yaw??0,solid?1.14:.63,solid?.73:.65,w.round)
-    this.stamp(w.x,w.z,w.width*1.25,w.depth*1.25,w.yaw??0,solid?2.23:1.26,.275,true)
+    // Walk blockers include eaves. Restrict contact shade to the stone
+    // plinths so daylight reaches the ground just past a building's edge.
+    const house=!w.round&&w.width>=5.4&&w.depth>=4.5
+    const width=house?4.42:w.width,depth=house?3.576:w.depth
+    this.stamp(w.x,w.z,width,depth,w.yaw??0,house?.594:solid?1.14:.63,solid?.73:.65,w.round)
+    this.stamp(w.x,w.z,width*1.23,depth*1.23,w.yaw??0,solid?2.23:1.26,house?.223:.275,true)
   }
 }
 

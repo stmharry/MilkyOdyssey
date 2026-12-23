@@ -14,6 +14,9 @@ export class Chase {
   private fov=51
   private lift=0
   private probe=new T.Vector3()
+  private previousYaw=0
+  private foresight=new T.Vector3()
+  private turning=0
   private initialized=false
   private startPos=new T.Vector3()
   private startView=new T.Quaternion()
@@ -41,16 +44,16 @@ export class Chase {
     this.startPos.copy(this.view.position);this.startView.copy(this.view.quaternion)
     this.startFov=this.view.fov;this.blend=0
   }
-  reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=0}
+  reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=this.turning=0}
   /** Short props need a line of sight to the waist as well as the focus.
    * Ease over the prop without changing the player's chosen orbit. */
   lookPast(node:T.Object3D,height:number,radius:number) {
     this.sightlines.set(node,{height,radius})
   }
   forget(node:T.Object3D){this.sightlines.delete(node)}
-  private foreground(p:T.Vector3,tilt:number) {
+  private foreground(p:T.Vector3,tilt:number,yaw=this.yaw) {
     let offset=0
-    const sx=Math.sin(this.yaw),sz=Math.cos(this.yaw)
+    const sx=Math.sin(yaw),sz=Math.cos(yaw)
     const limit=this.zoom*Math.cos(tilt)
     for(const [obj,{height,radius}] of this.sightlines){
       if(!obj.visible)continue
@@ -64,8 +67,8 @@ export class Chase {
       // The well and the stall have overhanging eaves. Lift above the
       // near roof edge while passing them instead of aiming past the post.
       const roof=height>3.2
-      const edge=roof?depth-.58*radius:depth
-      const angle=clamp(Math.atan2(y,Math.max(.93,edge)),0,roof?1.129:.823)
+      const edge=roof?depth-.86*radius:depth
+      const angle=clamp(Math.atan2(roof?y+.51:y,Math.max(.89,edge)),0,roof?1.182:.823)
       offset=Math.max(offset,(angle-tilt)*weight)
     }
     return offset
@@ -75,17 +78,26 @@ export class Chase {
     this.pitch=clamp(this.pitch+dy,-.32,1.155)
     if(Math.abs(dx)+Math.abs(dy)>.002)this.blend=1
   }
-  private ray(tilt:number,out=this.direction){
+  private ray(tilt:number,out=this.direction,yaw=this.yaw){
     const horiz=Math.cos(tilt)
-    return out.set(Math.sin(this.yaw)*horiz,Math.sin(tilt),Math.cos(this.yaw)*horiz)
+    return out.set(Math.sin(yaw)*horiz,Math.sin(tilt),Math.cos(yaw)*horiz)
   }
   follow(dt:number,hero:Motor,physics:Collision,lock?:T.Vector3,reduced=false,boss=false) {
     const p=hero.position
     const d=lock?Math.hypot(p.x-lock.x,p.z-lock.z):0
     if(lock)this.yaw=turn(this.yaw,Math.atan2(p.x-lock.x,p.z-lock.z),decay(7.5,dt))
+    const lastTilt=Math.asin(clamp(this.direction.y,-1,1))
+    const motion=this.initialized?this.yaw-this.previousYaw:0
+    this.previousYaw=this.yaw
+    const speed=Math.atan2(Math.sin(motion),Math.cos(motion))/Math.max(.007,dt)
+    this.turning=mix(this.turning,clamp(speed,-3.6,3.6),decay(27,dt))
+    const ahead=clamp(this.turning*.323,-1.04,1.04)
     const preferred=lock?clamp(.275+(p.y-lock.y)*.061,.065,.56):this.pitch
-    const shift=this.foreground(p,preferred)
+    const shift=Math.max(this.foreground(p,preferred),this.foreground(p,preferred,this.yaw+ahead*.55))
     this.clearance=this.initialized?mix(this.clearance,shift,decay(shift>this.clearance?13:5,dt)):shift
+    // A fast vertical drag can replace the same angle that the camera
+    // already added to look over a roof. Never add both offsets in full.
+    this.clearance=Math.min(this.clearance,Math.max(0,1.182-preferred))
     const tilt=preferred+this.clearance
     const weight=lock?Math.min(.29,1.8/Math.max(d,1)):0
     this.lead=mix(this.lead,!lock&&hero.grounded&&!reduced?clamp(hero.speed*.067,0,.4):0,decay(5,dt))
@@ -97,29 +109,66 @@ export class Chase {
     this.focus.y=this.initialized?mix(this.focus.y,desiredY,decay(easeY,dt)):desiredY
     const ideal=this.zoom+(lock?weight*d-.49:0)+(boss?1.26:0)
     let distance=physics.clearLength(this.focus,this.ray(tilt),ideal)
+    // Begin the rise as a corner approaches the view, then check the
+    // actual line of sight. Keep this independent of the player's heading.
+    const look=Math.abs(ahead)>.018
+    const anticipated=look?physics.clearLength(this.focus,this.ray(tilt,this.foresight,this.yaw+ahead),ideal):ideal
     let lift=0
     // Look down into tight alleys. Keep free orbit in the horizontal plane,
     // and select the shallowest ray that uncovers both the feet and the path.
     const minimum=lock?ideal*.81:Math.min(4.14,ideal*.76)
-    if(distance<minimum){
-      let best=distance
+    if(Math.min(distance,anticipated)<minimum){
+      const azimuth=anticipated<distance?this.yaw+ahead:this.yaw
+      let best=Math.min(distance,anticipated)
       for(const pitch of [.39,.61,.87,1.115,1.34,1.481,1.539]){
         if(pitch<tilt+.04)continue
-        const candidate=physics.clearLength(this.focus,this.ray(pitch,this.probe),ideal)
+        const candidate=physics.clearLength(this.focus,this.ray(pitch,this.probe,azimuth),ideal)
         if(candidate>best+.26){best=candidate;lift=pitch-tilt}
         if(candidate>=minimum+.77)break
       }
     }
-    const next=mix(this.lift,lift,decay(lift>this.lift?16:6.5,dt))
-    this.lift=this.initialized?next:lift
+    const eased=mix(this.lift,lift,decay(lift>this.lift?6.6:4.61,dt))
+    const rise=smooth(1.187,1.32,lift)
+    const next=lift>this.lift?mix(eased,Math.min(lift,this.lift+dt*4.56),rise):eased
+    this.lift=clamp(this.initialized?next:lift,0,Math.max(0,1.539-tilt))
     if(this.lift>.003) {
       distance=physics.clearLength(this.focus,this.ray(tilt+this.lift),ideal)
-      if(distance<1.94&&lift>this.lift){
-        this.lift=lift
-        distance=physics.clearLength(this.focus,this.ray(tilt+lift),ideal)
+    }
+    // A sudden turn beside a tall wall can outrun the forecast. Recover
+    // the shortest usable view before attempting to ease back down.
+    if(distance<2.13){
+      for(const angle of [1.115,1.34,1.449,1.481,1.515,1.539]){
+        if(angle<tilt+this.lift)continue
+        const reach=physics.clearLength(this.focus,this.ray(angle,this.probe),ideal)
+        if(reach>distance+.03){
+          distance=reach
+          this.lift=angle-tilt
+          this.direction.copy(this.probe)
+        }
+        if(reach>=2.13)break
       }
     }
-    this.distance=(!this.initialized||distance<this.distance)?distance:mix(this.distance,distance,decay(7,dt))
+    if(look&&tilt+this.lift<lastTilt&&distance<this.distance-.31){
+      // Avoid descending through an eave that the previous view just
+      // cleared. The orbit continues while the camera waits above it.
+      const prior=clamp(lastTilt-tilt,0,1.539-tilt)
+      const length=physics.clearLength(this.focus,this.ray(tilt+prior,this.probe),ideal)
+      if(length>distance+.27){
+        this.lift=prior
+        this.direction.copy(this.probe)
+        distance=length
+      }
+    }
+    const blocked=distance
+    if(look){
+      for(const arc of [.16,.32,.48,.64,.80,1]){
+        const ray=this.ray(tilt+this.lift*(1-.23*arc),this.foresight,this.yaw+arc*ahead)
+        const clearance=physics.clearLength(this.focus,ray,ideal)
+        distance=Math.min(distance,Math.max(2.2,clearance+arc*3.65))
+      }
+    }
+    const planned=distance<this.distance?Math.max(distance,this.distance-23*dt):mix(this.distance,distance,decay(7,dt))
+    this.distance=this.initialized?Math.min(blocked,planned):distance
     // Widen the view over the shoulder instead of intersecting the character.
     const close=1-smooth(1.18,4.36,this.distance)
     this.view.position.copy(this.focus).addScaledVector(this.direction,this.distance)

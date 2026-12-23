@@ -97,25 +97,47 @@ export function spire(clock:{value:number}) {
 // Thin reed stems catch a pale glint on the windward side of the ledge.
 function wind(clock:{value:number}){
   const m=new MeshBuilder(),r=random(52791),phase:number[]=[]
-  for(let j=0;j<822;j++){
-    const a=r(0,TAU),s=r(.78,2.062)
+  const add=(x:number,y:number,z:number,h:number,color:T.ColorRepresentation)=>{
+    m.vertex(x,y,z,color)
+    phase.push(h)
+    return phase.length-1
+  }
+  for(let j=0;j<776;j++){
+    const a=r(0,TAU),s=r(.58,2.049)
     const x=sin(a)*s,z=cos(a)*s*.928
-    const y=ledge-.043, tall=j%5===0&&s>1.398
-    const h=r(.084,.313)*(tall?2.137:1)*(.76+.26*noise(x*3,z*3))
-    const dx=h*r(.26,.66),dz=h*r(-.12,.21)
-    const w=tall?.012:r(.014,.043)
-    const k=m.positions.length/3
-    const green=tint(0x719636,r(.452,.982))
-    m.vertex(x-w,y,z,green);m.vertex(x+w,y,z,green)
-    m.vertex(x+dx,y+h,z+dz,tall?0xf3cc8d:0xcbd764)
-    phase.push(0,0,h)
-    m.indices.push(k,k+2,k+1)
+    const y=ledge-.043,tall=j%5===0&&s>1.38
+    const h=r(.101,.307)*(tall?2.09:1)*(.87+.31*noise(x*3,z*3))
+    const dx=h*r(.227,.741),dz=h*r(-.25,.21)
+    const w=tall?.009:r(.012,.029)
+    const green=tint(0x729536,r(.372,.95))
+    const bend=tint(0xabc153,r(.61,.94))
+    const k=add(x-w,y,z,0,green)
+    add(x+w,y,z,0,green)
+    add(x+.28*dx-w*.68,y+.62*h,z+.49*dz,h*.62,bend)
+    add(x+.28*dx+w*.68,y+.62*h,z+.49*dz,h*.62,bend)
+    add(x+dx,y+h,z+dz,h,tall?0xd5af62:0xe3d776)
+    m.indices.push(k,k+2,k+1,k+2,k+3,k+1,k+2,k+4,k+3)
     if(tall){
-      m.vertex(x+dx-.034,y+h*.96,z+dz,0xe89541)
-      m.vertex(x+dx+.034,y+h*.96,z+dz,0xffd89b)
-      m.vertex(x+dx+.052,y+h+.164,z+dz,0xfff4cf)
-      phase.push(h,h,h+.09)
-      m.indices.push(k+3,k+5,k+4)
+      const len=r(.075,.173),high=r(.047,.119)
+      for(let n=0;n<4;n++){
+        const f=n*.25
+        const px=x+dx+f*len,py=y+h+high*f*(2.-f)
+        const spike=add(px-.008,py-.014,z+dz,h+f*high,0xb78942)
+        add(px+.019,py+.005,z+dz+.012,h+f*high,0xeaa550)
+        add(px+len*.425,py+.046-.039*f,z+dz,h+f*high+.036,0xfff0bd)
+        m.indices.push(spike,spike+2,spike+1)
+      }
+    }
+  }
+  // A handful of leaves from the bent maple drift across the ledge.
+  for(let j=0;j<19;j++){
+    const x=r(-4.38,-2.028),z=r(-1.292,1.47),y=ledge+r(2.43,3.063)
+    const size=r(.023,.072),tone=j%3?0xb03918:0xf69626
+    const k=add(x,y,z,-j-1,tone)
+    for(let u=0;u<8;u++){
+      const a=u*TAU/8,s=u%2?size*.372:size
+      add(x+cos(a)*s,y+sin(a)*s,z+.25*cos(a)*s,-j-1,tint(tone,1.57))
+      m.indices.push(k,k+u+1,k+(u+1)%8+1)
     }
   }
   const geo=m.geometry()
@@ -125,10 +147,19 @@ function wind(clock:{value:number}){
     s.uniforms.wind=clock
     s.vertexShader='uniform float wind;attribute float height;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      if(height<0.){
+        float t=fract(wind*(.089-.0027*height)+height*.75487);
+        float turn=sin(t*24.1+height);
+        transformed.x+=t*5.7+turn*.19;
+        transformed.z+=sin(13.51*t+height)*.496;
+        transformed.y+=-.19*t-3.258*t*t+.147*sin(18.*t+height);
+        vColor.rgb*=.844+.425*turn;
+      }else{
       float wave=sin(.978*position.x+2.18*position.z-3.18*wind);
       transformed.x+=height*height*(.461*wave+.137*cos(position.z*7.+5.1*wind));
       transformed.y-=height*.072*wave;
-      vColor.rgb+=height*vec3(.436,.32,.141);`)
+      vColor.rgb+=height*vec3(.32,.24,.11);
+      }`)
   }
   const obj=new T.Mesh(geo,mat)
   obj.name='Summit reeds'
