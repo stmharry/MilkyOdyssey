@@ -34,11 +34,14 @@ export class Chase {
   get companionYaw(){return this.strike.yaw??this.yaw}
   get companionStep(){return this.strike.amount}
   cover(pos:T.Vector3,t:number) {
-    const portrait=this.view.aspect<1.05
+    // Match the title layout even in a nearly square split-screen window.
+    const portrait=this.view.aspect<=1
     this.view.fov=portrait?56:45.5
     this.view.updateProjectionMatrix()
     const d=(portrait?6.32:4.99)+Math.sin(t*.19)*.049
-    const offset=portrait ? -.043 : Math.min(3.041,this.view.aspect*1.17)
+    // Leave the new leader's tail room during the opening pullback.
+    const margin=.17*(1-smooth(1,1.26,this.view.aspect))
+    const offset=portrait ? -.043 : Math.min(3.041,this.view.aspect*1.17)-margin
     const yaw=(portrait?-.21:-.183)+.011*Math.sin(t*.161)
     this.view.position.set(pos.x-offset+Math.sin(yaw)*d,pos.y+(portrait?1.39:1.41),pos.z+Math.cos(yaw)*d)
     this.view.lookAt(pos.x-offset,pos.y+(portrait?1.579:1.202),pos.z)

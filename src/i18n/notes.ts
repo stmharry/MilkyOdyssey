@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  makeRoom:['借過一下','Excuse me','借过一下'],
+  makeRoomText:[
+    '手機直拿，音量鍵從奶蛋臉上搬走了。關掉聲音，看看牠有沒有聽到。從主畫面開啟時，遊戲會跟著螢幕調整大小。手機一轉，正在蓄力的拳頭就會收回來。橫著玩時，蓄力的金線跟著搖桿換邊。',
+    'The sound button has moved off Milky Egg’s face. Mute the game and see if he heard you. The game adjusts to the available space when opened from your Home Screen. Turn the phone mid-punch and he takes it back. In landscape the gold charge mark follows the movement stick.',
+    '手机竖着拿，声音键总算从奶蛋脸上搬走了。关掉声音，看看它听见没。从主屏幕启动时，游戏会跟着屏幕调整大小。手机一转，正在蓄力的拳头就会收回来。横着玩时，蓄力的金线跟着摇杆换边。',
+  ],
   waitForMe:['我還沒按','I didn’t press that','我还没按'],
   waitForMeText:[
     '點進度條不會啟程了。手把的按鈕也要等標題畫面出來，放開再按一次。太陽還是會躲。',

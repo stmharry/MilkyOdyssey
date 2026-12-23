@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { checkNetwork } from './offline-probe.mjs'
 
 // Start with the previous production bundle in dist and a Vite preview on
 // port 4182. Only the bundle changes mid-test. Keep the same browser profile,
@@ -24,6 +25,10 @@ try{
   const langKey='milky-odyssey:language'
   const ctx=await browser.newContext({locale:'zh-TW',isMobile:true,hasTouch:true,viewport:{width:812,height:375},deviceScaleFactor:1})
   const page=await ctx.newPage(),errors=[]
+  const installed=process.env.INSTALLED==='1'
+  if(installed)await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'standalone',{value:true})
+  })
   page.setDefaultTimeout(85000)
   page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)})
   page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,360))})
@@ -158,6 +163,21 @@ try{
     assert.ok((await page.locator('.begin').textContent()).includes(chosen==='en'?'Continue':'繼續'))
     if(chosen==='en')assert.equal(await page.evaluate(k=>localStorage.getItem(k),langKey),chosen)
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+    if(installed&&version===to.version){
+      await page.setViewportSize({width:352,height:765})
+      const geometry=await page.evaluate(()=>{
+        const height=getComputedStyle(document.documentElement).getPropertyValue('--game-height').trim()
+        const rect=id=>{
+          const {x,y,width,height}=document.getElementById(id).getBoundingClientRect()
+          return [x,y,width,height]
+        }
+        return {height,app:rect('app'),game:rect('game'),ui:rect('ui'),online:navigator.onLine}
+      })
+      console.log('Home Screen simulation after update',geometry)
+      assert.equal(geometry.height,'100vh')
+      for(const part of ['app','game','ui'])assert.deepEqual(geometry[part],[0,0,352,765])
+      await page.setViewportSize({width:812,height:375})
+    }
   }
   // The first version with achievements derives four legacy stamps from
   // this particular fixture. All original discoveries stay in order.
@@ -271,9 +291,13 @@ try{
   assert.deepEqual(saved.kits,[])
   assert.equal(saved.bonds.egg,family?record.bonds.egg:1)
   console.log('New game data preserved. Reloading offline.',saved.schema,saved.party)
+  await checkNetwork(page,true)
   await ctx.setOffline(true)
-  await page.reload({waitUntil:'domcontentloaded'})
+  await checkNetwork(page,false)
+  const offlineHome=await page.reload({waitUntil:'domcontentloaded'})
+  assert.ok(offlineHome.fromServiceWorker(),'Offline navigation must be served by the installed worker')
   await loaded(to.version)
+  await checkNetwork(page,false)
   // pagehide performs one last autosave, refreshing the write timestamp.
   const restored=await save()
   assert.ok(restored.updatedAt>=saved.updatedAt)

@@ -31,8 +31,13 @@ export async function changeHands(page){
   await tap('#head button')
   await tap('#content [data-do=controls]')
   const directions=await page.locator('#content').innerText()
-  assert.match(directions,/畫面右側並滑動/)
-  assert.match(directions,/拖曳左側空白處/)
+  const lang=await page.locator('html').getAttribute('lang')
+  const hints={
+    'zh-TW':['畫面右側並滑動','拖曳左側空白處'],
+    'zh-CN':['屏幕右侧滑动','拖动左侧空白处'],
+    en:['Drag on the right to move','Drag an empty area on the left to look around'],
+  }
+  for(const hint of hints[lang])assert.ok(directions.includes(hint),hint)
   await tap('#head button')
   await tap('#head button')
   const now=await page.evaluate(()=>JSON.parse(localStorage.getItem('milky-odyssey:journey')))

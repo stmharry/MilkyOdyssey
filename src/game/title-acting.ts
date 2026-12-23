@@ -44,7 +44,7 @@ export class TitleActing {
 
     const quiet=g.saveData.settings.reduced||this.reduced?.matches
     const aspect=g.display.camera.aspect
-    const portrait=aspect<1.05
+    const portrait=aspect<=1
     // A busy pair of feet, followed by a sheepish walk back to the mark.
     let pace=0
     if(this.action)this.wait=.35

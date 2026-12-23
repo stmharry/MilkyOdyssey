@@ -21,9 +21,21 @@ export class Display {
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.renderer.shadowMap.autoUpdate=false
     this.resize()
-    new ResizeObserver(()=>this.resize()).observe(canvas)
+    // The document defines the requested size. Observing the constrained
+    // canvas itself would trigger another delivery while applying the limit.
+    new ResizeObserver(()=>this.resize()).observe(document.body)
     window.addEventListener('resize',()=>this.resize())
     window.visualViewport?.addEventListener('resize',()=>this.resize())
+    // An installed game can rotate while its document is frozen. Repaint
+    // even if WebKit restores the very same size behind a paused menu.
+    const restore=()=>{
+      if(document.hidden)return
+      this.resize()
+      this.dirty=true
+    }
+    window.addEventListener('pageshow',restore)
+    document.addEventListener('visibilitychange',restore)
+    document.addEventListener('fullscreenchange',restore)
   }
   /** Some drivers defer pipeline setup until the first draw, even after the
    * programs have linked. Touch one triangle of each selected mesh under
@@ -66,13 +78,28 @@ export class Display {
     }
   }
   resize() {
-    const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight)
+    // Some Home Screen windows expose a shorter hit-test area even when
+    // the root requests the full height. Keep lower controls reachable
+    // until WebKit grants the extra space. Never size from screen.height.
+    const surface=this.canvas.parentElement!
+    const wanted=document.body.clientHeight
+    const visible=window.visualViewport?.height??innerHeight
+    const clipped=visible>0&&wanted>visible+1&&
+      !document.elementFromPoint(innerWidth/2,wanted-1)
+    const limit=clipped?visible+'px':''
+    if(surface.style.maxHeight!==limit)surface.style.maxHeight=limit
+    const w=this.canvas.clientWidth,h=this.canvas.clientHeight
+    if(!w||!h)return
     const {width,height}=resolution(w,h,devicePixelRatio,this.quality,this.pace.relief)
     if(this.canvas.width!==width||this.canvas.height!==height){
       this.renderer.setSize(width,height,false)
       this.dirty=true
     }
-    this.camera.aspect=w/h; this.camera.updateProjectionMatrix()
+    if(this.camera.aspect!==w/h){
+      this.camera.aspect=w/h
+      this.camera.updateProjectionMatrix()
+      this.dirty=true
+    }
   }
   select(level:number) {
     this.pace.select(level);this.resize()

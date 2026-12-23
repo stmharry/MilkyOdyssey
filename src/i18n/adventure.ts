@@ -39,6 +39,6 @@ export const t=define('adventure',{
   finishDew:['{place}　·　晨露已集齊','{place} · All Dew collected','{place}　·　晨露已集齐'],
   foundDew:['{place}的晨露　+{n} 蛙幣','{place} · Dew +{n} {n|Frog Coin|Frog Coins}','{place}的晨露　+{n} 蛙币'],
   pad:['左搖桿走走　{attack} 揮拳　{dodge} 翻身　{skill} 飛','Left stick Walk · {attack} Punch · {dodge} Roll · {skill} Fly','左摇杆走走　{attack} 挥拳　{dodge} 翻身　{skill} 飞'],
-  touch:['拖著走走　點一下揮拳　上下滑試試','Drag to walk · Tap to punch · Try swiping up or down','拖动走走　点一下挥拳　上下滑试试'],
+  touch:['拖著走走　點一下揮拳　上下滑試試','Drag to walk. Tap to punch. Swipe up or down.','拖动走走　点一下挥拳　上下滑试试'],
   keys:['WASD 走走　J 揮拳　Shift 翻身　Q 飛','WASD Walk · J Punch · Shift Roll · Q Fly','WASD 走走　J 挥拳　Shift 翻身　Q 飞'],
 })

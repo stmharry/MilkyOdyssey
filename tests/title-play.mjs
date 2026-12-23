@@ -128,6 +128,16 @@ await withGame(async (page,shot,context)=>{
     assert.ok(reduced?tactile.pose.crouch>.8:tactile.pose.roll>.42)
     await frame(100)
     assert.equal((await frame()).found.filter(id=>id==='award/play-before').length,1)
+    // A finger that began in the scene before rotation cannot leave the
+    // title actor walking or turn into a release over the Start button.
+    await send('touchStart',point(sx,sy))
+    await send('touchMove',point(sx-66,sy))
+    await frame(8)
+    await page.setViewportSize({width:h,height:w})
+    await page.waitForFunction(()=>game.input.title.x===0&&game.input.title.z===0,undefined,{polling:20})
+    await send('touchEnd')
+    await page.setViewportSize({width:w,height:h})
+    assert.equal((await frame(130)).mode,'title')
     await session.detach()
   }
   // An upward flick flaps. Escape and D-pad navigation still reach the

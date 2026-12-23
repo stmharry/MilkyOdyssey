@@ -8,6 +8,15 @@ import { clamp, distance, heading } from '../engine/math.ts'
 import { el, round, action } from './shell.ts'
 import './fight.css'
 
+// An unchanged combat frame should leave text nodes and visibility alone.
+function setHidden(node:HTMLElement,hidden:boolean){
+  if(node.hidden!==hidden)node.hidden=hidden
+}
+
+function setText(node:Element,text:string){
+  if(node.textContent!==text)node.textContent=text
+}
+
 export class FightHUD {
   private stack:HTMLElement
   private signal:HTMLElement
@@ -102,39 +111,39 @@ export class FightHUD {
     const f=this.f,g=f.game,i=f.incoming
     const echo=f.boss?.refrain?.zone
     const cast=echo??f.boss?.wind
-    this.call.hidden=!cast||f.timeLock>0||f.slowTime>0
+    setHidden(this.call,!cast||f.timeLock>0||f.slowTime>0)
     this.stack.classList.toggle('duel',!!f.boss?.alive)
-    if(!this.call.hidden)this.signal.hidden=true
+    if(!this.call.hidden)setHidden(this.signal,true)
     if(cast&&!this.call.hidden){
       const inside=i.zone===cast
       const move=cast.strike.name
       const text=inside&&g.saveData.settings.guides?
         t(cast.strike.air?'jumpOrDodge':echo?'leavePurple':'leaveRed',{move}):move
-      if(this.call.textContent!==text)this.call.textContent=text
+      setText(this.call,text)
       this.call.classList.toggle('echo',!!echo)
       this.call.classList.toggle('threat',inside)
     }
     const armed=!!i.zone
     const control=g.input.touch&&!g.input.gamepad?this.roll:this.key
-    this.key.hidden=!armed||control!==this.key
+    setHidden(this.key,!armed||control!==this.key)
     this.roll.classList.toggle('warning',armed&&control===this.roll)
     this.roll.classList.toggle('evade',i.ready&&control===this.roll)
-    this.direction.hidden=true
-    if(!armed||!i.source)return
+    if(!armed||!i.source)return setHidden(this.direction,true)
     if(control===this.key){
       const label=g.input.labels?.dodge??'Shift'
-      if(this.key.textContent!==label)this.key.textContent=label
+      setText(this.key,label)
       this.key.classList.toggle('evade',i.ready)
     }
     control.style.setProperty('--wind',clamp(1-i.remaining/i.span)+'turn')
     const source=i.source.position
     this.shape.copy(source);this.shape.y+=i.source.top*.5
     this.shape.project(g.display.camera)
-    if(this.shape.z>1||Math.abs(this.shape.x)>.991||Math.abs(this.shape.y)>.96){
+    const offscreen=this.shape.z>1||Math.abs(this.shape.x)>.991||Math.abs(this.shape.y)>.96
+    setHidden(this.direction,!offscreen)
+    if(offscreen){
       const angle=heading(g.motor.position,source)-g.camera.yaw
       this.direction.style.transform='translate(-50%,-50%) rotate('+(Math.PI-angle)+'rad) translateY(-25vmin)'
       this.direction.classList.toggle('evade',i.ready)
-      this.direction.hidden=false
     }
   }
   update(dt:number) {
@@ -145,36 +154,36 @@ export class FightHUD {
     this.time+=dt
     const changed=this.language!==locale()
     this.language=locale()
-    if(this.timer<=0||this.messageLanguage!==this.language)this.signal.hidden=true
+    if(this.timer<=0||this.messageLanguage!==this.language)setHidden(this.signal,true)
     this.forecast()
-    this.boss.hidden=!boss?.alive
+    setHidden(this.boss,!boss?.alive)
     if(boss?.alive){
       const phase=t(boss.phase===1?'phaseOne':'phaseTwo')
-      this.boss.firstElementChild!.textContent=f.trial?
-        t('trialClock',{phase,clock:f.trial.clock}):t('bossPhase',{name:boss.name,phase})
+      setText(this.boss.firstElementChild!,f.trial?
+        t('trialClock',{phase,clock:f.trial.clock}):t('bossPhase',{name:boss.name,phase}))
       this.fills[0].style.transform=`scaleX(${boss.health/boss.max})`
       this.fills[1].style.transform=`scaleX(${boss.guard/boss.maxGuard})`
     }
     const active=f.danger>0||!!boss?.alive
     el('hud').classList.toggle('battle',active)
-    this.vitals.hidden=!active&&f.health>=f.maxHP&&f.shield<=0
+    setHidden(this.vitals,!active&&f.health>=f.maxHP&&f.shield<=0)
     if(!this.vitals.hidden){
       this.fills[2].style.transform=`scaleX(${Math.max(0,f.health/f.maxHP)})`
       this.fills[2].classList.toggle('shielded',f.shield>0)
       const health=Math.ceil(f.health)+' / '+f.maxHP
-      this.vitals.lastElementChild!.textContent=f.shield>0?t('shield',{health}):health
+      setText(this.vitals.lastElementChild!,f.shield>0?t('shield',{health}):health)
     }
-    this.count.hidden=f.hits<2||f.comboTimer<=0
+    setHidden(this.count,f.hits<2||f.comboTimer<=0)
     if(changed||!this.count.hidden&&this.count.firstElementChild?.textContent!==String(f.hits)){
       this.count.innerHTML=`<strong>${f.hits}</strong> ${t('combo')}`
     }
     if(f.lock?.alive&&f.active!=='finish'){
-      this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56))
-    }else this.focus.hidden=true
+      setHidden(this.focus,!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56)))
+    }else setHidden(this.focus,true)
     const key=el('hud').querySelector<HTMLElement>('[data-do=lock]')!
     if(changed)key.ariaLabel=key.title=t('lockOn',{key:f.game.input.labels?t('rightStick'):'F'})
     key.classList.toggle('tracking',!!f.lock)
-    key.hidden=!active&&!f.lock&&!f.target(11)
+    setHidden(key,!active&&!f.lock&&!f.target(11))
     const label=f.skillTime>0?String(Math.ceil(f.skillTime)):''
     if(this.move.dataset.remain!==label)this.move.dataset.remain=label
     this.move.classList.toggle('charging',f.active==='skill')
@@ -188,11 +197,11 @@ export class FightHUD {
     const meadow=f.game.village.fetch
     const aim=meadow?.aiming
     const waiting=!!meadow?.occupied&&!aim
-    if(this.move.hidden!==!!meadow?.occupied)this.move.hidden=!!meadow?.occupied
-    if(punch.hidden!==waiting)punch.hidden=waiting
+    setHidden(this.move,!!meadow?.occupied)
+    setHidden(punch,waiting)
     const charge=aim?meadow.power*chargeFull:f.charge
     const ready=charge>=chargeReady,full=charge>=chargeFull
-    this.gauge.hidden=charge<.14||!this.project(this.gauge,p,1.12)
+    setHidden(this.gauge,charge<.14||!this.project(this.gauge,p,1.12))
     if(!this.gauge.hidden){
       this.stroke.style.strokeDashoffset=String(1-clamp(charge/chargeFull))
       this.gauge.classList.toggle('ready',ready)
@@ -209,19 +218,19 @@ export class FightHUD {
     for(const foe of f.foes) {
       if(foe.boss||!foe.alive||distance(foe.position,p)>10||n>=this.tags.length)continue
       const tag=this.tags[n++]
-      tag.hidden=!this.project(tag,foe.position,foe.top+.21)
+      setHidden(tag,!this.project(tag,foe.position,foe.top+.21))
       const bars=tag.querySelectorAll('i')
       bars[0].style.transform=`scaleX(${foe.health/foe.max})`
       bars[1].style.transform=`scaleX(${foe.guard/foe.maxGuard})`
     }
-    while(n<this.tags.length)this.tags[n++].hidden=true
-    this.hint.hidden=!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss
+    while(n<this.tags.length)setHidden(this.tags[n++],true)
+    setHidden(this.hint,!active||f.game.here!==0||f.game.book.has('chapter0')||!f.game.saveData.settings.guides||f.tutorial<=0||!!boss)
     if(!this.hint.hidden){
       const pad=f.game.input.labels
       const move=souls.frog.skill
       const hint=pad?t('padHint',{attack:pad.attack,skill:pad.skill,move}):
         f.game.input.touch?t('touchHint'):t('keyboardHint',{move})
-      if(this.hint.textContent!==hint)this.hint.textContent=hint
+      setText(this.hint,hint)
     }
   }
 }

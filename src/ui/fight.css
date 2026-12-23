@@ -30,6 +30,11 @@
 #combo{position:absolute;top:34%;left:var(--left);font:600 clamp(13px,2.16vmin,18px) var(--serif);color:#fff3b1;text-shadow:0 2px 5px #351a22,0 0 11px #563519}
 #combo strong{font:italic bold 2.14em Georgia,serif}
 #windup{position:absolute;width:clamp(28px,8vmin,57px);color:#fffadc;transform:translate(150%,-50%);filter:drop-shadow(0 1px 2px #13282470)}
+/* The companion name can extend past the action buttons. Put the charge
+   mark on the stick side, including when the player swaps hands. */
+@media(orientation:landscape){
+ .touch #ui:not(.rightStick) #windup{transform:translate(-250%,-50%) scaleX(-1)}
+}
 #windup svg{width:100%;height:auto;display:block}
 #windup .tip{fill:#445757}
 #windup.ready{color:#ffbf46}
@@ -82,6 +87,7 @@
 }
 @media(max-width:735px) and (orientation:landscape){
  .battle #vitals{width:calc(32% - var(--left) - 6px)}
+ .touch #fight:has(#battleHint:not([hidden])) #vitals{width:calc(30% - var(--left) - 6px)}
  .touch .duel #signal,.touch #call{padding-inline:.63em;letter-spacing:.04em}
  .touch .duel #signal{font-size:12px}
 }
@@ -97,4 +103,6 @@ html[lang=en] .rightStick .action[data-action=partner]:before{right:auto;left:-.
 @media(max-width:735px) and (orientation:landscape){
   html[lang=en] #boss strong{font-size:14px;letter-spacing:.01em}
   html[lang=en].touch :is(.duel #signal,#call){letter-spacing:0;text-wrap:balance}
+  /* Leave the charge arc above even a three-line echo forecast. */
+  html[lang=en].touch #call{line-height:1.26;padding-inline:.55em}
 }

@@ -153,7 +153,12 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 }
 @media(orientation:portrait){
   #cover{background:linear-gradient(0deg,#101d2463,transparent 40%),linear-gradient(180deg,#0a2427b8,transparent 57%)}
-  .brand{width:min(84vw,52dvh,520px);top:max(9dvh,calc(var(--top) + var(--round) + 6px));bottom:0;left:0;right:0;margin:auto;transform:none;font-size:min(21vw,13dvh,128px)}
+  .brand{
+    --egg-size:min(.79em,8dvh);
+    top:max(9dvh,calc(var(--top) + var(--round) + 6px),calc(var(--top) + var(--egg-size) + 2px));
+    width:min(84vw,52dvh,520px);bottom:0;left:0;right:0;margin:auto;
+    transform:none;font-size:min(21vw,13dvh,128px)
+  }
   .brand .begin{position:absolute;bottom:calc(var(--bottom) + 84px);margin:0;left:50%;translate:-50%;min-width:190px;gap:1em;height:clamp(48px,6.1dvh,62px);padding-inline:1.42em}
   .toolbar{gap:7px}
   #portrait{display:block;position:absolute;bottom:calc(var(--bottom) + 39px);left:0;right:0;text-align:center;font-size:13px;letter-spacing:.07em;text-shadow:var(--shadow)}
@@ -201,7 +206,7 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   .cloudSeal .sunEgg{max-height:calc(15vh - .55 * env(safe-area-inset-bottom))}
 }
 @media(orientation:portrait){
-  .cloudSeal .sunEgg{height:min(.79em,8vh)}
+  .cloudSeal .sunEgg{height:var(--egg-size)}
 }
 .brand h1{filter:drop-shadow(0 .032em .027em #0b232de0) drop-shadow(.01em .017em 0 #66521e62)}
 .roman{font-size:.154em;letter-spacing:.336em;text-shadow:0 2px 4px #071d24,0 0 13px #071d249c}
@@ -212,6 +217,9 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 .round{background:linear-gradient(145deg,#1e353b8a,#1326329c);border-color:#fff3c891;box-shadow:0 2px 5px #07192135,inset 0 0 0 3px #11283531}
 .touch .round{position:relative}
 .touch .round:after{content:"";position:absolute;inset:-3px}
+/* Let a long heading wrap while the back button keeps its full touch target. */
+.touch #head .round{flex:none}
+.touch #head .round:after{inset:-4px}
 #hud .round{opacity:.94}
 .toolbar{gap:clamp(8px,1.36vmin,17px)}
 .version{color:#fff8dc;letter-spacing:.098em;text-shadow:0 1px 3px #051c24}
@@ -234,9 +242,21 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 #waypoint.edge .mark{padding:0;background:none}
 #waypoint.edge svg{width:1.22em;height:1.22em}
 @media(orientation:portrait){
+  /* Keep the summit and its balancing egg clear. The gap accepts gestures. */
+  #cover .toolbar{left:var(--left);pointer-events:none}
+  #cover .toolbar button{pointer-events:auto}
+  #cover .toolbar [data-do=settings]{margin-right:auto}
   #cover{background:linear-gradient(180deg,#072534b0,transparent 46%),linear-gradient(0deg,#102b34b1,transparent 27%)}
   .touch #guide{max-width:94vw;bottom:calc(var(--bottom) + 12.75em)}
   #status .place small{font-size:.68em}
+}
+@media(orientation:portrait) and (max-width:365px){
+  #cover .toolbar{gap:5px}
+  #cover .chooseLanguage{padding-inline:.42em;font-size:11px;gap:.24em}
+}
+@media(orientation:landscape) and (max-aspect-ratio:13/10){
+  #cover .toolbar{gap:5px}
+  .brand .begin{font-size:clamp(15px,3.5vw,18px);min-width:36vw;padding-inline:1.1em;gap:.75em}
 }
 @media(max-width:675px) and (orientation:landscape){
   .touch #guide{width:37vw;white-space:normal;font-size:11px;padding:.46em 1em;line-height:1.6}
@@ -273,6 +293,8 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   .touch #hud #interact,.touch #hud #guide{
     bottom:max(31%,calc(var(--bottom) + 3.1 * var(--buttonSize) + 10px));
   }
+  /* On tall phones leave the hero's feet in view above the hint. */
+  .touch #hud #guide{bottom:max(22%,calc(var(--bottom) + 3.1 * var(--buttonSize) + 10px))}
 }
 @media(max-width:410px) and (orientation:portrait){
   #hud .toolbar [data-do=lock]{position:absolute;right:0;top:calc(100% + 9px)}
@@ -293,6 +315,7 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
 
 #playHint{
   position:absolute;pointer-events:none;right:var(--right);bottom:calc(var(--bottom) + 4px);
+  max-width:calc(100vw - var(--right) - var(--left) - 148px);text-align:center;text-wrap:balance;
   padding:.42em 1.25em;font:500 clamp(12px,1.94vmin,17px)/1.45 system-ui,Text,sans-serif;
   letter-spacing:.048em;color:#fff7d8;text-shadow:0 1px 3px #142329,0 0 5px #0a1923;
   background:linear-gradient(90deg,transparent,#0b25346b 13%,#0b25347d 87%,transparent);
@@ -307,7 +330,11 @@ h3{color:var(--gold);font:600 1.18em/1.75 var(--serif);letter-spacing:.09em}
   #playHint{bottom:max(3px,env(safe-area-inset-bottom));font-size:11px}
 }
 @media(orientation:portrait){
-  #playHint{bottom:calc(var(--bottom) + 43px);width:100%;text-align:center;right:0;padding:0}
+  #playHint{bottom:calc(var(--bottom) + 43px);max-width:none;left:var(--left);right:var(--right);padding:0}
   #portrait{display:none}
   #ui[data-mode=title] #toast{bottom:calc(var(--bottom) + 37px);max-width:98vw;right:50%;transform:translateX(50%)}
+}
+@media(orientation:portrait) and (max-height:525px){
+  .brand .begin{bottom:calc(var(--bottom) + clamp(51px,12dvh,64px));height:44px}
+  #playHint{bottom:calc(var(--bottom) + 29px);font-size:11px;line-height:1.3}
 }

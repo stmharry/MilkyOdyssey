@@ -12,11 +12,11 @@
 .locale[aria-pressed=true]{background:#ffd38c10;color:#ffdf92}
 .locale[aria-pressed=true] em{color:#ffdf92}
 #overlay[data-page=language] .dim{line-height:1.56;text-align:center;margin:1.19em .8em .52em}
-html[lang=en] .brand h1{transform:rotate(-4deg)}
+html[lang=en] .brand h1{width:max-content;margin-inline:auto;transform:rotate(-4deg)}
 .englishBrand{display:block;font:italic bold .84em/.846 Georgia,'Times New Roman',serif;letter-spacing:-.048em}
 .englishBrand strong{display:block;white-space:nowrap}
 .englishBrand strong:first-child{font-size:.85em;transform:translateX(-.06em)}
-html[lang=en] .brand .stamp{position:absolute;bottom:-.04em;right:.02em}
+html[lang=en] .brand .stamp{position:absolute;bottom:.14em;right:-.32em}
 html[lang=en] .brand .cloudSeal{margin-bottom:.121em}
 html[lang=en] .begin span{letter-spacing:.055em;padding-left:.09em}
 html[lang=en] :is(.option span,.pageTitle h2,.pageTitle small,#guide,.option em,#objective,.version,.toolbar button,.transcript,.replies button,.speaker){letter-spacing:.015em}

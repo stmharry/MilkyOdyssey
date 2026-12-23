@@ -6,6 +6,12 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 借過一下 · v0.9.9
+
+直著拿手機，看看標題畫面山頂上的奶蛋。按一下左上角的聲音鍵。再按一次。牠剛才說聽不見。
+
+從主畫面開啟也可以直著玩。轉動手機時，畫面會跟著轉，按住的拳頭會放下。想打的話，請再按一次。
+
 ## 我還沒按 · v0.9.8
 
 奶蛙在河邊等你。現在點進度條，只有太陽會動。等標題畫面出來再按「啟程」，奶蛙才走。
@@ -121,6 +127,10 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
+
+Run `node tests/title-layout.mjs` against the production preview to check the title controls, Milky Egg and a transferred journey in all three languages. An optional URL selects the deployment to test. Use `LOGIC_ONLY=1 node tests/fight-hud.mjs` on the dev server for unchanged health labels, shield text, and the charge mark on both sides.
+
+Run `OFFLINE=1 node tests/viewport.mjs` against the production preview for a simulated Home Screen launch, rotation, menu scrolling, return to play and offline restart. Supply a URL as the last argument to test a deployment. Use `TAB=1` for browser chrome and fullscreen, or `SHORT=1` in Chromium for a shortened initial containing block. Set `WEBKIT_BIN` for Linux WebKit. These checks simulate insets and lifecycle events. Test the Home Screen icon on a phone as well. With the previous release in `dist` and a preview on port 4182, `INSTALLED=1 node tests/upgrade.mjs` rebuilds in place and checks a cached journey offline.
 
 Use `LOGIC_ONLY=1 node tests/title-play.mjs` for input checks, including touch cancellation in Chromium. Add `SMALL=1 STILL=1` for a reduced-motion journey with 奶蛋 in the lead. Omit `LOGIC_ONLY` to use the renderer. On the release preview, `node tests/offline-awards.mjs` verifies a previous journey, title controls, the achievement album and an offline reload. The tests use fresh profiles.
 

@@ -146,6 +146,20 @@ async function boot(code,{locale=code,languages,saved,blocked=false,retry=false,
       await knock(page,width,dir)
       await check(page,code)
     }
+    if(!process.env.WEBKIT_BIN){
+      // Compare Chromium’s parsed install metadata with the visible title.
+      // The DOM can point at a translated file after a different one was read.
+      const target=await page.context().newCDPSession(page)
+      const parsed=await target.send('Page.getAppManifest')
+      await target.detach()
+      assert.deepEqual(parsed.errors,[])
+      assert.equal(parsed.url,await page.locator('link[rel=manifest]').evaluate(e=>e.href))
+      assert.equal(parsed.manifest.name,copy[code].title)
+      assert.equal(JSON.parse(parsed.data).short_name,copy[code].short)
+      assert.equal(parsed.manifest.scope,new URL('./',url).href)
+      assert.equal(parsed.manifest.startUrl,new URL('./',url).href)
+      assert.equal(parsed.manifest.orientation,'ANY')
+    }
     assert.deepEqual(errors,[])
     console.log(JSON.stringify({code,locale,languages,saved,blocked,requests,width,height}))
   }finally{

@@ -6,14 +6,15 @@ import {applyPage,pageText} from '../src/i18n/page.ts'
 /** The loader and its retry button must work if even the first module
  * fails. Generate them from the same resolver and text as the game. */
 export function localizePage():Plugin{
-  const base=JSON.parse(readFileSync('public/manifest.webmanifest','utf8'))
   const pages=Object.fromEntries(languages.map(code=>[code,pageText(code)]))
-  const manifests=new Map<string,string>()
-  for(const page of Object.values(pages)){
-    if(page.language==='zh-TW')continue
-    manifests.set(page.file,JSON.stringify({
+  const manifests=new Map(Object.values(pages).filter(page=>page.language!=='zh-TW').map(page=>[page.file,page]))
+  // Resolve the base when serving a manifest so a change to display or
+  // orientation also reaches the other languages on a running dev server.
+  function manifest(page:ReturnType<typeof pageText>){
+    const base=JSON.parse(readFileSync('public/manifest.webmanifest','utf8'))
+    return JSON.stringify({
       ...base,name:page.title,short_name:page.short,lang:page.language,description:page.description,
-    }))
+    })
   }
   return {
     name:'odyssey-languages',
@@ -30,14 +31,14 @@ export function localizePage():Plugin{
       `}]
     },
     generateBundle(){
-      for(const [fileName,source] of manifests)this.emitFile({type:'asset',fileName,source})
+      for(const [fileName,page] of manifests)this.emitFile({type:'asset',fileName,source:manifest(page)})
     },
     configureServer(server){
       server.middlewares.use((req,res,next)=>{
-        const body=manifests.get(req.url?.split('?')[0].split('/').pop()??'')
-        if(!body)return next()
+        const page=manifests.get(req.url?.split('?')[0].split('/').pop()??'')
+        if(!page)return next()
         res.setHeader('Content-Type','application/manifest+json')
-        res.end(body)
+        res.end(manifest(page))
       })
     },
   }

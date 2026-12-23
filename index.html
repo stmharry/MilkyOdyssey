@@ -11,13 +11,24 @@
     <meta name="description" content="白河逆流的清晨，奶蛙的家人消失了。穿越山河、尋回家人，解開山巔那道身影的祕密。免費 3D 動作冒險。">
     <title>奶蛙傳說 · The Milky Odyssey</title>
     <link rel="icon" href="./icon.svg" type="image/svg+xml">
-    <link rel="manifest" href="./manifest.webmanifest">
+    <!-- Set the first manifest URL with the saved language. Chromium can
+         retain the first name it reads for the install prompt. -->
+    <link rel="manifest">
     <link rel="apple-touch-icon" href="./apple-touch-icon.png">
     <style>
       @font-face {font-family:River;src:url('./src/ui/fonts/Whiteriver.woff2?inline') format('woff2');font-display:swap}
       * { box-sizing:border-box }
-      html,body { margin:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none; touch-action:none; background:#122b32; color:#fff8dd; }
-      #app { position:fixed; inset:0; overflow:hidden }
+      :root { --game-height:100% }
+      @supports (height:100dvh) { :root { --game-height:100dvh } }
+      /* Home Screen WebKit can start one status bar short. Request the
+         full viewport on the document itself, before the first paint.
+         Safe areas belong to the controls, never to the scene. */
+      @media (display-mode:standalone),(display-mode:fullscreen) {
+        :root { --game-height:100vh }
+      }
+      html,body,#app { margin:0; width:100%; height:var(--game-height); overflow:hidden; overscroll-behavior:none; touch-action:none }
+      html,body { background:#122b32; color:#fff8dd }
+      #app { position:fixed; top:0; left:0 }
       #game { display:block; position:absolute; inset:0; width:100%; height:100%; touch-action:none }
       #load { position:absolute; inset:0; display:grid; place-items:center; z-index:99;
         font-family:Georgia,River,Song,'Songti TC',serif; overflow:hidden;
@@ -47,6 +58,8 @@
       @media (prefers-reduced-motion:reduce){#load,#load *{animation:none!important;transition:none!important}}
     </style>
     <script>
+      // Some Home Screen launches report their display mode after loading.
+      if(navigator.standalone)document.documentElement.style.setProperty('--game-height','100vh')
       // If the connection drops before the entry module executes there
       // is no game code yet to replace the progress bar with a retry.
       addEventListener('error',function(e){

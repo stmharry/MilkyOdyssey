@@ -63,6 +63,12 @@ await withGame(async page=>{
   await focus('#content [data-do=language]')
   await key('Enter')
   assert.equal(await panel(),'language')
+  await page.evaluate(async()=>{await document.fonts.ready})
+  assert.ok(await page.locator('#head button').evaluate(button=>{
+    const {x,y,width,height}=button.getBoundingClientRect()
+    const hit=(dx,dy)=>button.contains(document.elementFromPoint(x+width/2+dx,y+height/2+dy))
+    return width===height&&[-21.75,21.75].every(d=>hit(d,0)&&hit(0,d))
+  }),'The language picker needs a round back button with a 44px touch target')
   await key('Escape')
   await focus('#content [data-do=language]')
   await key('ArrowDown')

@@ -177,6 +177,13 @@ export class Input {
     document.addEventListener('pointerlockchange',()=>{
       if(document.pointerLockElement!==area)this.release('attack','mouse',true)
     })
+    // Captured fingers can survive a rotation with their old screen coordinates.
+    // Only cancel those contacts. A keyboard or gamepad can still be held.
+    matchMedia('(orientation: portrait)').addEventListener('change',()=>{
+      this.title.reset()
+      if(this.pointers.size)this.cancelPointers()
+    })
+    addEventListener('pagehide',()=>this.clear())
     addEventListener('blur',()=>this.clear())
   }
   private button(key:Action,source:string,on:boolean) {
@@ -211,17 +218,26 @@ export class Input {
     this.title.reset()
     this.waitForRest=this.padInUse
     this.axisRepeat=0
-    this.dx=this.dy=this.wheel=this.x=this.z=0
+    this.wheel=0
     this.haptics.stop()
     this.attackInterrupted++;this.aimed=false
     this.keys.clear();this.edges.clear();this.down.clear()
+    this.cancelPointers()
+    if(!this.active&&document.pointerLockElement===this.area)document.exitPointerLock()
+  }
+  private cancelPointers(){
+    this.dx=this.dy=this.x=this.z=0
+    this.mouseLook=false
     this.resetStick()
     for(const [id,p] of this.pointers){
+      if(p.key){
+        this.release(p.key,'p'+id,true)
+        if(!this.held(p.key))this.edges.delete(p.key)
+      }
       p.element.classList.remove('pressed')
       if(p.element.hasPointerCapture(id))p.element.releasePointerCapture(id)
     }
     this.pointers.clear()
-    if(!this.active&&document.pointerLockElement===this.area)document.exitPointerLock()
   }
   private connectedPad(){
     if(this.padBlocked)return

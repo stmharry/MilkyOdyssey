@@ -1,4 +1,11 @@
-.activeCopy{position:absolute;right:var(--right);bottom:var(--bottom);color:#fff6dc;font-size:12px;letter-spacing:.1em;line-height:36px;text-shadow:var(--shadow)}
+.activeCopy{
+  position:absolute;left:var(--left);bottom:calc(var(--bottom) + 36px);
+  color:#fff6dc;font-size:12px;letter-spacing:.1em;line-height:1.35;text-shadow:var(--shadow)
+}
+@media(max-height:470px){.activeCopy{bottom:calc(max(3px,env(safe-area-inset-bottom)) + 36px)}}
+@media(orientation:portrait){
+  .activeCopy{left:auto;right:var(--right);bottom:var(--bottom);line-height:26px}
+}
 .travelStamp{
   position:relative;display:flex;align-items:center;gap:15px;padding:11px 15px;overflow:hidden;
   background:linear-gradient(103deg,#ffda931a,#7ad6c411);border:1px solid #ecc88761;border-radius:8px;margin-bottom:5px;
