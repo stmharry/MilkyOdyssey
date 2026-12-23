@@ -24,11 +24,45 @@ export class Display {
     window.addEventListener('resize',()=>this.resize())
     window.visualViewport?.addEventListener('resize',()=>this.resize())
   }
-  /** Issue program links while the cover or travel fade is still on screen.
-   * Use the actual lights and materials, even for a distant LOD or a hidden
-   * particle batch. No extra draws, readbacks or waits on the driver. */
+  /** Some drivers defer pipeline setup until the first draw, even after the
+   * programs have linked. Touch one triangle of each selected mesh under
+   * the loading cover. Keep the same lights, masks and target as gameplay. */
   prepare(objects:T.Object3D[]){
-    for(const root of objects)this.renderer.compile(root,this.camera,this.scene)
+    const {renderer:r,scene,camera}=this
+    const undo:(()=>void)[]=[]
+    const isolate=(o:T.Object3D)=>{
+      const mask=o.layers.mask
+      undo.push(()=>o.layers.mask=mask)
+      o.layers.set(30)
+    }
+    const clip=r.getScissor(new T.Vector4()),wasClipped=r.getScissorTest()
+    const shadows=r.shadowMap.needsUpdate
+    try{
+      isolate(camera)
+      scene.traverseVisible(o=>{if(o instanceof T.Light)isolate(o)})
+      for(const root of objects)root.traverse(o=>{
+        if(!(o instanceof T.Mesh))return
+        isolate(o)
+        for(let node:T.Object3D|null=o;node;node=node.parent)if(!node.visible){
+          const parent=node
+          undo.push(()=>parent.visible=false)
+          node.visible=true
+        }
+        const {geometry,frustumCulled}=o,{start,count}=geometry.drawRange
+        undo.push(()=>{o.frustumCulled=frustumCulled;geometry.setDrawRange(start,count)})
+        o.frustumCulled=false
+        geometry.setDrawRange(0,3)
+      })
+      r.shadowMap.needsUpdate=false
+      r.setScissor(0,0,1,1)
+      r.setScissorTest(true)
+      r.render(scene,camera)
+    }finally{
+      r.setScissor(clip)
+      r.setScissorTest(wasClipped)
+      r.shadowMap.needsUpdate=shadows
+      for(let i=undo.length-1;i>=0;i--)undo[i]()
+    }
   }
   resize() {
     const w=Math.max(1,this.canvas.clientWidth),h=Math.max(1,this.canvas.clientHeight)

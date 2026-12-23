@@ -136,16 +136,15 @@ export class Adventure {
     canvas.addEventListener('webglcontextrestored',()=>location.reload())
     if(!document.fullscreenEnabled&&!document.documentElement.requestFullscreen)
       document.querySelector<HTMLElement>('[data-do="fullscreen"]')!.hidden=true
-    this.draw(0)
     this.prepareApproach()
+    this.draw(0)
     requestAnimationFrame(this.tick)
   }
   private prepareApproach(){
+    if(this.here!==0)return
     const roots=[...this.world.approach,this.effects.root,this.trail.root]
-    if(this.here===0){
-      if(this.book.has('rescued0'))roots.push(this.village.get('table').root)
-      if(this.book.has('met'))roots.push(this.village.get('tripod').root)
-    }
+    if(this.book.has('rescued0'))roots.push(this.village.get('table').root)
+    if(this.book.has('met'))roots.push(this.village.get('tripod').root)
     this.display.prepare(roots)
   }
   private sightlines(){

@@ -27,6 +27,28 @@ await withGame(async page=>{
   assert.deepEqual(result.ready,[true,true,true,true,true])
   assert.equal(result.untouched,true)
   console.log('Prepared hidden table, windmill, swallow, brush and trail on the cover',result.linked)
+  assert.equal(await page.evaluate(()=>{
+    const {display:d,world,effects,trail}=game,r=d.renderer
+    const roots=[...world.approach,effects.root,trail.root]
+    const mask=()=>{
+      const state=[r.getScissorTest(),r.shadowMap.needsUpdate,d.camera.layers.mask]
+      d.scene.traverse(o=>state.push([o.visible,o.frustumCulled,o.layers.mask,
+        o.geometry?.drawRange.start,String(o.geometry?.drawRange.count)]))
+      return JSON.stringify(state)
+    }
+    const before=mask()
+    const render=r.render,stop=new Error('interrupted'),tested=[]
+    try{
+      r.render=()=>{
+        tested.push(r.getScissorTest()&&!r.shadowMap.needsUpdate)
+        tested.push(roots.every(o=>o.visible)&&trail.root.geometry.drawRange.count===3)
+        throw stop
+      }
+      d.prepare(roots)
+    }catch(e){if(e!==stop)throw e}
+    finally{r.render=render}
+    return tested.length===2&&tested.every(Boolean)&&mask()===before
+  }),true,'temporary masks, ranges and visibility must always be restored')
   await page.locator('.begin').tap()
   await page.evaluate(()=>{
     for(let i=0;i<4;i++){
