@@ -21,11 +21,11 @@ const yellow:Row[]=[
 ]
 const rose:Row[]=[
   [.583,.001,.001,-.042],[.628,.228,.245,-.032],[.69,.365,.358,-.019],
-  [.834,.475,.464,-.008],[1.016,.529,.518,.004],[1.24,.486,.51,.012],
-  [1.396,.434,.431,.026],[1.556,.399,.354,.044],[1.69,.342,.293,.068],
-  [1.807,.279,.225,.117],[1.934,.247,.206,.161],[2.043,.247,.236,.199],
-  [2.124,.231,.223,.215],[2.184,.197,.193,.224],[2.246,.138,.148,.221],
-  [2.27,.075,.085,.22],[2.283,.002,.002,.22],
+  [.834,.472,.455,-.006],[1.016,.51,.525,.022],[1.24,.487,.53,.043],
+  [1.396,.422,.44,.042],[1.556,.38,.352,.047],[1.69,.329,.285,.043],
+  [1.807,.272,.234,.076],[1.889,.237,.208,.105],[1.96,.234,.228,.157],[2.043,.231,.245,.19],
+  [2.124,.219,.222,.221],[2.184,.188,.193,.235],[2.246,.133,.143,.241],
+  [2.27,.075,.085,.242],[2.283,.002,.002,.242],
 ]
 const blend=(a:number,b:number,k:number)=>{
   const h=Math.max(k-Math.abs(a-b),0)
@@ -49,8 +49,8 @@ export function bodySkin(pink:boolean,compact=false){
   const known=forms.get(key)
   if(known)return known
   const rows=pink?rose:yellow
-  const m=new MeshBuilder(),skin=new T.Color(pink?0xfa95b1:0xffcf47)
-  const tips=new T.Color(pink?0x483a36:0x716337)
+  const m=new MeshBuilder(),skin=new T.Color(pink?0xf994b8:0xffcf47)
+  const tips=new T.Color(pink?0x493b41:0x716337)
   const color=skin.clone(),paints=new T.Color()
   let prevY=-3,rx=0,rz=0,cz=0,along=0,sideward=0,arm=0,foot=0
   // Signed distances to the torso and tapered limbs in the bind pose.
@@ -91,8 +91,8 @@ export function bodySkin(pink:boolean,compact=false){
       const u=(ox-shoulder)*sine+(shoulderY-y)*cosine
       const v=(ox-shoulder)*cosine-(shoulderY-y)*sine
       const axis=Math.max(-.01,Math.min(upper+lower+.038,u))
-      const radius=(pink?.128:.131)-.015*smooth(.025,.36,u)+
-        (pink?-.004:.005)*smooth(.395,.55,u)-(pink?.03:.049)*smooth(.548,.81,u)
+      const radius=(pink?.115:.131)-.015*smooth(.025,.36,u)+
+        (pink?-.006:.005)*smooth(.395,.55,u)-(pink?.033:.049)*smooth(.548,.81,u)
       const limb=Math.sqrt(v*v+((z-shoulderZ)/1.075)**2+(u-axis)**2)-radius
       const round=.056+.124*(1-smooth(-.05,.284,u))
       if(weights){
@@ -117,9 +117,9 @@ export function bodySkin(pink:boolean,compact=false){
       const hinge=x<0?15:16
       if(along<upper){b=hinge;v=smooth(.266,upper,along)}
       else if(along<.546){a=hinge;v=smooth(upper,.546,along)}
-      else {a++;b++;v=smooth(.546,.807,along)}
+      else {a++;b++;v=smooth(pink?.628:.546,.807,along)}
       const inside=1-smooth(-.093,.025,sideward)
-      const cuff=smooth(.65,.855,along)
+      const cuff=pink?smooth(.706,.86,along):smooth(.65,.855,along)
       paints.copy(skin).lerp(tips,cuff).multiplyScalar(1-.174*inside)
       color.lerp(paints,arm)
     }else if(foot>0){

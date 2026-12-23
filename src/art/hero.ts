@@ -48,13 +48,13 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
         // Paint the bib on the undeformed surface so its edge remains
         // smooth when the spine bends and follows the soft abdomen.
         float dy=(p.y-${pink?'1.338':'1.3'})/${pink?'.347':'.363'};
-        vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.489':'.483'},dy);
+        vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.517':'.483'},dy);
         float flank=max(0.,.38-p.z);
         float edge=dot(ellipse,ellipse)+5.33*flank*flank;
         float paper=(1.-smoothstep(.91,1.04,edge))*smoothstep(.12,.245,p.z);
-        vec3 cream=${pink?'vec3(1.,.818,.755)':'vec3(1.,.823,.516)'};
+        vec3 cream=${pink?'vec3(1.,.852,.803)':'vec3(1.,.823,.516)'};
         diffuseColor.rgb=mix(diffuseColor.rgb,cream,paper);
-        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(${pink?'.132,2.092,.392':'.147,2.12,.403'});
+        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(${pink?'.117,2.111,.394':'.147,2.12,.403'});
         float socket=1.-smoothstep(.049,.092,length(eye));
         float chin=smoothstep(.15,.325,p.z)*(1.-smoothstep(.015,.144,abs(p.y-1.946)));
         diffuseColor.rgb*=1.-.22*socket-.196*chin;
@@ -88,7 +88,7 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
           float behind=smoothstep(-.4,.81,-dot(facing,ray));
           lightWrap=min(source*.318,vec3(1.14))*transmit*(.143+.395*behind);
         #endif
-        outgoingLight*=mix(vec3(.805,.676,.568),vec3(1.043,1.044,1.03),sky);
+        outgoingLight*=mix(${pink?'vec3(.832,.735,.771)':'vec3(.805,.676,.568)'},vec3(1.043,1.044,1.03),sky);
         outgoingLight+=diffuseColor.rgb*(.113+.21*sky*sky)*glaze;
         outgoingLight+=edgeLight*((.022+.045*sky)*glaze+lightWrap*(.54+.46*glaze));
         float shade=occlusion(contact[0]+vViewPosition,normal,.177)
@@ -103,7 +103,7 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
         float lipY=p.y-${mouthLine(pink)};
         float lipAA=clamp(.58*fwidth(lipY),.001,.034);
         if(p.z>.29&&abs(lipY)<.124&&abs(p.x)<.16){
-          float x=p.x/${pink?'.078':'.089'};
+          float x=p.x/${pink?'.067':'.089'};
           float halfHeight=gape*sqrt(max(0.,1.-x*x));
           float lip=abs(lipY+.0028*x*x+.18*(gape-.0054))-halfHeight;
           float gap=max(lip,(abs(x)-1.)*.072);
@@ -124,7 +124,7 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
 // hemisphere, so the black disc curls around the rim in profile and blinks
 // with it. No white sclera and no separate highlight or floating iris.
 function cornea(pink:boolean,pupil:T.Vector2) {
-  const mat=new T.MeshStandardMaterial({color:pink?0x80c394:0x8bce69,roughness:.58})
+  const mat=new T.MeshStandardMaterial({color:pink?0x8bdbab:0x8bce69,roughness:.58})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.gaze={value:pupil}
     shader.vertexShader='varying vec3 cornea;\n'+shader.vertexShader
@@ -135,7 +135,7 @@ function cornea(pink:boolean,pupil:T.Vector2) {
         vec3 axis=vec3(gaze,sqrt(max(0.,1.-dot(gaze,gaze))));
         float d=dot(axis,normalize(cornea));
         float aa=clamp(.498*fwidth(d),.004,.21);
-        float pupil=smoothstep(${pink?'.811':'.846'}-aa,${pink?'.811':'.846'}+aa,d);
+        float pupil=smoothstep(${pink?'.899':'.846'}-aa,${pink?'.899':'.846'}+aa,d);
         diffuseColor.rgb*=.79+.21*smoothstep(.02,.78,cornea.z);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0011,.0022,.0018),pupil);
       `)
@@ -194,12 +194,12 @@ export class Hero {
     for(const side of [-1,1]){
       const eye=new T.Group()
       this.head.add(eye);this.eyes.push(eye)
-      eye.position.set(side*(pink?.132:.147),pink?.367:.395,pink?.294:.298)
-      eye.rotation.y=side*(pink?.452:.372)
+      eye.position.set(side*(pink?.117:.147),pink?.386:.395,pink?.289:.298)
+      eye.rotation.y=side*(pink?.609:.372)
       const pupil=new T.Vector2()
       this.pupils.push(pupil)
       const dome=new T.Mesh(new T.SphereGeometry(1,28,14),cornea(pink,pupil))
-      if(pink)dome.scale.set(.057,.061,.036)
+      if(pink)dome.scale.set(.056,.059,.036)
       else dome.scale.set(.068,.069,.037)
       eye.add(dome)
       const arm = bone('shoulder.'+side,this.spine,side*shoulders,armHeight-1.205,armDepth)
@@ -269,7 +269,7 @@ export class Hero {
     const len = Math.max(.001,target.length())
     // Only the forearm extends. The upper arm keeps its shoulder volume
     // intact even when the striking hand reaches beyond its natural arc.
-    const length=a-.029*this.proud
+    const length=a-(this.pink?.021:.029)*this.proud
     fore.position.y=this.bones[15+index].position.y=-length
     const span=Math.max(b+(side===1?.24:.021)*this.think+.008*this.proud, len-length+.001)
     const direction=target.clone().divideScalar(len)
@@ -302,11 +302,11 @@ export class Hero {
     direct(V(-side,-.19,.401),hold)
     if(side===1)direct(V(-.291,.498,1),crouch)
     direct(side===-1?V(.739,.449,-.163):V(-.881,.161,-.389),this.think)
-    direct(V(side*.446,-.485,-1.),this.proud,true)
+    direct(this.pink?V(-side*.235,-1.12,-1):V(side*.446,-.485,-1.),this.proud,true)
     // Fold each striking hand early so its silhouette reads before impact.
     hand.scale.set(1.045+fist*.89,1.04+fist*.49,1.04+fist*.78)
     this.mesh.morphTargetInfluences![index]=clamp(Math.max(1.65*fist,
-      this.run*.33,this.proud*.81,this.think*(side===1?.49:.238)))
+      this.run*.33,this.proud*(this.pink?.94:.81),this.think*(side===1?.49:.238)))
   }
 
   animate(dt:number, pose:Pose) {
@@ -318,7 +318,9 @@ export class Hero {
     this.glance = mix(this.glance,pose.glance??0,decay(10,dt))
     this.airborne = mix(this.airborne,air,decay(17,dt))
     this.think = mix(this.think,+(stance==='ponder'),decay(5,dt))
-    this.proud = mix(this.proud,+(stance==='proud'||(this.pink&&stance==='walk'&&speed<.1&&air<.01&&!punch&&!roll&&!slam&&!charge&&!swing)),decay(7,dt))
+    const inspecting=this.pink&&stance==='walk'&&speed<.1&&air<.01&&pose.climb===undefined&&
+      !punch&&!roll&&!slam&&!charge&&!swing
+    this.proud = mix(this.proud,+(stance==='proud'||inspecting),decay(7,dt))
     this.stride+=dt*(this.pink?5.4+9.8*speed:4.9+8.76*speed)*Math.min(1,this.run*6)
     const run = this.run*(1-this.airborne), phase=this.stride
     const breath=Math.sin(t*2.45), leap=this.airborne, dodge=Math.sin(roll*Math.PI)
@@ -326,11 +328,11 @@ export class Hero {
     const stunned = stance==='stun' ? 1 : 0
     this.hip.position.y=.755+.012*breath+run*(.045-.066*Math.cos(phase*2))-.155*charge-.16*slam-.21*stunned
     this.hip.rotation.set(.1*run+.18*leap+.32*charge+.18*stunned,run*.18*Math.cos(phase)-swing*.34,
-      (this.pink?.036:.071)*run*Math.sin(phase)+.035*this.think)
+      (this.pink?-.028:.071)*run*Math.sin(phase)+.035*this.think)
     this.spine.rotation.set(.085*run+.023*breath+.3*slam-.14*stunned,-.29*run*Math.cos(phase)+.33*punch-swing*.6,
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
     this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.117*this.glance+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
-      +.184*this.think+Math.sin(t*1.18)*.025)
+      +.184*this.think+Math.sin(t*1.18)*.025-(this.pink?.042*this.proud:0))
     if(crouch){
       this.hip.rotation.x+=.177*crouch
       this.spine.rotation.x+=.113*crouch
@@ -351,16 +353,18 @@ export class Hero {
     for(let k=0;k<2;k++) {
       const {side,thigh,calf,foot} = this.limbs[k]
       this.eyes[k].scale.y=(.98-.22*stunned)*(1-.94*closed)
-      this.pupils[k].set(side*(this.pink?-.157:.116)+gaze,
-        -.047+.083*this.think-.369*this.proud-.258*this.glance)
+      this.pupils[k].set(side*(this.pink?-.34:.116)+gaze*(this.pink?1-.69*this.proud:1),
+        -.047+.083*this.think-(this.pink?.521:.369)*this.proud-.258*this.glance)
         .clampLength(0,.74)
       calf.position.y=foot.position.y=-leg
       foot.rotation.z=0
-      const walk = side*Math.cos(phase), lift = Math.max(0,side*Math.sin(phase))
+      // Pink takes the weight on the straighter leg. Flex the opposite
+      // knee and tip its toes up as the foot comes through.
+      const walk = side*Math.cos(phase), lift = Math.max(0,(this.pink?-side:side)*Math.sin(phase))
       thigh.rotation.set(-.101-run*((this.pink?.745:.824)*walk+(this.pink?.559:.441)*lift)-(.51+side*.38)*leap-.6*charge-.5*slam-.98*dodge,
-        side*.08,side*(.143-.065*run+.24*charge+(this.pink?.016:0)))
+        side*.08,side*(.143-.065*run+.24*charge+(this.pink?.05-.034*run:0)))
       calf.rotation.x=.133+run*(.15+.96*lift)+.65*leap+.93*charge+.9*slam+.93*dodge
-      foot.rotation.x=-.09+run*(.28*walk-.2)+.19*leap
+      foot.rotation.x=-.09+run*(.28*walk-.2-(this.pink?.41*lift:0))+.19*leap
       foot.rotation.y=side*(.397-.301*run)
       const strike = side*punch>0 ? Math.abs(punch) : 0
       const target=V(side*(.175+.058*run),-.766+.009*breath+run*(.23+.251*Math.abs(walk)),.112+run*(.111-.514*walk))
@@ -377,7 +381,9 @@ export class Hero {
         foot.rotation.x=.18
       }
       target.lerp(side===-1?V(.272,.303,.508):V(-.573,-.218,.543),this.think)
-      target.lerp(V(.226*side,-.451,-.027),this.proud)
+      // Keep the pink wrist outside the hip. The curled fingers turn
+      // back and in to make contact while the elbow stays clear.
+      target.lerp(this.pink?V(.244*side,-.454,-.056):V(.226*side,-.451,-.027),this.proud)
       target.lerp(V(.32*side,.035,-.47),charge)
       target.lerp(V(side*.2,-.685,.75),slam)
       target.lerp(V(side*.15,-.26,.564),dodge)
@@ -385,7 +391,7 @@ export class Hero {
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
       const pole=V(side*(.62+.12*run),-.54,-.42+.68*strike)
       pole.lerp(V(side*.183,-.232,.312),hold)
-      pole.lerp(V(side,-.425,-.206),this.proud)
+      pole.lerp(this.pink?V(side,-.42,-.172):V(side,-.425,-.206),this.proud)
       pole.lerp(side===-1?V(-.595,-1,.831):V(.751,-.821,1.222),this.think)
       if(crouch){
         // Heel down. Fold the thigh and shin around the knee before
