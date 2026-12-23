@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { contact } from './contact.ts'
 import { clamp, decay, mix, smooth, TAU } from '../engine/math.ts'
-import { tint, type Point } from './mesh.ts'
-import { bodySkin, legWidth, upper as a, lower as b, rest, shoulder as shoulders, shoulderY as armHeight, shoulderZ as armDepth } from './form.ts'
+import { tint } from './mesh.ts'
+import { bodySkin, mouthLine, legWidth, upper as a, lower as b, rest, shoulder as shoulders, shoulderY as armHeight, shoulderZ as armDepth } from './form.ts'
 
 export type Stance = 'walk' | 'ponder' | 'proud' | 'talk' | 'stun' | 'glide'
 export interface Pose {
@@ -24,15 +24,17 @@ export interface Pose {
 const down = new T.Vector3(0,-1,0)
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z)
 const leg=.305
-const skinShader = (pink:boolean, contacts:T.Vector3[]) => {
+const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
   const mat = new T.MeshStandardMaterial({vertexColors:true, roughness:.718})
   mat.onBeforeCompile = shader => {
     shader.uniforms.contact={value:contacts}
+    shader.uniforms.gape=gape
     shader.vertexShader='varying vec3 restPoint;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nrestPoint=position;')
     shader.fragmentShader=`
       varying vec3 restPoint;
       uniform vec3 contact[4];
+      uniform float gape;
       float occlusion(vec3 offset,vec3 n,float radius){
         float d2=max(.001,dot(offset,offset));
         float facing=dot(n,offset)*inversesqrt(d2);
@@ -46,11 +48,12 @@ const skinShader = (pink:boolean, contacts:T.Vector3[]) => {
         // smooth when the spine bends and follows the soft abdomen.
         float dy=(p.y-${pink?'1.338':'1.3'})/${pink?'.347':'.363'};
         vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.489':'.483'},dy);
-        float edge=dot(ellipse,ellipse);
+        float flank=max(0.,.38-p.z);
+        float edge=dot(ellipse,ellipse)+5.33*flank*flank;
         float paper=(1.-smoothstep(.91,1.04,edge))*smoothstep(.12,.245,p.z);
         vec3 cream=${pink?'vec3(1.,.818,.755)':'vec3(1.,.823,.516)'};
         diffuseColor.rgb=mix(diffuseColor.rgb,cream,paper);
-        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(.15,2.125,.419);
+        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(${pink?'.132,2.092,.392':'.147,2.12,.403'});
         float socket=1.-smoothstep(.049,.092,length(eye));
         float chin=smoothstep(.15,.325,p.z)*(1.-smoothstep(.015,.144,abs(p.y-1.946)));
         diffuseColor.rgb*=1.-.22*socket-.196*chin;
@@ -94,19 +97,53 @@ const skinShader = (pink:boolean, contacts:T.Vector3[]) => {
         outgoingLight*=1.-min(.6,.62*shade)*vec3(.87,1.,1.);
         float depth=1.-smoothstep(.001,.165,abs(p.y-1.904));
         outgoingLight*=1.-.161*depth*smoothstep(.18,.39,p.z);
+        // The line lies on the deforming muzzle. Resolve it in bind space
+        // even when the compact silhouette has fewer rings at this height.
+        float lipY=p.y-${mouthLine(pink)};
+        float lipAA=clamp(.58*fwidth(lipY),.001,.034);
+        if(p.z>.29&&abs(lipY)<.124&&abs(p.x)<.16){
+          float x=p.x/${pink?'.078':'.089'};
+          float halfHeight=gape*sqrt(max(0.,1.-x*x));
+          float lip=abs(lipY+.0028*x*x+.18*(gape-.0054))-halfHeight;
+          float gap=max(lip,(abs(x)-1.)*.072);
+          float line=1.-smoothstep(-lipAA,lipAA,gap);
+          vec3 ink=${pink?'vec3(.048,.009,.014)':'vec3(.044,.015,.006)'};
+          float tongue=(1.-smoothstep(-.007,.005,lipY+.43*gape+.027*x*x))*smoothstep(.013,.041,gape);
+          vec3 interior=mix(ink,vec3(.45,.077,.078),.81*tongue);
+          outgoingLight*=1.-.15*(1.-smoothstep(.002,.019,gap));
+          outgoingLight=mix(outgoingLight,interior+.032*outgoingLight,line);
+        }
         #include <opaque_fragment>`)
   }
   mat.customProgramCacheKey=()=>pink?'rose-skin':'gold-skin'
   return mat
 }
 
-function surface(color: number, roughness = .62) {
-  return new T.MeshStandardMaterial({color, roughness})
-}
-function ball(parent: T.Object3D, material: T.Material, p: Point, scale: Point, sides = 20) {
-  const mesh = new T.Mesh(new T.SphereGeometry(1,sides,sides/2),material)
-  mesh.position.set(...p); mesh.scale.set(...scale); parent.add(mesh)
-  return mesh
+// One continuous cornea per eye. Project the moving pupil onto the outward
+// hemisphere, so the black disc curls around the rim in profile and blinks
+// with it. No white sclera and no separate highlight or floating iris.
+function cornea(pink:boolean,pupil:T.Vector2) {
+  const mat=new T.MeshStandardMaterial({color:pink?0x80c394:0x8bce69,roughness:.58})
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.gaze={value:pupil}
+    shader.vertexShader='varying vec3 cornea;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n cornea=position;')
+    shader.fragmentShader='varying vec3 cornea; uniform vec2 gaze;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 axis=vec3(gaze,sqrt(max(0.,1.-dot(gaze,gaze))));
+        float d=dot(axis,normalize(cornea));
+        float aa=clamp(.498*fwidth(d),.004,.21);
+        float pupil=smoothstep(${pink?'.811':'.846'}-aa,${pink?'.811':'.846'}+aa,d);
+        diffuseColor.rgb*=.79+.21*smoothstep(.02,.78,cornea.z);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0011,.0022,.0018),pupil);
+      `)
+      .replace('#include <opaque_fragment>',`
+        outgoingLight*=1.-.63*pupil;
+        #include <opaque_fragment>`)
+  }
+  mat.customProgramCacheKey=()=>pink?'rose-eyes':'gold-eyes'
+  return mat
 }
 
 /** The mesh is authored in rest space. Torso, elbows, hips and knees blend
@@ -120,8 +157,8 @@ export class Hero {
   head: T.Bone
   material: T.MeshStandardMaterial
   eyes: T.Group[] = []
-  pupils: T.Group[] = []
-  mouth: T.Mesh
+  private pupils:T.Vector2[]=[]
+  private gape={value:.0054}
   limbs: {side:number; arm:T.Bone; fore:T.Bone; hand:T.Bone; thigh:T.Bone; calf:T.Bone; foot:T.Bone}[]=[]
   mesh: T.SkinnedMesh
   private settle: ReturnType<typeof contact>
@@ -141,7 +178,7 @@ export class Hero {
   constructor(pink = false) {
     this.pink = pink
     const contacts=[V(),V(),V(),V()]
-    this.material=skinShader(pink,contacts)
+    this.material=skinShader(pink,contacts,this.gape)
     this.root.name = pink ? '奶粉' : '奶蛙'
     this.root.add(this.model)
     const bone = (name:string, parent:T.Object3D, x:number,y:number,z:number) => {
@@ -153,19 +190,17 @@ export class Hero {
     this.hip = bone('pelvis',this.model,0,.755,0)
     this.spine = bone('chest',this.hip,0,.45,0)
     this.head = bone('head',this.spine,0,.52,.105)
-    const sclera=surface(pink?0x80c394:0x95d66b,.58),iris=surface(0x070b09,.418)
-    const sparkle=new T.MeshBasicMaterial({color:0xfffee1})
     for(const side of [-1,1]){
       const eye=new T.Group()
       this.head.add(eye);this.eyes.push(eye)
-      eye.position.set(side*(pink?.132:.15),pink?.367:.404,pink?.287:.285)
-      eye.rotation.y=side*(pink?.524:.528)
-      ball(eye,sclera,[0,0,0],pink?[.057,.061,.036]:[.066,.068,.037],28)
-      const pupil=new T.Group()
-      eye.add(pupil);this.pupils.push(pupil)
-      pupil.position.set(-side*.009,-.003,.033)
-      ball(pupil,iris,[0,0,0],[.035,.035,.012],24)
-      ball(pupil,sparkle,[-.017,.017,.011],[.0037,.0037,.0015],10)
+      eye.position.set(side*(pink?.132:.147),pink?.367:.395,pink?.294:.298)
+      eye.rotation.y=side*(pink?.452:.372)
+      const pupil=new T.Vector2()
+      this.pupils.push(pupil)
+      const dome=new T.Mesh(new T.SphereGeometry(1,28,14),cornea(pink,pupil))
+      if(pink)dome.scale.set(.057,.061,.036)
+      else dome.scale.set(.068,.069,.037)
+      eye.add(dome)
       const arm = bone('shoulder.'+side,this.spine,side*shoulders,armHeight-1.205,armDepth)
       const fore = bone('elbow.'+side,arm,0,-a,0)
       const hand = bone('palm.'+side,fore,0,-b,0)
@@ -176,10 +211,6 @@ export class Hero {
       arm.rotation.z=side*rest
     }
     for(const {side,arm} of this.limbs)bone('bend.'+side,arm,0,-a,0)
-    this.mouth=ball(this.head,surface(pink?0x552830:0x442619),[0,pink?.284:.293,pink?.332:.372],[.089,.006,.012],24)
-    const lip=this.mouth.geometry.getAttribute('position')
-    for(let i=0;i<lip.count;i++)lip.setZ(i,lip.getZ(i)-1.69*lip.getX(i)**2)
-    this.mouth.geometry.computeVertexNormals()
     const geo=bodySkin(pink)
     this.mesh = new T.SkinnedMesh(geo,this.material)
     this.mesh.name = 'skin'
@@ -204,7 +235,7 @@ export class Hero {
   }
 
   /** A second sampling of the same continuous surface for the running
-   * silhouette. Eye, mouth and hand joints retain their exact transforms. */
+   * silhouette. The face and hand joints retain their exact transforms. */
   detail(compact:boolean){
     if(compact===this.compact)return
     this.compact=compact
@@ -237,9 +268,9 @@ export class Hero {
     const len = Math.max(.001,target.length())
     // Only the forearm extends. The upper arm keeps its shoulder volume
     // intact even when the striking hand reaches beyond its natural arc.
-    const length=a+.037*this.proud
+    const length=a-.029*this.proud
     fore.position.y=this.bones[15+index].position.y=-length
-    const span=Math.max(b+(side===1?.24:.021)*this.think+.124*this.proud, len-length+.001)
+    const span=Math.max(b+(side===1?.24:.021)*this.think+.008*this.proud, len-length+.001)
     const direction=target.clone().divideScalar(len)
     const center=(length*length-span*span+len*len)/(2*len)
     const elbow = pole.addScaledVector(direction,-pole.dot(direction)).normalize()
@@ -267,10 +298,13 @@ export class Hero {
       q.premultiply(toLocal)
       hand.quaternion.slerp(q,amount)
     }
-    direct(V(-side,.034,.386),hold)
-    direct(side===-1?V(.76,.388,-.185):V(-.84,.08,-.42),this.think)
-    direct(V(side*.192,-.46,-1.),this.proud,true)
-    hand.scale.set(1+fist*.94,1+fist*.35,1+fist*.82)
+    direct(V(-side,-.19,.401),hold)
+    direct(side===-1?V(.739,.449,-.163):V(-.881,.161,-.389),this.think)
+    direct(V(side*.446,-.485,-1.),this.proud,true)
+    // Fold each striking hand early so its silhouette reads before impact.
+    hand.scale.set(1.045+fist*.89,1.04+fist*.49,1.04+fist*.78)
+    this.mesh.morphTargetInfluences![index]=clamp(Math.max(1.65*fist,
+      this.run*.33,this.proud*.81,this.think*(side===1?.49:.238)))
   }
 
   animate(dt:number, pose:Pose) {
@@ -304,23 +338,26 @@ export class Hero {
     this.model.scale.set(1+.19*dodge,1-.36*dodge,1+.12*dodge)
     this.model.position.y = 1.07*(1-Math.cos(roll*TAU))*this.model.scale.y+.07*dodge
     const blink = (t+this.blinkSeed)%4.22
+    const closed=Math.max(0,1-Math.abs(blink-1.78)/.095)
+    const gaze=.166*Math.sin(t*1.6)+clamp(pose.look??0,-.6,.6)*.395-.129*this.think
     for(let k=0;k<2;k++) {
       const {side,thigh,calf,foot} = this.limbs[k]
-      this.eyes[k].scale.y = .98-.92*Math.max(0,1-Math.abs(blink-1.78)/.095)-.22*stunned
-      this.pupils[k].position.x = -side*.009+Math.sin(t*1.6)*.004-.006*this.think
-      this.pupils[k].position.y = -.003+.005*this.think-.021*this.proud-.017*this.glance
+      this.eyes[k].scale.y=(.98-.22*stunned)*(1-.94*closed)
+      this.pupils[k].set(side*(this.pink?-.157:.116)+gaze,
+        -.047+.083*this.think-.369*this.proud-.258*this.glance)
+        .clampLength(0,.74)
       calf.position.y=foot.position.y=-leg
       foot.rotation.z=0
       const walk = side*Math.cos(phase), lift = Math.max(0,side*Math.sin(phase))
       thigh.rotation.set(-.101-run*((this.pink?.745:.824)*walk+(this.pink?.559:.441)*lift)-(.51+side*.38)*leap-.6*charge-.5*slam-.98*dodge,
-        side*.08,side*(.143-.065*run+.24*charge+(this.pink?.131:0)))
+        side*.08,side*(.143-.065*run+.24*charge+(this.pink?.016:0)))
       calf.rotation.x=.133+run*(.15+.96*lift)+.65*leap+.93*charge+.9*slam+.93*dodge
       foot.rotation.x=-.09+run*(.28*walk-.2)+.19*leap
       foot.rotation.y=side*(.397-.301*run)
       const strike = side*punch>0 ? Math.abs(punch) : 0
       const target=V(side*(.175+.058*run),-.766+.009*breath+run*(.23+.251*Math.abs(walk)),.112+run*(.111-.514*walk))
       const hold=this.pink?0:clamp(1-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.think-this.proud-stunned)
-      target.lerp(V(-side*.12,-.301+.006*breath,.496),hold)
+      target.lerp(V(-side*.11,-.295+.006*breath,.509),hold)
       if(this.pink)target.lerp(V(side*.147,-.132+.13*walk,.417-.226*walk),run*.747)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
       if(stance==='glide') target.set(side*1.025,.05,.1)
@@ -331,20 +368,20 @@ export class Hero {
         calf.rotation.x=.73-.23*reach
         foot.rotation.x=.18
       }
-      target.lerp(side===-1?V(.255,.327,.527):V(-.537,-.144,.57),this.think)
-      target.lerp(V(.256*side,-.476,-.106),this.proud)
+      target.lerp(side===-1?V(.272,.303,.508):V(-.573,-.218,.543),this.think)
+      target.lerp(V(.226*side,-.451,-.027),this.proud)
       target.lerp(V(.32*side,.035,-.47),charge)
       target.lerp(V(side*.2,-.685,.75),slam)
       target.lerp(V(side*.15,-.26,.564),dodge)
       target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
       const pole=V(side*(.62+.12*run),-.54,-.42+.68*strike)
-      pole.lerp(V(side*.31,-.806,.381),hold)
-      pole.lerp(V(side, .318,-.409),this.proud)
-      pole.lerp(side===-1?V(-.42,-.97,.8):V(.75,-.64,1.18),this.think)
+      pole.lerp(V(side*.183,-.232,.312),hold)
+      pole.lerp(V(side,-.425,-.206),this.proud)
+      pole.lerp(side===-1?V(-.595,-1,.831):V(.751,-.821,1.222),this.think)
       this.reach(k,target,pole,Math.max(strike,charge,slam),hold)
     }
-    this.mouth.scale.y=.0054+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
+    this.gape.value=.0054+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
     // Contacts alternate with a short flight at speed. The motor owns
     // takeoff, gravity and landing, so never pin an airborne skeleton.
     if(roll>0&&roll<1)this.settle(.063*dodge)

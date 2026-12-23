@@ -46,6 +46,21 @@ test('both drops are visible from the rapids and the lower sheets meet the river
   }
 })
 
+test('the central ledge stays behind the seam between the two drops',t=>{
+  const {fall,cliff}=cataract(t)
+  const sheet=fall.geometry.getAttribute('sheet')
+  const ray=new T.Raycaster(),p=new T.Vector3()
+  for(const eye of [new T.Vector3(-38.5,1,-5.5),new T.Vector3(-40,1,-7)]){
+    for(const y of [5.38,5.63,5.86,6.16]){
+      for(const z of [-7.25,-7,-6.8,-6.55]){
+        ray.set(eye,p.set(-51.69,y,z).sub(eye).normalize())
+        const first=ray.intersectObjects([fall,cliff]).find(h=>h.object===cliff||sheet.getW(h.face!.a)>1)
+        assert.ok(first?.object===fall,'exposed basalt at '+[y,z])
+      }
+    }
+  }
+})
+
 test('the reflection keeps four simple strips from lip to landing',t=>{
   const {mirror}=cataract(t)
   const water=[]

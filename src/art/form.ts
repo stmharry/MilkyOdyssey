@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { clamp, mix, smooth } from '../engine/math.ts'
+import { clamp, mix, smooth, TAU } from '../engine/math.ts'
 import { MeshBuilder } from './mesh.ts'
 import { contour } from './contour.ts'
 
 export const shoulder=.358, shoulderY=1.508, shoulderZ=-.006
-export const upper=.409, lower=.387, legWidth=.247, rest=.844
+export const upper=.409, lower=.387, legWidth=.247, rest=1.202
 const sine=Math.sin(rest),cosine=Math.cos(rest)
+export const mouthLine=(pink:boolean)=>pink?2.009:2.018
 
 // The fourth coordinate shifts a section towards the toes. In profile the
 // crown leads the shoulders, while the centre of the back sits low and wide.
@@ -13,8 +14,8 @@ type Row = [number,number,number,number]
 const yellow:Row[]=[
   [.58,.001,.001,-.024],[.626,.22,.24,-.013],[.70,.348,.349,.003],
   [.817,.451,.461,.009],[1.015,.531,.524,.04],[1.187,.521,.501,.045],
-  [1.37,.469,.443,.044],[1.518,.408,.373,.058],[1.68,.353,.315,.067],
-  [1.785,.306,.271,.124],[1.907,.267,.244,.176],[2.026,.263,.255,.214],
+  [1.37,.469,.443,.044],[1.518,.408,.373,.058],[1.68,.348,.304,.069],
+  [1.785,.294,.254,.125],[1.907,.267,.244,.176],[2.026,.263,.255,.214],
   [2.12,.24,.232,.234],[2.185,.201,.204,.228],[2.236,.148,.153,.226],
   [2.267,.085,.091,.221],[2.282,.002,.002,.22],
 ]
@@ -22,7 +23,7 @@ const rose:Row[]=[
   [.583,.001,.001,-.042],[.628,.228,.245,-.032],[.69,.365,.358,-.019],
   [.834,.475,.464,-.008],[1.016,.529,.518,.004],[1.24,.486,.51,.012],
   [1.396,.434,.431,.026],[1.556,.399,.354,.044],[1.69,.342,.293,.068],
-  [1.807,.283,.245,.116],[1.934,.247,.206,.161],[2.043,.247,.236,.199],
+  [1.807,.279,.225,.117],[1.934,.247,.206,.161],[2.043,.247,.236,.199],
   [2.124,.231,.223,.215],[2.184,.197,.193,.224],[2.246,.138,.148,.221],
   [2.27,.075,.085,.22],[2.283,.002,.002,.22],
 ]
@@ -49,7 +50,7 @@ export function bodySkin(pink:boolean,compact=false){
   if(known)return known
   const rows=pink?rose:yellow
   const m=new MeshBuilder(),skin=new T.Color(pink?0xfa95b1:0xffcf47)
-  const tips=new T.Color(pink?0x52473b:0x716337)
+  const tips=new T.Color(pink?0x483a36:0x716337)
   const color=skin.clone(),paints=new T.Color()
   let prevY=-3,rx=0,rz=0,cz=0,along=0,sideward=0,arm=0,foot=0
   // Signed distances to the torso and tapered limbs in the bind pose.
@@ -59,7 +60,11 @@ export function bodySkin(pink:boolean,compact=false){
       rx=section(rows,y,1);rz=section(rows,y,2);cz=section(rows,y,3);prevY=y
     }
     const ox=Math.abs(x)
-    const core=(Math.sqrt((x/rx)**2+((z-cz)/rz)**2)-1)*Math.min(rx,rz)
+    // Shape a short, broad muzzle under the eyes. Its crest and the
+    // lip mark use the same vertical coordinate at both mesh densities.
+    const lip=z>.3&&y>1.92&&y<2.095
+      ?(pink?.033:.019)*(1-smooth(.018,.168,ox))*(1-smooth(.002,.072,Math.abs(y-mouthLine(pink)))):0
+    const core=(Math.sqrt((x/rx)**2+((z-cz-lip)/rz)**2)-1)*Math.min(rx,rz)
     let distance=y<rows[0][0]||y>rows[rows.length-1][0]?1:core
     if(weights){arm=0;foot=0}
     if(y<.967){
@@ -73,9 +78,9 @@ export function bodySkin(pink:boolean,compact=false){
         let sole=.073*(Math.sqrt((u/.13)**2+((z-.067)/.22)**2+(h/.077)**2)-1)
         for(let toe=-1;toe<=1;toe++){
           const gap=u-toe*(.075+.093*(z-.121))
-          const end=z-(.196-.03*Math.abs(toe))
+          const end=z-(.215-.025*Math.abs(toe))
           const pad=.059*(Math.sqrt((gap/.057)**2+(end/.136)**2+((y-.047)/.055)**2)-1)
-          sole=blend(sole,pad,.003+.031*(1-smooth(.15,.262,z)))
+          sole=blend(sole,pad,.003+.031*(1-smooth(.125,.234,z)))
         }
         leg=blend(leg,Math.max(sole,.002-y),.071)
       }
@@ -89,10 +94,10 @@ export function bodySkin(pink:boolean,compact=false){
       const radius=(pink?.128:.131)-.015*smooth(.025,.36,u)+
         (pink?-.004:.005)*smooth(.395,.55,u)-(pink?.03:.049)*smooth(.548,.81,u)
       const limb=Math.sqrt(v*v+((z-shoulderZ)/1.075)**2+(u-axis)**2)-radius
-      const round=.041+.152*(1-smooth(-.05,.284,u))
+      const round=.056+.124*(1-smooth(-.05,.284,u))
       if(weights){
         along=u;sideward=v
-        arm=smooth(-round,round,distance-limb)*smooth(-.132,.185,u)
+        arm=smooth(-round-.051,round+.051,distance-limb)*smooth(-.132,.226,u)
       }
       distance=blend(distance,limb,round)
     }
@@ -122,33 +127,86 @@ export function bodySkin(pink:boolean,compact=false){
       v=1-smooth(.287,.557,y)
       if(y<.254){a++;b++;v=1-smooth(.133,.242,y)}
       const shade=.79+.21*smooth(.16,.37,Math.abs(x))
-      const groove=Math.abs(Math.abs(Math.abs(x)-legWidth)-.041)
-      const line=(1-smooth(.005,.023,groove))*smooth(.16,.238,z)*(1-smooth(.115,.16,y))
-      const contact=1-.18*(1-smooth(.012,.085,y))-.74*line
-      color.lerp(paints.copy(tips).lerp(skin,smooth(.126,.296,y)).multiplyScalar(shade*contact),foot)
+      const groove=Math.abs(Math.abs(Math.abs(x)-legWidth)-(.0375+.0465*(z-.121)))
+      const line=(1-smooth(.003,.021,groove))*smooth(.142,.226,z)*(1-smooth(.115,.16,y))
+      const contact=1-.18*(1-smooth(.012,.085,y))-.88*line
+      color.lerp(paints.copy(tips).lerp(skin,smooth(.117,.267,y)).multiplyScalar(shade*contact),foot)
     }
     m.vertex(x,y,z,color)
     m.bones.push(first,second,a,b)
     m.weights.push((1-t)*(1-reach),t*(1-reach),(1-v)*reach,v*reach)
   },compact)
 
-  // A short thumb wraps around four tapered fingers. The last digits
-  // converge in a closed pose while leaving distinct grooves in profile.
+  // A soft palm flows into the wrist. The fingers share a broad root that
+  // tapers towards the little finger. In the palm frame +Z follows the
+  // index finger's side of either hand. Curl inwards around the abdomen.
+  const grips:{start:number;closed:number[];first:number;last:number}[]=[]
   for(const s of [-1,1]){
-    const id=s<0?3:9
-    const angle=s*rest
-    const add=(x:number,run:number,z:number,w:number,h:number,d:number,curl:number)=>{
-      const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),angle)
-      const p=new T.Vector3(x*s,-run,z).applyQuaternion(q)
-      q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),s*curl))
-      m.oval([s*shoulder+p.x,shoulderY+p.y,shoulderZ+p.z],[w,h,d],tips,q,compact?8:12)
+    m.bind=()=>[s<0?5:11]
+    const cast=(x:number,u:number,z:number):[number,number,number]=>
+      [s*(shoulder+u*sine)+x*cosine,shoulderY-u*cosine+s*x*sine,shoulderZ+z]
+    const sides=compact?8:12
+    m.rings(compact?5:8,sides,(v,_,a)=>{
+      const run=.863+.072*Math.cos(Math.PI*v)
+      const bulge=Math.sin(Math.PI*v)
+      return cast(.067*bulge*Math.sin(a),run,.086*bulge*Math.cos(a)-.002)
+    },(_,__,___,v)=>paints.copy(tips).multiplyScalar(.78+.22*smooth(.12,.49,v)))
+    const closed:number[]=[]
+    const fingers={start:m.positions.length,closed,first:m.indices.length,last:0}
+    grips.push(fingers)
+    for(let j=0;j<5;j++){
+      const thumb=j===4
+      const end=[.952,.979,.991,.99,.913][j]
+      const spread=[-.071,-.03,.013,.055,.116][j]
+      const base=thumb?.039:(j-1.7)*.027
+      const width=[.023,.025,.026,.026,.032][j]
+      m.rings(compact?6:9,sides,(v,_,a)=>{
+        const t=.5+.5*Math.cos(v*Math.PI)
+        const radius=width*Math.min(1,(thumb?1.68:1.38)*Math.sin(v*Math.PI))*(1.16-.21*t)
+        const run=mix(thumb?.824:.851,end,t)
+        const curl=(pink?.052:.028)*t*t
+        const x=thumb?.012+.013*t:.012-curl
+        const z=mix(base,spread,t*(2-t))
+        // Roll each tip around its last joint. As the grip closes the
+        // thumb crosses the index finger and holds it against the palm.
+        const normal=radius*1.32*Math.sin(a),lateral=radius*Math.cos(a)
+        const pivot=(end-.851)/2.64
+        const arc=2.64*t,axis=pivot+s*normal
+        closed.push(...(thumb?
+          cast(s*(.012-.103*t)+normal,.824+.089*t*(2-t),.029+.056*Math.sin(Math.PI*t)-.051*t+lateral):
+          cast(s*(.012-pivot+axis*Math.cos(arc)),.851+axis*Math.sin(arc),z+lateral)))
+        return cast(x*s+normal,run,z+lateral)
+      },(_,__,___,v,u)=>{
+        const flank=Math.abs(Math.cos(u*TAU))
+        const groove=(1-smooth(.05,.27,v))*.38+smooth(.46,.96,v)
+        const ao=(thumb?.35:.7)*smooth(.42,.98,flank)
+        return paints.copy(tips).multiplyScalar((1-.5*groove)*(1-ao))
+      })
     }
-    m.bind=()=>[id+2]
-    for(let j=-1.5;j<2;j++)add(.002,.924-Math.abs(j)*.012,j*.039,.033,.068,.0227,-.235)
-    add(-.011,.885,.071,.031,.067,.028,-.441)
-
+    fingers.last=m.indices.length
   }
   const geo=m.geometry()
+  // Relative targets keep the hand silhouettes consistent in the colour,
+  // contact and shadow passes. Recompute only the small bent finger patches.
+  geo.morphTargetsRelative=true
+  geo.morphAttributes.position=[]
+  geo.morphAttributes.normal=[]
+  const normals=geo.getAttribute('normal').array
+  for(const {start,closed,first,last} of grips){
+    const folded=new T.BufferGeometry()
+    folded.setAttribute('position',new T.Float32BufferAttribute(closed,3))
+    folded.setIndex(m.indices.slice(first,last).map(k=>k-start/3))
+    folded.computeVertexNormals()
+    const next=folded.getAttribute('normal').array
+    const pos=new Float32Array(m.positions.length),dir=new Float32Array(m.positions.length)
+    for(let j=0;j<closed.length;j++){
+      pos[start+j]=closed[j]-m.positions[start+j]
+      dir[start+j]=next[j]-normals[start+j]
+    }
+    geo.morphAttributes.position.push(new T.BufferAttribute(pos,3))
+    geo.morphAttributes.normal.push(new T.BufferAttribute(dir,3))
+    folded.dispose()
+  }
   forms.set(key,geo)
   return geo
 }

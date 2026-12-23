@@ -6,7 +6,7 @@ import type { MeshBuilder } from './mesh.ts'
 export function contour(m:MeshBuilder,field:(x:number,y:number,z:number)=>number,
   vertex:(x:number,y:number,z:number)=>void,compact=false) {
   const step=compact?.041:.029
-  const width=compact?59:83,height=compact?59:83,depth=compact?31:43
+  const width=compact?63:89,height=compact?59:83,depth=compact?31:43
   const dx=1,dy=width,dz=width*height
   const row=[dx,dy,dz],corners=[0,dx,dy,dx+dy,dz,dz+dx,dz+dy,dz+dx+dy]
   const values=new Float32Array(width*height*depth)

@@ -1,7 +1,7 @@
 import { measureDraws } from './measure.mjs'
 import { withGame } from './harness.mjs'
 import { strict as assert } from 'node:assert'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const dir = resolve(process.env.SHOTS || 'test-results/views')
@@ -9,6 +9,7 @@ mkdirSync(dir,{recursive:true})
 const viewport = {width:Number(process.env.WIDTH)||844,height:Number(process.env.HEIGHT)||390}
 const quality = Number(process.env.QUALITY??1)
 const scale = Number(process.env.SCALE??1)
+const save=process.env.SHOT_SAVE ? JSON.parse(readFileSync(process.env.SHOT_SAVE,'utf8')) : undefined
 const requested = new Set(process.argv.slice(2))
 const stats = []
 // Positions in world metres. The first walks start at the saved spawn and
@@ -107,5 +108,5 @@ await withGame(async(page)=>{
     await page.screenshot({path:resolve(dir,id+'.png'),animations:'disabled'})
     if(id==='title')await page.evaluate(()=>{game.command('begin')})
   }
-},{viewport,scale})
+},{viewport,scale,save})
 writeFileSync(resolve(dir,'metrics.json'),JSON.stringify({quality,viewport,scale,stats},null,2))

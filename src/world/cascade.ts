@@ -74,8 +74,10 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
     for(let i=0;i<15;i++)stack(r(-54.6,-48.1),r(1.37,5.67),-7+side*r(3.01,5.9),r(.56,1.48),r(.69,1.73),r(.61,.86))
   }
   stack(-58,13.4,-7,4.15,5.1,.68,.21)
-  stack(-53,5.6,-7,3.67,6.1,.52,.26)
-  stack(-51.44,6.33,-6.65,1.35,1.04,.832)
+  stack(-53.76,5.6,-7,3.67,6.1,.52,.53)
+  // Nest the centre buttress behind the lower lip. From below, exposed
+  // stone at this seam appears to hang unsupported in front of the falls.
+  stack(-52.68,6.05,-6.54,1.22,1.04,.832,.38)
 
   // Use flight time down the arc so the folds stretch as they accelerate.
   // A few narrow jets peel forward from the lip. Draw them after the parent
@@ -152,8 +154,8 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
         float milk=smoothstep(.225,.635,.4*swell.g+.34*swell.b+.26*froth.g);
         float lace=smoothstep(.48,.72,.57*froth.b+.43*swell.b);
         float jet=1.-step(1.,st.w);
-        vec3 current=mix(vec3(.224,.647,.683),vec3(.894,.987,.963),milk);
-        float foam=clamp(.54*lace+.36*crest+.58*impact+.44*jet,0.,1.);
+        vec3 current=mix(vec3(.193,.619,.647),vec3(.844,.958,.938),milk);
+        float foam=clamp(.56*lace+.29*crest+.56*impact+.42*jet,0.,1.);
         current=mix(current,vec3(1.,.99,.901),foam);
         float rim=min(st.x,1.-st.x);
         float edge=smoothstep(.0,.105+.35*jet,rim*(.72+.61*froth.g)+.04*(swell.b-1.));
@@ -225,7 +227,7 @@ function spray(clock:Clock) {
         gl_Position=projectionMatrix*e;
         v=vec3(uv,motion.x+t*.16);
         // Let the fine drops disappear before they shrink to sparkling pixels.
-        float opacity=mist ? .23 : .73;
+        float opacity=mist ? .286 : .77;
         if(drop)opacity=.94*(1.-smoothstep(13.,32.,-e.z));
         spray=vec4(light()*vec3(.922,.992,1.),arc*opacity);
       }`,
