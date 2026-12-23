@@ -84,6 +84,7 @@ function dogHead(r:Rig,fur:number) {
  * pupil blended into the fixed corners so a glance never slips off the face. */
 function dogEye(r:Rig,s:number) {
   const x=s*.214,y=1.754,z=.557
+  const eye=r.positions.length
   const lid=r.joint('blink.'+s,[x,y,z])
   const rim=r.bind!(0,0)[0]
   const gaze=r.joint('gaze.'+s,[x,y,z],lid)
@@ -104,6 +105,7 @@ function dogEye(r:Rig,s:number) {
   r.at(gaze)
   r.oval([x-.024,y+.032,z+.038],[.022,.024,.009],0xfffdee,undefined,8)
   r.oval([x+.027,y-.031,z+.037],[.009,.009,.005],0xffdda1,undefined,6)
+  r.coat(eye,'glass')
   r.at(r.head)
   r.oval([s*.211,1.909,.437],[.073,.032,.024],0xffdc8c,[-.76,s*.6,-s*.21],10)
   r.motion(({t,run,action})=>{
@@ -125,17 +127,31 @@ export function dogArt():Actor {
     [1.179,.482,.555,.011],[1.356,.419,.398,.103],[1.47,.184,.146,.128]],
     wash(0xc86b31,0xffc055,.38,.97),24)
   r.oval([0,.842,.497],[.337,.398,.171],ivory,undefined,16)
+  r.coat(bodyStart,'fur')
   // Fit a continuous harness over the fur instead of intersecting the chest.
   r.motif(bodyStart,vest,(_,y,z)=>Math.max(Math.abs(z+.217-(y-.87)*.465)-.157,.54-y))
+  const clasp=r.positions.length
   for(const s of sides){
     r.oval([s*.52,.902,-.202],[.033,.115,.121],leather,undefined,10)
     r.oval([s*.545,.902,-.202],[.025,.079,.081],gold,undefined,10)
   }
-  r.oval([0,1.222,.056],[.516,.119,.498],0xb33728,undefined,16)
+  // The collar narrows with the shoulders. Its lip reaches the front
+  // of the breast at both ends, keeping the brass ring sewn to the band.
+  r.lathe([[1.113,.462,.539,-.09],[1.121,.531,.689,-.091],
+    [1.138,.527,.684,-.076],[1.211,.503,.556,.021],
+    [1.24,.493,.525,.042],[1.249,.429,.453,.055]],(_x,y)=>y<1.126?0x7b3023:
+      y<1.14?0xe28342:y<1.222?0xb43124:0xde5232,22,1)
+  r.oval([0,1.17,.581],[.072,.067,.017],leather,undefined,10)
+  r.oval([0,1.175,.601],[.044,.04,.017],gold,undefined,10)
+  r.coat(clasp,'leather')
+  const brasswork=r.positions.length
   const bell=r.joint('bell',[0,1.197,.546],r.body)
   r.ring([0,1.109,.606],.099,.022,gold,[-.49,0,0],12)
   r.oval([0,.928,.677],[.12,.123,.098],gold)
   r.oval([0,.896,.765],[.075,.014,.014],leather,undefined,8)
+  r.coat(brasswork,'brass')
+  r.prop(clasp)
+  const furStart=r.positions.length
   const tail=r.joint('wag',[0,.876,-.897],r.body)
   const base=r.bind!(0,0)[0]
   const brush=r.joint('brush',[0,1.19,-1.182],tail)
@@ -183,6 +199,7 @@ export function dogArt():Actor {
     })
   }
   dogHead(r,fur)
+  r.coat(furStart,'fur')
   for(const s of sides)dogEye(r,s)
   r.at(r.head)
   r.oval([0,1.441,.609],[.245,.111,.132],0x491d28,undefined,14)
@@ -196,12 +213,14 @@ export function dogArt():Actor {
         return [s*x+d*sin(a),y+d*cos(a),z-.046*v**4]
       },0xb56a3e)
   }
+  const noseStart=r.positions.length
   const nose=r.joint('nose',[0,1.61,.759])
   r.lathe([[1.507,.001,.001,.811],[1.551,.088,.075,.809],[1.613,.146,.098,.79],
     [1.669,.126,.076,.775],[1.686,.001,.001,.772]],wash(0x351b24,0x754135,1.551,.133),16)
   for(const s of sides)
     r.oval([s*.078,1.596,.866],[.036,.022,.014],0x21121b,[.18,s*.46,s*.29],8)
   r.oval([-.034,1.653,.862],[.04,.012,.009],0xe6a882,[-.55,-.19,.07],8)
+  r.coat(noseStart,'enamel')
   const tongue=r.joint('tongue',[0,1.434,.701])
   r.lathe([[1.256,.001,.001,.773],[1.299,.077,.036,.771],[1.39,.094,.048,.739],
     [1.444,.071,.038,.694]],(x,y,z)=>Math.abs(x)<.01&&z>.76&&y>1.299?0xc44151:0xf87578,12)

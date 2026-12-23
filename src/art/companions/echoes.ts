@@ -44,24 +44,6 @@ function lip(r:Rig,y:number,z:number,w:number,bend:number) {
   r.at(r.head)
 }
 
-/** Soft edge light keeps the warm shoulders legible against the mountain. */
-function finish(r:Rig) {
-  const actor = r.finish(.54)
-  actor.root.traverse(part=>{
-    if (!(part instanceof T.SkinnedMesh)) return
-    const base=part.material.onBeforeCompile.bind(part.material)
-    part.material.customProgramCacheKey=()=>'echo-mark'
-    part.material.onBeforeCompile = (shader:T.WebGLProgramParametersWithUniforms, renderer:T.WebGLRenderer)=>{
-      base(shader,renderer)
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-        float edge = pow(1.0-saturate(dot(normal, normalize(vViewPosition))), 3.);
-        outgoingLight += edge*(0.065+0.19*max(0.,normal.y))*vec3(1.,0.87,0.57);
-        #include <opaque_fragment>`)
-    }
-  })
-  return actor
-}
-
 /** Two little streamers and mismatched practice bands. The second hand
  * repeats the first hand's greeting a beat late. */
 export function littleArt():Actor {
@@ -106,7 +88,7 @@ export function littleArt():Actor {
   r.motion(({t,run,action})=>{
     r.head.rotation.z += .175*sin(1.8*t)*(1-run)*(1-action)
   })
-  return finish(r)
+  return r.finish(.54)
 }
 
 const down = new T.Vector3(0,-1,0)
@@ -216,5 +198,5 @@ export function sigmaArt():Actor {
   r.rock([0,.623,.404],[.111,.13,.059],gold)
   r.rock([0,.623,.45],[.052,.079,.031],mint)
   astrolabe(r)
-  return finish(r)
+  return r.finish(.54)
 }

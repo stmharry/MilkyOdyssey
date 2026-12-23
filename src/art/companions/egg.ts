@@ -51,6 +51,7 @@ function face(r:Rig, cue:Cue) {
     // One shallow lens from the pupil through the jade crescent to the
     // whites. It withdraws into a dark lid on the downslope of the shell.
     const x = s*.18, y = 1.192, z = .439
+    const iris = r.positions.length
     const lid = r.joint('blink.'+s,[x,y,z])
     r.oval([x,y,z],[.09,.104,.029],0x502332,undefined,16)
     const gaze = r.joint('gaze.'+s,[x,y,z],lid)
@@ -71,6 +72,7 @@ function face(r:Rig, cue:Cue) {
     })
     r.oval([x-.022,y+.037,z+.055],[.018,.02,.007],0xfffdf6,undefined,10)
     r.oval([x+.024,y-.025,z+.055],[.008,.008,.005],ivory,undefined,8)
+    r.coat(iris,'glass')
     const restY = brow.position.y
     r.motion(({action,charge})=>{
       const focus = Math.max(action,charge)
@@ -153,6 +155,7 @@ function buckler(r:Rig, cue:Cue) {
   r.oval([x-.066,.594,.418],[.059,.061,.054],0xffc360,[0,0,.47],10)
   // Keep the handle in the fist. A small inward cant presents the enamel
   // to the dialogue camera, with enough space behind it for the thumb.
+  const start = r.positions.length
   const shield = r.joint('shield',[x,.56,.344],hand)
   r.beam([x,.419,.344],[x,.701,.344],.036,leather)
   for (const s of sides) {
@@ -179,6 +182,8 @@ function buckler(r:Rig, cue:Cue) {
     const [radius,depth] = profile[Math.round(v*(profile.length-1))]
     return [x+radius*sin(a),y+radius*cos(a),z+depth]
   },(_x,_y,_z,v)=>profile[Math.round(v*(profile.length-1))][2])
+  r.coat(start,'enamel')
+  const sun = r.positions.length
   // Each ray tapers into the dome, with a rounded foot and a raised spine.
   for (let j=0;j<8;j++) {
     const a = j*PI/4
@@ -189,6 +194,8 @@ function buckler(r:Rig, cue:Cue) {
       return [x+radius*sin(a)+dx*cos(a),y+radius*cos(a)-dx*sin(a),z+depth]
     },(_x,_y,_z,v)=>v<.2?brass:j%2?ivory:gold)
   }
+  r.coat(sun,'brass')
+  r.prop(start)
 }
 
 /** A pearl in a sea-green sling, carrying the village's little sun shield. */
@@ -197,16 +204,23 @@ export function eggArt():Actor {
   const cue = acting(r)
   r.feet(.209,.46,0xf8aa44,leather,.135)
   // Warm reflected scarf colour softens into the cream crown.
+  const body=r.positions.length
   const shell = wash(0xf49c43,pearl,.69,.83)
   r.lathe([[.279,.01],[.31,.215],[.429,.392],[.632,.504],[.865,.524],
     [1.05,.505,.507,.009],[1.2,.469,.46,.013],[1.393,.362,.352,.009],
     [1.547,.215],[1.611,.101],[1.627,.001]],
     (x,y,z)=>shell(x,y+.053*z-.068*Math.exp(-((y-.89)**2)/.017)),32,3)
+  r.coat(body,'shell')
   r.lathe([[.264,.001],[.299,.244],[.43,.412],[.587,.516],[.695,.542],[.75,.521]],
     wash(deep,sea,.27,.43),24)
   face(r,cue)
+  const cloth=r.positions.length
   scarf(r,cue)
+  r.coat(cloth,'cloth')
+  const pack=r.positions.length
   rescuePack(r)
+  r.coat(pack,'leather')
+  r.prop(cloth)
   const palm = r.arm(-1,[-.49,.79,.035],[-.607,.538,.224],.116,sea,0xffb449)
   const elbow = palm.parent!, shoulder = elbow.parent!
   r.motion(({action,run,charge,air,glide,climb})=>{

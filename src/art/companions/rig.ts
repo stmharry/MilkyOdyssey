@@ -4,6 +4,7 @@ import { clamp, decay, mix, TAU } from '../../engine/math.ts'
 import { names } from '../../game/roster.ts'
 import type { Actor, OtherRole } from '../contracts.ts'
 import type { Point } from '../mesh.ts'
+import { Finish, type Surface } from './surface.ts'
 import { DetailBuilder } from '../detail.ts'
 
 export const ink = 0x241829, ivory = 0xffedc2, gold = 0xfab547, leather = 0x673d38
@@ -39,6 +40,17 @@ export class Rig extends DetailBuilder {
   body:T.Bone
   head:T.Bone
   private seed:number
+  private finishMap=new Finish()
+  /** Mark newly authored vertices. Save positions.length before sculpting
+   * the part. Later marks can pick out a polished edge within the panel. */
+  coat(start:number,kind:Surface) {
+    this.finishMap.areas.push({start,end:this.positions.length,kind})
+  }
+  /** Optional props can be excluded from a silhouette study without
+   * removing joints, changing any skin weights or branching the animation. */
+  prop(start:number){
+    this.finishMap.carried.push([start/3,this.positions.length/3])
+  }
   private paint?:{color:T.Color; values:Float32Array}
 
   constructor(private role:OtherRole, hip:number, neck?:number) {
@@ -204,6 +216,7 @@ export class Rig extends DetailBuilder {
       }
       mat.customProgramCacheKey=()=>'companion-mark'
     }
+    this.finishMap.apply(mesh)
     mesh.name = this.root.name
     // A conservative local bound covers leaps, rolls and extended limbs.
     // Three can cull the whole rig in the colour and shadow passes without

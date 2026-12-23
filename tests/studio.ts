@@ -12,7 +12,26 @@ export const actor = (role:Role) => role==='frog'||role==='powder'?new Hero(role
 // Use the same meshes, skeletons and light colors as the game, with a plain
 // cyclorama so profile problems can be seen without the background.
 const width=226,height=256
-export function studio(){
+/** A diagnostic view with the detachable props, weapons and tracking
+ * straps removed. Keep authored clothing, anatomy and joint transforms. */
+function undress(role:Role,mesh:T.SkinnedMesh) {
+  const g=mesh.geometry
+  const ranges:[number,number][]=g.userData.carry??[]
+  if(!ranges.length)return 0
+  const indices=g.index!.array
+  const keep:number[]=[]
+  const stop=g.drawRange.start+Math.min(g.drawRange.count,indices.length)
+  for(let i=g.drawRange.start;i<stop;i+=3){
+    const a=indices[i],b=indices[i+1],c=indices[i+2]
+    if(ranges.some(([lo,hi])=>a>=lo&&a<hi))continue
+    keep.push(a,b,c)
+  }
+  if(role==='dog')g.getAttribute('mark').array.fill(1)
+  g.setIndex(keep)
+  g.setDrawRange(0,keep.length)
+  return (stop-keep.length)/3
+}
+export function studio(clean=false){
   const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:false})
   renderer.outputColorSpace=T.SRGBColorSpace
   renderer.setSize(width*4,height*2)
@@ -32,12 +51,15 @@ export function studio(){
     const model=actor(role)
     const name=names[role]
     scene.add(model.root)
-    let vertices=0,triangles=0,bones=0
+    let vertices=0,triangles=0,bones=0,removed=0
     model.root.traverse(o=>{
-      if(o instanceof T.SkinnedMesh)bones+=o.skeleton.bones.length
+      if(o instanceof T.SkinnedMesh){
+        if(clean)removed+=undress(role,o)
+        bones+=o.skeleton.bones.length
+      }
       if(o instanceof T.Mesh){
         vertices+=o.geometry.attributes.position.count
-        triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3
+        triangles+=Math.min(o.geometry.drawRange.count,o.geometry.index?.count??o.geometry.attributes.position.count)/3
       }
     })
     renderer.info.reset()
@@ -69,7 +91,7 @@ export function studio(){
     const data=renderer.domElement.toDataURL('image/png').split(',')[1]
     const draws=renderer.info.render.calls
     disposeTree(model.root)
-    return {data,stats:{role,name,vertices,triangles,bones,draws}}
+    return {data,stats:{role,name,vertices,triangles,bones,removed,draws}}
   }
 }
 

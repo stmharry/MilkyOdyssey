@@ -14,12 +14,12 @@ try{
   page.on('console',e=>{if(e.type()==='error'){errors.push(e.text());console.warn(e.text().slice(0,360))}})
   const root=process.env.DEV_URL||'http://localhost:5182/MilkyOdyssey/'
   await page.goto(root+'licenses/surfaces.txt')
-  const roles=await page.evaluate(async root=>{
+  const roles=await page.evaluate(async ({root,clean})=>{
     const mod=await import(root+'tests/studio.ts')
-    window.sheet=mod.studio()
+    window.sheet=mod.studio(clean)
     window.specimen=mod.studyCamera()
     return mod.roles
-  },root)
+  },{root,clean:process.env.CLEAN==='1'})
   const pick=process.argv.slice(2), all=[]
   for(const role of pick.length?pick:roles){
     assert.ok(roles.includes(role))
