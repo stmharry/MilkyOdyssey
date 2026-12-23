@@ -2,6 +2,7 @@ import * as T from 'three'
 import { earth, water } from './earth.ts'
 import { groundDetails, Meadow } from './meadow.ts'
 import { Atmosphere, spring, type Climate } from './sky.ts'
+import { Wildlife } from './wildlife.ts'
 import { grove } from './woods.ts'
 import { lotWalls, village, type Land, type Wall } from './valley.ts'
 import { disposeTree } from '../art/mesh.ts'
@@ -13,6 +14,7 @@ export class Landscape {
   walls:Wall[]=[]
   air:Atmosphere
   meadow:Meadow
+  wildlife:Wildlife
   water:ReturnType<typeof water>
   props:Prop[]=[]
   constructor(scene:T.Scene,small:boolean,readonly land:Land=village,climate:Climate=spring) {
@@ -21,6 +23,8 @@ export class Landscape {
     this.air=new Atmosphere(scene,climate,l.seed,small)
     this.water=water(l,climate)
     this.meadow=new Meadow(l,climate)
+    this.wildlife=new Wildlife(l,climate)
+    this.root.add(this.wildlife.root)
     const ground=earth(l,climate)
     this.root.add(ground,this.water,this.meadow.root,
       groundDetails(l,climate,this.walls),grove(l,climate,this.walls,this.meadow.time))
@@ -49,7 +53,8 @@ export class Landscape {
     this.root.add(prop.root)
     this.props.push(prop)
   }
-  update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number) {
+  update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number) {
+    this.wildlife.update(t,dt,player,quality)
     this.air.update(t,player,camera)
     this.meadow.update(t,player,quality)
     const u=this.water.material.uniforms
@@ -57,6 +62,7 @@ export class Landscape {
     for(const p of this.props)p.update?.(t)
   }
   dispose() {
+    this.wildlife.dispose()
     this.air.light.shadow.dispose()
     disposeTree(this.root)
     disposeTree(this.air.root)

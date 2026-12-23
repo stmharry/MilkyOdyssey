@@ -14,6 +14,8 @@ import { Shell, el, option, shell } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
 import { chart } from '../ui/map.ts'
 import { Dew } from './dew.ts'
+import { Director } from './director.ts'
+import { Village } from './village.ts'
 import { Journal } from './save.ts'
 
 const DT=1/60
@@ -31,6 +33,8 @@ export class Adventure {
   input:Input
   ui:Shell
   book=new Journal()
+  village:Village
+  director:Director
   dew:Dew
   elapsed=0
   played=0
@@ -60,6 +64,9 @@ export class Adventure {
     shell(this.book.data.started)
     this.ui=new Shell(el('ui'),id=>this.command(id))
     this.input=new Input(el('ui'),()=>this.audio.unlock())
+    this.director=new Director(this)
+    this.village=new Village(this)
+    scene.add(this.village.root)
     el('ui').addEventListener('input',e=>{
       const node=e.target as HTMLInputElement
       const key=node.dataset.pref
@@ -104,11 +111,11 @@ export class Adventure {
     this.ui.screen('playing',this.input)
     this.audio.scene(0,'explore')
     this.audio.play('chime')
-    this.save();this.status()
+    this.village.refresh();this.save();this.status()
     this.dew.root.visible=true
   }
   save(){
-    if(this.ui.mode==='playing'||this.ui.mode==='paused'){
+    if(this.ui.mode!=='title'){
       const {x,z}=this.motor.position
       this.saveData.at={x,z,yaw:this.camera.yaw}
     }
@@ -119,7 +126,8 @@ export class Adventure {
   }
   private elapsedSinceSave=0
   status(){
-    el('status').innerHTML=`<div class="place">${icon('diamond')} 奶蛙村 <small>晨露 ${this.dew.count} / ${this.dew.items.length}</small></div>`
+    const task=this.village.objective.label
+    el('status').innerHTML=`<div class="place">${icon('diamond')} 奶蛙村 <small>晨露 ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
   }
   pause(page='menu') {
     this.ui.screen('paused',this.input)
@@ -131,7 +139,7 @@ export class Adventure {
     const state=this.saveData
     this.ui.panel('menu','旅途手札',`奶蛙村　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
       option('close','繼續旅程','play'),option('map','區域地圖','map'),
-      option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
+      option('journal','委託與回憶','scroll'),option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
       option('return','回到風起坡','home'),option('title','回到標題畫面','back'),
     ].join(''))
   }
@@ -144,6 +152,8 @@ export class Adventure {
         if(document.fullscreenElement)void document.exitFullscreen()
         else void document.documentElement.requestFullscreen?.().catch(()=>this.ui.toast('這個瀏覽器無法開啟全螢幕'))
         break
+      case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
+      case 'interact':if(this.ui.mode==='playing')this.village.active?.use();break
       case 'settings':this.ui.settings(this.saveData.settings);break
       case 'controls':this.ui.controls();break
       case 'changes':this.ui.changes();break
@@ -191,6 +201,8 @@ export class Adventure {
   }
   simulate(dt:number) {
     const m=this.motor,h=this.input,c=this.camera
+    this.village.near(m.position)
+    if(h.pressed('interact')&&this.village.active){this.village.active.use();return}
     this.played+=dt
     this.elapsedSinceSave+=dt
     const dx=h.x*Math.cos(c.yaw)+h.z*Math.sin(c.yaw)
@@ -223,6 +235,9 @@ export class Adventure {
     this.last=now
     const h=this.input
     h.frame(dt)
+    if(this.ui.mode==='scene'){
+      this.director.tick(dt);h.end();this.draw(dt);return
+    }
     if(this.ui.mode!=='playing'){
       this.ui.navigate(h)
       h.end()
@@ -241,9 +256,10 @@ export class Adventure {
     this.camera.zoom=clamp(this.camera.zoom+h.wheel,3.28,10)
     h.dx=h.dy=h.wheel=0
     this.accumulator+=dt
-    while(this.accumulator>=DT){
+    while(this.accumulator>=DT&&this.ui.mode==='playing'){
       this.simulate(DT);this.accumulator-=DT;h.end()
     }
+    if(this.ui.mode!=='playing')this.accumulator=0
     this.hints()
     this.draw(dt)
   }
@@ -257,11 +273,17 @@ export class Adventure {
     if(cover){
       this.camera.cover(p,t)
       pose.stance='ponder';pose.look=.12
+    }else if(this.ui.mode==='scene'){
+      this.director.frame(dt)
+      pose.stance='ponder';pose.speed=0
+      pose.mouth=this.director.current?.actor==='frog'?.27+.5*Math.abs(Math.sin(t*14)):0
     }else{
       this.camera.follow(dt,m,this.physics,undefined,this.saveData.settings.reduced)
       this.hero.root.rotation.y=m.facing
       pose.punch=this.punchSide*Math.sin(Math.PI*clamp(this.punchTime/.346))**2
     }
+    this.hero.root.visible=this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55
+    this.shadow.visible=this.hero.root.visible
     this.hero.animate(dt,pose)
     const land=this.world.land
     const floor=Math.max(land.water,land.floor(p.x,p.z))
@@ -270,8 +292,9 @@ export class Adventure {
     const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),new T.Vector3(-hx,1,-hz).normalize())
     this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
-    this.world.update(t,p,d.camera,d.quality)
+    this.world.update(t,p,d.camera,d.quality,dt)
     this.life.update(t)
+    this.village.animate(t,dt)
     this.effects.update(dt,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
     d.draw()

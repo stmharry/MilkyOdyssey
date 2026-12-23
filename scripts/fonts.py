@@ -28,5 +28,5 @@ for src, output, size, chars in [
         if item.nameID in (1, 3, 4, 6, 16):
             item.string = output.encode(item.getEncoding())
     font.flavor = "woff2"
-    font.save(Path("public/fonts") / (output + ".woff2"))
+    font.save(Path("src/ui/fonts") / (output + ".woff2"))
     print(output, len(font.getBestCmap()), "fallback:", "".join(c for c in chars if ord(c) not in font.getBestCmap()))

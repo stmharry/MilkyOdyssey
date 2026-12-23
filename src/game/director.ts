@@ -1,0 +1,146 @@
+import * as T from 'three'
+import { decay, mix, clamp, heading } from '../engine/math.ts'
+import { icon } from '../ui/icons.ts'
+import { el } from '../ui/shell.ts'
+import type { Adventure } from './adventure.ts'
+import { names,type Role } from './roster.ts'
+
+export type Choice={label:string;reply:Line[];onChoose?:()=>void}
+export interface Line {
+  who:string
+  say:string
+  actor?:Role
+  shot?:'far'|'speaker'|'hero'|'summit'|'prop'
+  choices?:Choice[]
+}
+export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
+export const prose=(who:string,say:string,shot?:Line['shot']):Line=>({who,say,shot})
+export const speaking=(line:Line|undefined,t:number,actor?:Role)=>line&&line.actor===actor ? .26+.61*Math.abs(Math.sin(t*15.7)) : 0
+
+export class Director{
+  box:HTMLElement
+  current?:Line
+  focus?:T.Object3D
+  private pending:Line[]=[]
+  private finish?:()=>void
+  private age=0
+  private choice=0
+  private anchor=new T.Vector3()
+  private center=new T.Vector3()
+  private target=new T.Vector3()
+  private cam=new T.Vector3()
+  private first=true
+  private actorHeight=1.2
+  constructor(private game:Adventure) {
+    this.box=document.createElement('section')
+    this.box.id='scene'
+    this.box.hidden=true
+    el('ui').appendChild(this.box)
+    this.box.addEventListener('click',e=>{
+      const button=(e.target as HTMLElement).closest<HTMLElement>('[data-line]')
+      if(!button || this.age<.078)return
+      if(button.dataset.line==='skip')this.skip()
+      else this.next(Number(button.dataset.line))
+    })
+  }
+  begin(focus:T.Object3D,lines:Line[],onEnd?:()=>void,height=1.19) {
+    if(!lines.length){onEnd?.();return}
+    const g=this.game
+    this.finish=onEnd;this.pending=[...lines];this.focus=focus
+    this.actorHeight=height
+    g.ui.screen('scene',g.input)
+    el('toast').hidden=true
+    this.box.hidden=false
+    this.first=true
+    g.motor.facing=heading(g.motor.position,focus.position)
+    g.hero.root.rotation.y=g.motor.facing
+    g.motor.velocity.setScalar(0);g.motor.roll=0
+    g.audio.scene(g.saveData.region,'story')
+    this.show(this.pending.shift()!)
+  }
+  private show(l:Line) {
+    this.first=true;this.current=l;this.age=0;this.choice=0
+    const g=this.game
+    g.audio.play('page',0,.51)
+    if(l.actor)g.audio.voice(l.actor)
+    this.box.innerHTML=`<div class="cinema"></div>
+      <button class="skip" data-line="skip">略過 ${icon('arrow')}</button>
+      <div class="subtitles">
+        <button class="transcript" ${l.choices?'':'data-line="-1"'}>
+          <span class="speaker">${l.who}</span><span class="line">${l.say}</span>
+          ${l.choices?'':icon('diamond')}
+        </button>
+        ${l.choices?`<div class="replies">${l.choices.map((c,i)=>`<button data-line="${i}">${icon('diamond')}${c.label}</button>`).join('')}</div>`:''}
+      </div>`
+    this.highlight()
+  }
+  private highlight() {
+    this.box.querySelectorAll('.replies button').forEach((it,i)=>it.classList.toggle('chosen',this.choice===i))
+  }
+  next(index=this.choice) {
+    const choice=this.current?.choices?.[index]
+    if(this.current?.choices&&!choice)return
+    if(choice){choice.onChoose?.();this.pending.unshift(...choice.reply)}
+    if(this.pending.length)this.show(this.pending.shift()!)
+    else this.end()
+  }
+  private skip() {
+    if(this.current?.choices){this.next(0);return}
+    const branch=this.pending.findIndex(l=>!!l.choices)
+    if(branch>=0){this.pending.splice(0,branch);this.next();return}
+    this.end()
+  }
+  private end() {
+    this.current=undefined;this.focus=undefined
+    const done=this.finish
+    this.finish=undefined
+    this.box.hidden=true
+    this.game.ui.screen('playing',this.game.input)
+    this.game.audio.scene(this.game.saveData.region,'explore')
+    done?.();this.game.save();this.game.status()
+  }
+  tick(dt:number) {
+    this.age+=dt
+    const h=this.game.input
+    if(this.age>.095){
+      if(h.pressed('menu'))this.skip()
+      else if(h.pressed('accept')||h.pressed('interact')||h.pressed('jump')||h.pressed('attack'))this.next()
+      else if(this.current?.choices){
+        const n=this.current.choices.length
+        const move=+(h.pressed('down')||h.pressed('right'))-+(h.pressed('up')||h.pressed('left'))
+        if(move){this.choice=(this.choice+move+n)%n;this.highlight()}
+      }
+    }
+  }
+  frame(dt:number) {
+    const g=this.game,c=g.display.camera,hero=g.motor.position,l=this.current,focus=this.focus
+    if(!l||!focus)return
+    const close=l.shot==='hero'||(!l.shot&&l.actor==='frog')
+    const summit=l.shot==='summit',wide=l.shot==='far'
+    const viewSubject=summit?g.village.watcher.root:focus
+    this.anchor.copy(close?hero:viewSubject.position)
+    this.anchor.y+=close?1.61:summit?1.44:this.actorHeight
+    const delta=(summit?0:close?g.motor.facing:g.motor.facing+Math.PI)
+    const distance=(wide?6.6:summit?7.92:l.shot==='prop'?3.2:3.56)+(this.age<2?.26*(1-this.age*.5):0)
+    let angle=delta+(summit?.36:close?.472:-.54)
+    const dir=this.cam.set(Math.sin(angle),summit?-.016:wide?.37:.127,Math.cos(angle)).normalize()
+    let length=summit?distance:g.physics.clearLength(this.anchor,dir,distance)
+    if(!summit&&length<distance*.71){
+      angle=delta+(close?-.44:.44)
+      const other=new T.Vector3(Math.sin(angle),.18,Math.cos(angle)).normalize()
+      const alt=g.physics.clearLength(this.anchor,other,distance)
+      if(alt>length){length=alt;dir.copy(other)}
+    }
+    this.target.copy(this.anchor)
+    if(wide)this.target.lerp(new T.Vector3(hero.x,hero.y+1.05,hero.z),.31)
+    this.target.y-=wide?.42:.216
+    this.cam.multiplyScalar(length).add(this.anchor)
+    const alpha=this.first||g.saveData.settings.reduced?1:decay(10,dt)
+    c.position.lerp(this.cam,alpha)
+    this.center.lerp(this.target,alpha)
+    c.lookAt(this.center)
+    c.fov=mix(c.fov,clamp(c.aspect<1?54:wide?53:39,32,65),alpha)
+    c.updateProjectionMatrix()
+    this.first=false
+  }
+}

@@ -59,7 +59,8 @@ export class Input {
       if(kind!=='key'&&[...this.pointers.values()].some(p=>p.kind===kind))return
       e.preventDefault()
       const target=key?el.closest<HTMLElement>('[data-action]')!:area
-      target.setPointerCapture(e.pointerId)
+      if(!Number.isFinite(e.pointerId))return
+      try{target.setPointerCapture(e.pointerId)}catch{return}
       this.pointers.set(e.pointerId,{kind,x:e.clientX,y:e.clientY,key,element:target})
       if(key) {
         this.button(key,'p'+e.pointerId,true);target.classList.add('pressed')
