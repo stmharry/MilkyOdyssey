@@ -1,0 +1,129 @@
+import * as T from 'three'
+import { random, TAU } from '../../../engine/math.ts'
+import type { Prop } from '../../../art/contracts.ts'
+import type { Point } from '../../../art/mesh.ts'
+import type { Land } from '../../valley.ts'
+
+/** Small additive billboards. The centre of each flying light and its soft
+ * outer glow share one quad. Fixed lights have zero flight amplitude. */
+export function lights(land:Land,lamp:Point,moon:Point):Prop{
+  const root=new T.Group(),clock={value:0},rng=random(173)
+  const position:number[]=[],params:number[]=[],corners:number[]=[],indices:number[]=[]
+  function light(x:number,y:number,z:number,r:number,blue:number,motion:number){
+    const k=position.length/3,phase=rng(0,TAU)
+    for(let i=0;i<4;i++){
+      position.push(x,y,z)
+      corners.push(i&1?1:-1,i&2?1:-1)
+      params.push(r,blue,motion,phase)
+    }
+    indices.push(k,k+1,k+2,k+2,k+1,k+3)
+  }
+  light(...lamp,4.4,0,0)
+  light(0,lamp[1]-4.81,16,3.33,0,0)
+  light(...moon,5.7,1,0)
+  for(const [x,z,r,count,cool] of [
+    [0,18,6,64,0],[-2,29,4,28,0],[-20,21,5,30,.27],
+    [-5,3,6,36,.85],[11,4,6,31,.66],[25,-16,5,24,.5],
+    [13,-25,7,32,.4],[-14,-25,12,68,1],[-29,-10,5,20,.74],
+  ]){
+    for(let i=0;i<count;i++){
+      const a=rng(0,TAU),d=Math.sqrt(rng())*r
+      const u=x+Math.sin(a)*d,v=z+Math.cos(a)*d
+      const y=Math.max(0,land.ground(u,v))+rng(.54,1.8)+rng()**4*3.5
+      light(u,y,v,rng(.123,.28),rng()<cool?1:0,rng(.51,1.21))
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  geo.setAttribute('corner',new T.Float32BufferAttribute(corners,2))
+  geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
+  geo.setIndex(indices)
+  geo.computeBoundingSphere()
+  geo.boundingSphere!.radius+=6
+  const mat=new T.ShaderMaterial({
+    uniforms:{clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec2 corner;
+      attribute vec4 params;
+      uniform float clock;
+      varying vec2 disc;
+      varying vec3 hue;
+      varying float moving;
+      void main(){
+        float t=clock*.72+params.w;
+        vec3 p=position+params.z*vec3(.63*sin(t),.36*sin(1.61*t),.51*cos(t*.74));
+        vec4 pos=modelViewMatrix*vec4(p,1.);
+        disc=corner;
+        moving=step(.1,params.z);
+        float pulse=.63+.37*sin(t*2.4+params.w);
+        float power=mix(.48+.05*cos(t),pulse,moving);
+        hue=mix(vec3(1.,.49,.067),vec3(.16,.72,1.),params.y)
+          *power*smoothstep(.6,2.7,-pos.z)*(1.-smoothstep(18.,47.,-pos.z));
+        pos.xy+=corner*params.x;
+        gl_Position=projectionMatrix*pos;
+      }`,
+    fragmentShader:`
+      varying vec2 disc;
+      varying vec3 hue;
+      varying float moving;
+      void main(){
+        float d=dot(disc,disc);
+        float glow=pow(max(0.,1.-d),3.)/(1.+d*7.);
+        float core=1.-smoothstep(.003,.034,d);
+        gl_FragColor=vec4(hue*(glow+moving*core*1.85),1.);
+        #include <colorspace_fragment>
+      }`,
+  })
+  root.add(new T.Mesh(geo,mat),sunbreaks(land,clock))
+  return {root,update:t=>{clock.value=t}}
+}
+
+// Small pools of honey light on the trail. Reuse the terrain grid spacing
+// and diagonals so the light follows the slope all the way to the edge.
+function sunbreaks(land:Land,clock:T.IUniform<number>){
+  const pos:number[]=[],uv:number[]=[],indices:number[]=[]
+  const step=124/172
+  for(const [x,z,r] of [[0,23,4.38],[-1,31,2.71],[-19,22,3.36],[12,16,3.13],
+    [-8,10,2.26],[10,-20,3.6],[28,-14,3.13],[-26,-8,3.53]]){
+    const left=Math.floor((x-r)/step),right=Math.ceil((x+r)/step)
+    const top=Math.ceil((z+r)/step),bottom=Math.floor((z-r)/step)
+    const stride=right-left+1
+    for(let j=top;j>=bottom;j--)for(let i=left;i<=right;i++){
+      const u=i*step,v=j*step,k=pos.length/3
+      pos.push(u,land.ground(u,v),v)
+      uv.push((u-x)/r,(v-z)/r)
+      if(i!==left&&j!==top)indices.push(k-stride-1,k-stride,k-1,k-stride,k,k-1)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices)
+  const mat=new T.ShaderMaterial({
+    uniforms:{clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+    vertexShader:`
+      varying vec4 ground;
+      varying float fade;
+      void main(){
+        ground=vec4(uv,position.xz);
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        fade=1.-smoothstep(18.,42.,-p.z);
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float clock;
+      varying vec4 ground;
+      varying float fade;
+      void main(){
+        vec2 p=ground.zw+sin(ground.wz*1.7+clock*.61)*.073;
+        float leaf=sin(p.x*3.3+p.y)*cos(p.y*4.1)+.54*sin(dot(p,vec2(7.,4.1)));
+        float radius=dot(ground.xy,ground.xy);
+        float pool=(1.-smoothstep(.09,1.,radius))*fade;
+        float dappling=.13+.87*smoothstep(-.17,.49,leaf-radius*.7);
+        gl_FragColor=vec4(vec3(.99,.55,.127),.33*pool*dappling);
+        #include <colorspace_fragment>
+      }`,
+  })
+  return new T.Mesh(geo,mat)
+}
