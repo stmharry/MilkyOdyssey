@@ -1,4 +1,4 @@
-import{A as e,J as t,M as n,R as r,p as i,q as a,rt as o,z as s}from"./three-tb0MRr8-.js";import{m as c,o as l}from"./mesh-uVn4BfC_.js";var u=`
+import{B as e,J as t,N as n,Y as r,it as i,j as a,m as o,z as s}from"./three-b2QccFp7.js";import{m as c,o as l}from"./mesh-BxF30l4b.js";var u=`
   windowUV=paper.xy;
   windowInk=paper.z;
   roomSlope=vec2(0.);
@@ -46,7 +46,7 @@ import{A as e,J as t,M as n,R as r,p as i,q as a,rt as o,z as s}from"./three-tb0
     diffuseColor.rgb=mix(vec3(.065,.099,.102),vec3(.212,.135,.061),lit)*(.67+.33*shade);
     smallRelief=chalk*.00055;
   }
-`,p={loam:new URL(`/MilkyOdyssey/assets/grass_path_3_diff_1k-B8ds0KqN.jpg`,``+import.meta.url).href,grass:new URL(`/MilkyOdyssey/assets/leafy_grass_diff_1k-vig3bC4b.jpg`,``+import.meta.url).href,slate:new URL(`/MilkyOdyssey/assets/rock_face_03_diff_1k-Clx6WbHJ.jpg`,``+import.meta.url).href,bark:new URL(`/MilkyOdyssey/assets/sakura_bark_diff_1k-DVR2ktcH.jpg`,``+import.meta.url).href,wood:new URL(`/MilkyOdyssey/assets/wood_table_001_diff_1k-CPC0paOh.jpg`,``+import.meta.url).href},m={loam:.406,grass:.518,slate:.431,bark:.425,wood:.135},h={},g;function _(e){let n=new o;return g??=Promise.all(Object.keys(p).map(async r=>{let a;try{a=await n.loadAsync(p[r]),a.anisotropy=r===`loam`||r===`wood`?4:2}catch{let e=Math.round(m[r]*255);a=new i(Uint8Array.of(e,e,e,255),1,1)}a.wrapS=a.wrapT=t,a.needsUpdate=!0,h[r]=a,e?.()})).then(()=>void 0)}var v=1024,y=112,b=class{data=new Uint8Array(v*v).fill(255);map=new i(this.data,v,v,a);constructor(){this.map.magFilter=e,this.map.minFilter=n,this.map.generateMipmaps=!0,this.map.needsUpdate=!0}stamp(e,t,n,r,i,a,o,s=!1){if(n<.065)return;let u=y/v,d=Math.sqrt(n*n+r*r)*.5+a,f=l(Math.floor((e-d)/u+v*.5),0,1023),p=l(Math.ceil((e+d)/u+v*.5),0,1023),m=l(Math.floor((t-d)/u+v*.5),0,1023),h=l(Math.ceil((t+d)/u+v*.5),0,1023),g=Math.cos(i),_=Math.sin(i);for(let i=m;i<=h;i++)for(let l=f;l<=p;l++){let d=(l+.5-v*.5)*u-e,f=(i+.5-v*.5)*u-t,p=d*g-f*_,m=d*_+f*g,h=Math.abs(p)-n*.5,y=Math.abs(m)-r*.5,b=s?(Math.sqrt((2*p/n)**2+(2*m/r)**2)-1)*Math.min(n,r)*.5:Math.sqrt(Math.max(0,h)**2+Math.max(0,y)**2)+Math.min(0,Math.max(h,y));if(b>=a)continue;let x=l+i*v,S=1-o*(1-c(-a*.33,a,b));this.data[x]=Math.max(39,Math.round(this.data[x]*S))}}wall(e){if(e.width>7||e.depth>7||e.height<.8)return;let t=Math.min(e.width,e.depth)>1.85,n=!e.round&&e.width>=5.4&&e.depth>=4.5,r=n?4.42:e.width,i=n?3.576:e.depth;this.stamp(e.x,e.z,r,i,e.yaw??0,n?.594:t?1.14:.63,t?.73:.65,e.round),this.stamp(e.x,e.z,r*1.23,i*1.23,e.yaw??0,t?2.23:1.26,n?.223:.275,!0)}},x=`
+`,p={loam:new URL(`/MilkyOdyssey/assets/grass_path_3_diff_1k-B8ds0KqN.jpg`,``+import.meta.url).href,grass:new URL(`/MilkyOdyssey/assets/leafy_grass_diff_1k-vig3bC4b.jpg`,``+import.meta.url).href,slate:new URL(`/MilkyOdyssey/assets/rock_face_03_diff_1k-Clx6WbHJ.jpg`,``+import.meta.url).href,bark:new URL(`/MilkyOdyssey/assets/sakura_bark_diff_1k-DVR2ktcH.jpg`,``+import.meta.url).href,wood:new URL(`/MilkyOdyssey/assets/wood_table_001_diff_1k-CPC0paOh.jpg`,``+import.meta.url).href},m={loam:.406,grass:.518,slate:.431,bark:.425,wood:.135},h={},g;function _(e){let t=new i;return g??=Promise.all(Object.keys(p).map(async n=>{let i;try{i=await t.loadAsync(p[n]),i.anisotropy=n===`loam`||n===`wood`?4:2}catch{let e=Math.round(m[n]*255);i=new o(Uint8Array.of(e,e,e,255),1,1)}i.wrapS=i.wrapT=r,i.needsUpdate=!0,h[n]=i,e?.()})).then(()=>void 0)}var v=1024,y=112,b=class{data=new Uint8Array(v*v).fill(255);map=new o(this.data,v,v,t);constructor(){this.map.magFilter=a,this.map.minFilter=n,this.map.generateMipmaps=!0,this.map.needsUpdate=!0}stamp(e,t,n,r,i,a,o,s=!1){if(n<.065)return;let u=y/v,d=Math.sqrt(n*n+r*r)*.5+a,f=l(Math.floor((e-d)/u+v*.5),0,1023),p=l(Math.ceil((e+d)/u+v*.5),0,1023),m=l(Math.floor((t-d)/u+v*.5),0,1023),h=l(Math.ceil((t+d)/u+v*.5),0,1023),g=Math.cos(i),_=Math.sin(i);for(let i=m;i<=h;i++)for(let l=f;l<=p;l++){let d=(l+.5-v*.5)*u-e,f=(i+.5-v*.5)*u-t,p=d*g-f*_,m=d*_+f*g,h=Math.abs(p)-n*.5,y=Math.abs(m)-r*.5,b=s?(Math.sqrt((2*p/n)**2+(2*m/r)**2)-1)*Math.min(n,r)*.5:Math.sqrt(Math.max(0,h)**2+Math.max(0,y)**2)+Math.min(0,Math.max(h,y));if(b>=a)continue;let x=l+i*v,S=1-o*(1-c(-a*.33,a,b));this.data[x]=Math.max(39,Math.round(this.data[x]*S))}}wall(e){if(e.width>7||e.depth>7||e.height<.8)return;let t=Math.min(e.width,e.depth)>1.85,n=!e.round&&e.width>=5.4&&e.depth>=4.5,r=n?4.42:e.width,i=n?3.576:e.depth;this.stamp(e.x,e.z,r,i,e.yaw??0,n?.594:t?1.14:.63,t?.73:.65,e.round),this.stamp(e.x,e.z,r*1.23,i*1.23,e.yaw??0,t?2.23:1.26,n?.223:.275,!0)}},x=`
   float tone(vec3 col) {return dot(col,vec3(.30,.58,.12));}
   vec3 emboss(vec3 n, vec3 pos, float h) {
     vec3 sx=dFdx(pos),sy=dFdy(pos);
@@ -61,10 +61,49 @@ import{A as e,J as t,M as n,R as r,p as i,q as a,rt as o,z as s}from"./three-tb0
     localP=position;localN=normal;
   `),e.fragmentShader=x+`
 varying vec3 localP;varying vec3 localN;
-`+e.fragmentShader}function C(e=`plain`){let t=new s({vertexColors:!0,roughness:.85,side:2});return t.onBeforeCompile=t=>{S(t),e===`paper`&&(t.vertexShader=`attribute vec4 paper;
-`+d+t.vertexShader.replace(`#include <project_vertex>`,`#include <project_vertex>
-`+u),t.fragmentShader=d+t.fragmentShader),t.uniforms.timber={value:h.wood},t.uniforms.slate={value:h.slate},t.fragmentShader=`uniform sampler2D timber,slate;
-`+t.fragmentShader.replace(`#include <color_fragment>`,`
+`+e.fragmentShader}var C=`
+  vec2 lanternPixel=fwidth(vLantern);
+  if(vLantern.y>0.){
+    float facing=abs(dot(normal,normalize(vViewPosition)));
+    vec3 transmitted=c*mix(vec3(.43,.073,.16),vec3(.95,1.,1.),facing*facing);
+    float fibre=clamp(.56*chalk+.062*timberDetail,-.115,.115);
+
+    // Split bamboo hoops with a fine lit edge. Fade the fine work before
+    // the spacing falls below two pixels, leaving the broad colour wash.
+    float h=vLantern.y;
+    float spacing=14.*lanternPixel.y;
+    float phase=fract(h*14.+.5)-.5;
+    float rib=1.-smoothstep(.025,.103+spacing*.46,abs(phase));
+    float glint=1.-smoothstep(.01,.096+spacing*.4,abs(phase-.134));
+    float pleat=(.092*glint-.35*rib)*(1.-smoothstep(.16,.48,spacing));
+    transmitted*=1.+fibre+pleat;
+
+    // Concentric wave crests in dark ink and shell gold above the hem.
+    float arc=length(vec2(.92*vLantern.x,(h-.105)*8.));
+    float brush=min(abs(arc-.92),abs(arc-.59));
+    float hem=abs(min(h,1.-h)-.105);
+    float stroke=min(h>.105?brush:1.,hem*8.);
+    float detail=1.-smoothstep(.13,.34,max(lanternPixel.x,8.*lanternPixel.y));
+    float ink=(1.-smoothstep(.065,.16,stroke))*detail;
+    float gold=(1.-smoothstep(.018,.081,stroke))*detail;
+    transmitted=mix(transmitted,vec3(.14,.009,.017),.73*ink);
+    transmitted=mix(transmitted,vec3(.96,.468,.104),.91*gold);
+
+    // Bypass the timber's colour-keyed emission and the bridge light pool
+    // on the paper itself. Keep a little incident light on the outer skin.
+    lamp=0.;
+    paperLight=transmitted;
+    diffuseColor.rgb=c*.095;
+    roughnessFactor=.94;
+    smallRelief=fibre*.00073;
+  }
+`;function w(t=`plain`,n=!1){let r=new e({vertexColors:!0,roughness:.85,side:2});return r.onBeforeCompile=e=>{if(S(e),t===`paper`&&(e.vertexShader=`attribute vec4 paper;
+`+d+e.vertexShader.replace(`#include <project_vertex>`,`#include <project_vertex>
+`+u),e.fragmentShader=d+e.fragmentShader),n){let t=`varying vec2 vLantern;
+`;e.vertexShader=`attribute vec2 lantern;
+`+t+e.vertexShader.replace(`#include <begin_vertex>`,`#include <begin_vertex>
+ vLantern=lantern;`),e.fragmentShader=t+e.fragmentShader}e.uniforms.timber={value:h.wood},e.uniforms.slate={value:h.slate},e.fragmentShader=`uniform sampler2D timber,slate;
+`+e.fragmentShader.replace(`#include <color_fragment>`,`
         #include <color_fragment>
         vec3 c=diffuseColor.rgb;
         vec3 axis=abs(localN);
@@ -80,7 +119,7 @@ varying vec3 localP;varying vec3 localN;
         diffuseColor.rgb*=1.+trim;
         diffuseColor.rgb*=.6+.4*smoothstep(-.03,.69,localP.y+chalk*.51);
         float smallRelief=trim*.0054;
-        ${e===`paper`?f:e===`bridge`?`
+        ${t===`paper`?f:t===`bridge`?`
           // The lanterns are paired at the ends of the bridge. Sample one
           // light pool in its nearest quadrant and shade the rail bases.
           vec3 lampOffset=abs(localP)-vec3(2.692,2.19,6.84);
@@ -94,6 +133,7 @@ varying vec3 localP;varying vec3 localN;
         `:`vec3 paperLight=vec3(0.);`}
       `).replace(`#include <normal_fragment_maps>`,`
         #include <normal_fragment_maps>
+        ${n?C:``}
         normal=emboss(normal,-vViewPosition,smallRelief);
       `).replace(`#include <roughnessmap_fragment>`,`
         #include <roughnessmap_fragment>
@@ -101,7 +141,7 @@ varying vec3 localP;varying vec3 localN;
       `).replace(`#include <emissivemap_fragment>`,`
         #include <emissivemap_fragment>
         totalEmissiveRadiance+=vec3(.45,.23,.061)*lamp+paperLight;
-      `)},t.customProgramCacheKey=()=>`village-grain-`+e,t}function w(e){let t=new r({vertexColors:!0}),n=e===`bark`;return t.onBeforeCompile=t=>{S(t),t.uniforms.atlas={value:h[n?`bark`:`slate`]},t.fragmentShader=`uniform sampler2D atlas;
+      `)},r.customProgramCacheKey=()=>`village-grain-`+t+(n?`-lantern`:``),r}function T(e){let t=new s({vertexColors:!0}),n=e===`bark`;return t.onBeforeCompile=t=>{S(t),t.uniforms.atlas={value:h[n?`bark`:`slate`]},t.fragmentShader=`uniform sampler2D atlas;
 `+t.fragmentShader.replace(`#include <color_fragment>`,`
         #include <color_fragment>
         vec3 weights=abs(normalize(localN));
@@ -120,4 +160,4 @@ varying vec3 localP;varying vec3 localN;
       `).replace(`#include <normal_fragment_maps>`,`
         #include <normal_fragment_maps>
         normal=emboss(normal,-vViewPosition,surface*${n?`.053`:`.087`});
-      `)},t.customProgramCacheKey=()=>`natural-`+e,t}export{x as a,h as i,_ as n,C as o,w as r,b as t};
+      `)},t.customProgramCacheKey=()=>`natural-`+e,t}export{x as a,h as i,_ as n,w as o,T as r,b as t};
