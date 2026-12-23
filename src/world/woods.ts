@@ -9,6 +9,7 @@ import type { Land, Wall } from './valley.ts'
 
 import { BlossomFall } from './petalDrift.ts'
 import { Sprays } from './leaves.ts'
+import { bough, broadleafTrunk } from './limbs.ts'
 
 export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder,quality:()=>number,shade:CanopyShade) {
   const root = new T.Group(),r=random(land.seed+444)
@@ -27,7 +28,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     if(flowering)blossom.under(x,z,h)
     const bends=r(-.45,.45)
     const trunk:Point[]=[
-      [x,y-.32,z],[x-.14*lean,y+.129*h,z+bends*.14],
+      [x,y,z],[x-.14*lean,y+.129*h,z+bends*.14],
       [x-.07*lean+bends*.32,y+.22*h,z+bends],
       [x+.21*lean,y+.328*h,z+bends*.72],
       [x+.24*lean-bends*.44,y+.435*h,z-bends*.38],
@@ -36,23 +37,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
     // Keep the trunk and primary forks visible right out to the horizon.
     // Root hairs and little twigs become subpixel details behind the leaves.
     const far:number[]=[]
-    const start=branches.indices.length
-    for(let i=0;i<trunk.length-1;i++){
-      const scale=i===0?1.57:1.16-i*.111
-      const end=width*(1.16-(i+1)*.111)
-      branches.beam(trunk[i],trunk[i+1],width*scale,tint(bark,.73+i*.037),end,10)
-      branches.oval(trunk[i+1],[end*1.04,end,end*1.04],tint(bark,.83),undefined,6)
-    }
-    for(let i=start;i<branches.indices.length;i++)far.push(branches.indices[i])
-    for(let i=0;i<8;i++){
-      const a=i/8*TAU+r(-.12,.12)
-      const dx=Math.cos(a)*width,dz=Math.sin(a)*width
-      const len=r(2.09,4.56)
-      const toe:Point=[x+dx*len,land.ground(x+dx*len,z+dz*len)-.07,z+dz*len]
-      const heel:Point=[x+dx*1.18,y+width*.749,z+dz*1.18]
-      branches.beam(toe,heel,width*.044,tint(bark,.79),width*.69,6)
-      branches.beam(heel,[x-lean*.063,y+width*r(1.84,3.01),z+bends*.085],width*.697,bark,width*.435)
-    }
+    broadleafTrunk(branches,far,trunk,width,bark,land.ground,r)
     const weight=Math.sign(lean)*r(.56,1.2)
     const center=r(.02,.23)
     for(let i=0;i<9;i++){
@@ -66,10 +51,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       const w=width*r(.32,.61)*(1-i*.024)
       const arm:Point=[mix(fork[0],tx,.336)+weight*.14,mix(fork[1],ty,.42),mix(fork[2],tz,.267)]
       const end:Point=[mix(fork[0],tx,.72),mix(fork[1],ty,.65),mix(fork[2],tz,.731)]
-      const from=branches.indices.length
-      branches.beam(fork,arm,w*1.13,tint(bark,.89),w*.82,7)
-      branches.beam(arm,end,w*.856,tint(bark,.897),w*.52,7)
-      for(let n=from;n<branches.indices.length;n++)far.push(branches.indices[n])
+      bough(branches,far,fork,arm,end,w,bark)
       for(let k=0;k<4;k++){
         const ray=a+(k-1.6)*1.17
         const off=k===0?0:r(.072,.181)*h
