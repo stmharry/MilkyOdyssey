@@ -173,103 +173,147 @@ export function beanArt():Actor {
 export function tricksterArt():Actor {
   const r=new Rig('trickster',.344)
   const plum=0x532449, berry=0x983c5f, lime=0xc4fb4a, mint=0x79e79e
-  const caramel=0xe86e21, butter=0xffeb87
-  r.feet(.219,.286,caramel,plum,.105,.04)
   const body=r.bind!(0,0)[0]
+  // The two soles are patches of the same underside. Peel up just one
+  // edge to shuffle, keeping the centre and the opposite patch planted.
+  const base=r.joint('base',[0,0,0],r.body.parent!)
+  const sole=r.bind!(0,0)[0]
+  const feet=sides.map(s=>{
+    const foot=r.joint('boot.'+s,[s*.28,0,0],base)
+    r.motion(({step,run})=>{
+      const lift=max(0,s*sin(step))*run
+      foot.position.set(s*.28,.043*lift,-s*.056*run*cos(step))
+    })
+    return r.bind!(0,0)[0]
+  })
   const curl=r.joint('swirl',[-.062,1.35,0])
   const tip=r.bind!(0,0)[0]
-  r.bind=y=>[body,tip,smooth(1.29,1.65,y)]
-  const skin=r.positions.length, glaze=wash(caramel,butter,.14,1.4)
-  const profile=[
-    [.091,.002,0,0],[.097,.42,0,0],[.146,.591,0,0],[.245,.69,0,0],
-    [.385,.731,0,0],[.56,.698,.013,0],[.79,.613,.02,.009],
-    [.988,.553,0,.021],[1.109,.532,-.011,.029],[1.219,.507,-.019,.026],
-    [1.345,.433,-.044,.01],[1.462,.325,-.096,-.023],[1.57,.229,-.151,-.041],
-    [1.67,.148,-.147,-.007],[1.756,.091,-.056,.058],[1.825,.044,.023,.06],[1.906,.002,.007,.031],
-  ]
-  function furrow(y:number,a:number) {
-    const phase=TAU*(y-.826-.076*smooth(1.06,1.39,y))/.521-a
-    const cut=smooth(.46,1,cos(phase))
-    return cut*smooth(.114,.284,y)*smooth(1.661,1.303,y)
+  const skin=r.positions.length, glaze=wash(0xe97c12,0xffdf66,.06,1.34)
+  const sections=coilSections()
+  let lateral=0, fold=0
+  r.bind=y=>{
+    if(y<.046){
+      const peel=smooth(.03,.36,abs(lateral))*smooth(.046,.017,y)
+      return [feet[lateral<0?0:1],sole,1-peel]
+    }
+    return y<.64?[body,sole,smooth(.64,.046,y)]:[body,tip,smooth(1.31,1.7,y)]
   }
-  r.rings(80,36,(v,_,a)=>{
-    const j=v*(profile.length-1), i=Math.min(profile.length-2,Math.floor(j)), f=j-i
-    const [y,outer,x,z]=profile[i].map((q,k)=>mix(q,profile[i+1][k],f))
-    const groove=furrow(y,a)
-    const radius=outer*(1-.185*groove)
-    return [x+radius*sin(a),y+.022*groove,z+.892*radius*cos(a)]
-  },(x,y,_,__,u)=>glaze(x,y).multiplyScalar(1-.42*furrow(y,TAU*u)))
+  r.rings(sections.length-1,40,(v,_,a)=>{
+    const [y,outer,x,z]=sections[Math.round(v*(sections.length-1))]
+    // Draw samples into the crease as it climbs. Let the whole turn
+    // round out on either side and dissolve before the narrow hook.
+    const phase=TAU*(y-.839-.081*smooth(1.04,1.43,y))/.537-a
+    const depth=smooth(.136,.369,y)*smooth(1.627,1.299,y)
+    fold=depth*(.5+.5*cos(phase))**3
+    const radius=outer*(1-.282*fold)
+    lateral=x+radius*sin(a)
+    return [lateral,y-.023*depth*sin(phase),z+.892*radius*cos(a)]
+  },(x,y)=>glaze(x,y).multiplyScalar(1-.55*fold))
   r.coat(skin,'shell')
   let snap=0
   r.motion(({t,step,run,action,charge,air,climb})=>{
-    snap=action*(1-.36*charge)
-    // The broad sole resists the kick. The upper coil leans away from the
-    // trap, while the curl whips back towards the spring.
-    r.body.position.x=.027*run*sin(step)-.047*snap
-    r.body.position.y=max(.327,r.body.position.y+.096*charge-.088*run*sin(step)**2)+.018*snap
+    snap=smooth(.12,.88,action)*(1-.36*charge)
+    // Cinch the middle on the push. On release the bottom stays put,
+    // the face recoils to one side and the tip flicks the other way.
+    const push=run*sin(step)
+    r.body.position.x=.068*push-.072*snap
+    r.body.position.y+=.042*charge-.175*run*sin(step)**2+.048*snap
     if(climb===undefined){
-      r.body.rotation.x=.82*r.body.rotation.x-.107*run-.161*charge-.093*action
-      r.body.rotation.z=.015*sin(t*2)+.033*run*sin(step)-.064*charge+.119*snap
+      r.body.rotation.x=.72*r.body.rotation.x-.082*run-.104*charge-.064*action
+      r.body.rotation.z=.018*sin(t*1.8)+.057*push-.077*charge+.144*snap
     }
-    curl.rotation.set(.13*run*sin(step-.84)+.29*charge-.21*snap,0,
-      .133*sin(t*3)+.22*run*cos(step-.8)-.59*snap+.21*charge+.16*air)
+    base.rotation.y=.53*r.body.rotation.y+.142*run*cos(step-.62)
+    curl.rotation.set(.16*run*sin(step-.84)+.31*charge-.17*snap,
+      -.25*run*sin(step-.6)-.32*charge+.42*snap,
+      .079*sin(t*2.1)+.23*run*cos(step-.8)-.64*snap+.25*charge+.16*air)
   })
+
+  // A pair of low, straight lids. No catchlights. The little sideways
+  // check comes and goes long before the next slow blink.
   for(const s of sides){
-    const {lid,brow,rest,gaze}=eye(r,s,[s*.202-.012,1.113,.47],.11,mint,-.127,.39)
-    r.motion(({t,talk,charge})=>{
-      const tease=.5+.5*sin(2.3*t)
-      const up=.149+.023*s*tease+.032*snap-.021*charge
-      brow.position.set(rest.x,rest.y+up,rest.z-.06-.008*s-.64*(up-.149))
-      brow.rotation.set(-.43,s*.43,s*(.034+.174*s*tease+.331*charge-.302*snap),'YXZ')
-      lid.rotation.z=s*(.029+.166*charge-.091*snap)
-      lid.scale.y*=.94+.24*snap-.24*charge+.13*talk-.064*s*tease
-      gaze.position.set(.016*tease-.018*snap,-.012*charge+.011*snap,0)
+    const x=s*.157-.02, y=1.166, z=.481, start=r.positions.length
+    const lid=r.joint('blink.'+s,[x,y,z])
+    lid.rotation.set(-.23,s*.294,0,'YXZ')
+    const gaze=r.joint('gaze.'+s,[x,y,z],lid)
+    r.rings(8,16,(v,_,a)=>{
+      const w=sin(v*PI)
+      return [x+.066*w*sin(a),y+.068*w*cos(a),z+.025*cos(v*PI)]
+    },(_,py)=>py<y-.037?0x487644:ink)
+    const brow=r.joint('brow.'+s,[x,y,z])
+    r.rings(8,6,(v,_,a)=>{
+      const k=2*v-1,w=.014-.011*k*k
+      return [x+.091*k,y+.006*k*k-w*sin(a),z-.009*k*k+w*cos(a)]
+    },ink)
+    r.coat(start,'ink')
+    const rest=brow.position.clone()
+    r.motion(({t,charge,glance})=>{
+      const blink=1-smooth(.043,.181,abs(t%4.67-3.19))
+      const check=smooth(.84,.94,sin(2.21*t))*(1-snap)
+      const open=(.54-.31*charge+.51*snap)*(1-.94*blink)
+      lid.scale.y=open
+      lid.scale.z=.65+.35*open
+      gaze.position.x=.014*check+.01*glance-.008*snap
+      const lift=.049*open+.026*snap
+      brow.position.set(rest.x,rest.y+lift,rest.z+.018-.25*lift)
+      brow.rotation.set(-.24,s*.29,.024+s*(.097*charge-.11*snap),'YXZ')
     })
   }
-  const grin=r.joint('mouth',[0,.967,.518])
-  r.oval([0,.967,.518],[.108,.036,.026],plum,[0,0,.151])
-  r.oval([-.016,.952,.535],[.056,.018,.013],0xff8471)
-  r.at(r.body)
-  r.pillar([.064,.958,.539],.005,.032,.074,ivory,7,[0,0,.135])
+  const grin=r.joint('mouth',[-.018,1.051,.523])
+  const mouth=r.bind!(0,0)[0], lip=r.positions.length
+  let lower=0
+  r.bind=()=>[body,mouth,lower]
+  r.rings(14,8,(v,_,a)=>{
+    const k=2*v-1, w=.014-.009*k*k
+    lower=(.5+.5*sin(a))*(1-k**4)
+    return [-.018+.102*k,1.051+.028*k*k+.005*k-w*sin(a),.523-.021*k*k+w*cos(a)]
+  },ink)
+  r.coat(lip,'ink')
+  const restY=grin.position.y
   r.motion(({talk,charge})=>{
-    grin.scale.set(1+.21*charge-.39*snap,.71+talk+1.19*snap,1)
-    grin.rotation.z=.114*charge-.14*snap
+    const drop=.067*talk+.037*snap
+    grin.position.y=restY-drop
+    grin.position.z=.523+.23*drop
+    grin.scale.x=1+.19*charge-.54*snap
   })
 
   // The refill pouch sits low on the trailing side of the bottom coil.
   const pouch=r.positions.length
-  r.oval([.278,.423,-.527],[.191,.178,.096],plum,[0,-.4,.23],16)
-  r.oval([.301,.428,-.599],[.147,.138,.041],berry,[0,-.4,.23],16)
-  r.lathe([[.335,.004,.004,-.64,.31],[.393,.068,.034,-.641,.316],
-    [.447,.053,.028,-.64,.32],[.531,.002,.002,-.636,.34]],lime,12)
+  r.bind=y=>[body,sole,smooth(.64,.046,y)]
+  r.oval([.278,.423,-.583],[.191,.178,.096],plum,[0,-.4,.23],16)
+  r.oval([.301,.428,-.651],[.147,.138,.041],berry,[0,-.4,.23],16)
+  r.lathe([[.335,.004,.004,-.692,.31],[.393,.068,.034,-.693,.316],
+    [.447,.053,.028,-.692,.32],[.531,.002,.002,-.688,.34]],lime,12)
   r.coat(pouch,'leather')
   r.prop(pouch)
   for(const s of sides){
-    const hand=r.arm(s,[s*.539,.719,.039],[s*.639,.371,.268],.102,berry,plum)
-    r.oval([s*.601,.399,.348],[.052,.072,.054],plum)
+    const shoulder:Point=s<0?[-.596,.819,.019]:[.658,.752,.019]
+    const sleeve=r.positions.length
+    const hand=r.arm(s,shoulder,[s*.813,.354,.214],.079,berry,plum)
+    r.oval([s*.788,.371,.27],[.042,.056,.044],plum)
+    r.coat(sleeve,'leather')
     const elbow=hand.parent!,arm=elbow.parent!
     r.motion(({run,step,charge,action,talk,glide,air})=>{
       const strike=s>0?1:.48
-      arm.rotation.x=.028+s*.31*run*cos(step)-.19*charge-.93*strike*action-.27*talk
-      arm.rotation.z=s*(.077+.27*air+.53*glide+.17*charge+.19*action)
+      arm.rotation.x=.028+s*.38*run*cos(step-.42)-.14*charge-1.17*strike*snap-.27*talk
+      arm.rotation.z=s*(.04+.27*air+.53*glide+.17*charge+.32*snap)
       elbow.rotation.x=-.136*run-.21*charge-.24*talk
       hand.rotation.x=-arm.rotation.x-elbow.rotation.x-.23*action
       hand.rotation.z=s*(-.124+.21*charge-.36*snap)
     })
     if(s<0)continue
     const trap=r.positions.length
-    r.oval([.672,.376,.396],[.19,.086,.166],plum,undefined,16)
-    r.oval([.672,.433,.396],[.16,.034,.148],lime)
-    const jaw=r.joint('snap',[.672,.462,.26],hand)
-    r.oval([.672,.491,.396],[.183,.072,.163],berry,undefined,16)
-    r.oval([.672,.537,.396],[.102,.047,.093],lime)
-    for(const side of sides)r.pillar([.672+side*.079,.442,.503],.006,.037,.087,ivory,6)
+    r.oval([.824,.376,.396],[.19,.086,.166],plum,undefined,16)
+    r.oval([.824,.433,.396],[.16,.034,.148],lime)
+    const jaw=r.joint('snap',[.824,.462,.26],hand)
+    r.oval([.824,.491,.396],[.183,.072,.163],berry,undefined,16)
+    r.oval([.824,.537,.396],[.102,.047,.093],lime)
+    for(const side of sides)r.pillar([.824+side*.079,.442,.503],.006,.037,.087,ivory,6)
     r.coat(trap,'enamel')
     const fumes=r.positions.length
-    const vapor=r.joint('fumes',[.672,.574,.396],jaw)
+    const vapor=r.joint('fumes',[.824,.574,.396],jaw)
     for(let i=0;i<3;i++){
       const size=.055-i*.011
-      r.oval([.705+.046*sin(4*i),.654+i*.106,.39-.027*i],[size,size,size],i===1?mint:lime,undefined,10)
+      r.oval([.851+.046*sin(4*i),.654+i*.106,.39-.027*i],[size,size,size],i===1?mint:lime,undefined,10)
     }
     r.coat(fumes,'glass')
     r.prop(trap)
@@ -280,6 +324,27 @@ export function tricksterArt():Actor {
     })
   }
   return r.finish(.48)
+}
+
+function coilSections() {
+  // Cubic B-spline controls: height, radius, lateral and forward offset.
+  // The last few sections sweep back across the centre before tapering.
+  const profile=[
+    [.006,-.43,0,0],[.006,0,0,0],[.006,.43,0,0],[.018,.626,0,0],
+    [.117,.778,0,0],[.254,.811,.009,0],[.415,.804,.024,-.019],
+    [.565,.723,.036,-.027],[.711,.676,.021,-.007],[.86,.652,-.006,.021],
+    [.994,.566,-.018,.032],[1.129,.541,-.018,.031],[1.256,.518,-.027,.019],
+    [1.391,.423,-.081,-.016],[1.513,.32,-.171,-.073],[1.61,.222,-.192,-.092],
+    [1.702,.152,-.085,-.047],[1.79,.103,.069,.053],[1.878,.052,.127,.106],
+    [1.953,0,.088,.087],[2.028,-.052,.049,.068],
+  ]
+  // Extrapolate one control at each end so both poles close at radius zero.
+  const spans=profile.length-3
+  return Array.from({length:4*spans+1},(_,row)=>{
+    const i=Math.min(spans-1,Math.floor(row/4)), f=row/4-i
+    return profile[i].map((p,k)=>((1-f)**3*p+(4-6*f*f+3*f**3)*profile[i+1][k]
+      +(1+3*f+3*f*f-3*f**3)*profile[i+2][k]+f**3*profile[i+3][k])/6)
+  })
 }
 
 /** Milk skin lifted at one point, turned back at the face and folded
