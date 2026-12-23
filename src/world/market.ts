@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
 import { mix, random } from '../engine/math.ts'
@@ -98,7 +99,7 @@ function chimneys(land:Land,clock:Clock) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('puff',new T.Float32BufferAttribute(puffs,3));geo.setIndex(idx)
   geo.computeBoundingSphere();geo.boundingSphere!.radius+=8
-  const mat=new T.ShaderMaterial({
+  const mat=new ScenicMaterial({
     uniforms:{wind:clock,cloud:{value:noiseAtlas()}},transparent:true,depthWrite:false,
     vertexShader:`
     uniform float wind;

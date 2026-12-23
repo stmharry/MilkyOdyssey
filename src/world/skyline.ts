@@ -1,6 +1,9 @@
+import { ScenicMaterial } from '../engine/lens.ts'
+import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { fbm, mix, noise, random, smooth, TAU } from '../engine/math.ts'
 import { MeshBuilder } from '../art/mesh.ts'
+import { pigment } from './pigment.ts'
 
 export const sunward=new T.Vector3(.498,.286,-.938).normalize()
 const {sin,cos,pow,abs}=Math
@@ -24,8 +27,8 @@ function crown(a:number) {
   return top+.048*fbm(x,z,5)+.016*fbm(4*x,4*z,4)
 }
 export function ranges(seed:number,map:T.Texture) {
-  const stone=new T.ShaderMaterial({
-    uniforms:{atlas:{value:map},sunward:{value:sunward},clock:{value:0}},
+  const stone=new ScenicMaterial({
+    uniforms:{atlas:{value:map},granite:{value:pigment.slate},sunward:{value:sunward},clock:{value:0}},
     vertexShader:`
       varying vec3 p,face,env;
       attribute vec3 color;
@@ -37,7 +40,7 @@ export function ranges(seed:number,map:T.Texture) {
     fragmentShader:`
       varying vec3 p,face,env;
       uniform vec3 sunward;
-      uniform sampler2D atlas;
+      uniform sampler2D atlas,granite;
       uniform float clock;
       void main(){
         vec3 d=normalize(p-cameraPosition);
@@ -45,20 +48,22 @@ export function ranges(seed:number,map:T.Texture) {
         vec2 st=vec2(p.x+p.z*.36,p.z*.4+p.y*.71-p.x*.17);
         vec4 geo=texture2D(atlas,st*.018);
         vec4 veins=texture2D(atlas,st*vec2(.076,.021)+.036*geo.r);
+        vec2 cliff=vec2(p.x+.73*p.z,p.y-.31*p.x+.2*p.z);
+        float seam=texture2D(granite,cliff*vec2(.053,.023)+.046*geo.r).g-.432;
         float warmth=max(0.,dot(d,sunward));
         float afternoon=pow(warmth,10.);
-        float sun=dot(normal,sunward)+.42*(veins.r-.5)+.36*(geo.b-.5);
+        float sun=dot(normal,sunward)+.42*(veins.r-.5)+.36*(geo.b-.5)+.738*seam;
         float lit=smoothstep(-.05,.31,sun)*(.64+.36*max(0.,sun));
         float level=env.x+env.y*.027+.05*(geo.r-.5)+.043*(veins.g-.5)+.061*normal.y;
-        float ice=smoothstep(.245,.269,level)*smoothstep(.07,.36,normal.y+(veins.b-.5)*.6);
+        float ice=smoothstep(.237,.263,level+seam*.085)*smoothstep(.046,.36,normal.y+(veins.b-.5)*.6+seam*.964);
         vec3 dark=mix(vec3(.084,.231,.284),vec3(.197,.292,.381),env.z);
         vec3 glow=mix(vec3(.346,.475,.391),vec3(.712,.592,.463),env.z);
         vec3 rock=mix(dark,glow,lit);
-        rock*=.837+.25*veins.r+.18*(geo.r-.5)+.142*(geo.b-.5);
+        rock*=clamp(.837+.25*veins.r+.18*(geo.r-.5)+.142*(geo.b-.5)+1.538*seam,.42,1.56);
         vec3 snow=mix(vec3(.566,.716,.802),vec3(1.,.931,.784),lit);
         rock=mix(rock,snow,ice);
         float alt=smoothstep(4.,mix(28.,73.,env.z),p.y);
-        float aerial=mix(.322,.47,env.z)+.31*(1.-alt)-.144*ice;
+        float aerial=mix(.302,.426,env.z)+.346*(1.-alt)-.168*ice;
         vec3 haze=mix(vec3(.519,.741,.808),vec3(1.,.833,.632),afternoon*.86);
         vec4 plume=texture2D(atlas,(p.xz+vec2(p.y*2.+clock*.67,p.y*2.1))*.0027);
         float veil=(1.-smoothstep(0.,13.,abs(p.y-(8.+18.*env.z)-plume.g*11.)))*smoothstep(.28,.72,plume.r);
@@ -103,7 +108,7 @@ export function ranges(seed:number,map:T.Texture) {
       }
     }
   }
-  const model=mesh.mesh(stone,false)
+  const model=clipPatches(mesh.mesh(stone,false),31)
   model.name='Distant ranges';model.renderOrder=2
   return {model,clock:stone.uniforms.clock}
 }
@@ -126,7 +131,7 @@ export function mists(seed:number,table:T.Texture){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
-  const mat=new T.ShaderMaterial({
+  const mat=new ScenicMaterial({
     uniforms:{atlas:{value:table},clock:{value:0}},
     vertexShader:`
       attribute vec3 color;

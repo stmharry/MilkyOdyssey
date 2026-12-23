@@ -59,6 +59,7 @@ export class Shell {
   mode:'title'|'playing'|'paused'|'scene'='title'
   page=''
   private toastId=0
+  private reveal=1
   constructor(readonly dom:HTMLElement,readonly handle:(id:string)=>void){
     dom.addEventListener('click',e=>{
       const btn=(e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]')
@@ -69,6 +70,12 @@ export class Shell {
   }
   syncVolume(sound:boolean) {
     this.dom.querySelector('[data-do=sound]')!.innerHTML=icon(sound?'sound':'muted')
+  }
+  arrive(phase:number) {
+    if(this.reveal===phase)return
+    this.reveal=phase
+    if(phase>=1)el('hud').style.removeProperty('--dawn')
+    else el('hud').style.setProperty('--dawn',phase.toFixed(3))
   }
   screen(mode:Shell['mode'],input:Input) {
     this.mode=mode;this.page=''

@@ -1,3 +1,4 @@
+import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface, type GroundContacts } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
@@ -21,6 +22,10 @@ function blades() {
     blade.indices.push(n-5,n-4,n-3,n-3,n-4,n-2,n-3,n-2,n-1)
   }
   const geo=blade.geometry()
+  // Distant blades share the same root edges and tips. The curved midrib can
+  // be dropped once it is smaller than a pixel. Keep both ranges in one buffer.
+  for(let i=0;i<25;i+=5)blade.indices.push(i,i+1,i+4)
+  geo.setIndex(blade.indices)
   for(let i=0;i<geo.attributes.normal.count;i++)geo.attributes.normal.setXYZ(i,0,1,0)
   return geo
 }
@@ -101,7 +106,7 @@ export class Meadow {
   root=new T.Group()
   time={value:0}
   hero={value:new T.Vector3()}
-  tiles:{origin:T.Vector3;grass:T.Mesh<T.InstancedBufferGeometry>;count:number;detail?:T.Mesh}[]=[]
+  tiles:{origin:T.Vector3;grass:T.Mesh<T.InstancedBufferGeometry>;count:number;detail?:T.Mesh;far:boolean}[]=[]
   constructor(land:Land,c:Climate) {
     const r=random(land.seed*196)
     const blade=blades(),mat=vergeMaterial(this.time,this.hero)
@@ -140,21 +145,29 @@ export class Meadow {
       geo.setAttribute('root',new T.InstancedBufferAttribute(new Float32Array(roots),4))
       geo.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(colors),4))
       const origin=new T.Vector3(ox,land.ground(ox,oz),oz)
-      geo.boundingSphere=new T.Sphere(origin,12)
+      const bounds=new T.Box3(),point=new T.Vector3()
+      for(let i=0;i<roots.length;i+=4)bounds.expandByPoint(point.fromArray(roots,i))
+      geo.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
+      geo.boundingSphere.radius+=1.08
+      geo.setDrawRange(0,45)
       const grass=new T.Mesh(geo,mat)
       grass.receiveShadow=true
       this.root.add(grass)
       const detail=builder.positions.length?builder.mesh(detailMat,false):undefined
       if(detail){detail.receiveShadow=true;this.root.add(detail)}
-      this.tiles.push({origin,grass,count:roots.length/4,detail})
+      this.tiles.push({origin,grass,count:roots.length/4,detail,far:false})
     }
     blade.dispose()
   }
-  update(t:number,player:T.Vector3,quality:number) {
+  update(t:number,player:T.Vector3,quality:number,eye:T.Vector3) {
     this.time.value=t; this.hero.value.copy(player)
     for(const tile of this.tiles) {
       const d=tile.origin.distanceTo(player)
       const factor=1-smooth(7+quality*3,19+quality*5,d)
+      const limit=12+quality*3.15+(tile.far?-.86:.86)
+      tile.far=tile.origin.distanceToSquared(eye)>limit*limit
+      if(tile.far)tile.grass.geometry.setDrawRange(45,15)
+      else tile.grass.geometry.setDrawRange(0,45)
       tile.grass.visible=factor>.02
       tile.grass.geometry.instanceCount=Math.round(factor*tile.count*(.42+quality*.28))
       if(tile.detail)tile.detail.visible=d<24+quality*6
@@ -200,7 +213,7 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
   }
   const small=gravel.mesh(mat,false)
   small.name='Bank gravel';small.receiveShadow=true
-  root.add(small)
+  root.add(clipPatches(small,8))
   for(let j=0;j<138;j++){
     const x=r(-48,48),z=r(-48,48),y=land.ground(x,z)
     if(land.clear(x,z,2.22)||y<land.water+.56||Math.hypot(x,z)>land.limit+1)continue
@@ -212,6 +225,6 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
   }
   const large=builder.mesh(mat)
   large.name='Valley boulders'
-  root.add(large)
+  root.add(clipPatches(large,9))
   return root
 }

@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { random, TAU } from '../engine/math.ts'
 
@@ -11,7 +12,7 @@ export class Breeze {
     const points=new T.BufferGeometry(),p:number[]=[]
     for(let i=0;i<276;i++)p.push(r(-17,17),r(-5,9),r(-17,17))
     points.setAttribute('position',new T.Float32BufferAttribute(p,3))
-    const dust=new T.Points(points,new T.ShaderMaterial({
+    const dust=new T.Points(points,new ScenicMaterial({
       uniforms:{uTime:this.time},
       transparent:true,depthWrite:false,
       vertexShader:`uniform float uTime;

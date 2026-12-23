@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
 import { mix, random, TAU } from '../engine/math.ts'
@@ -75,7 +76,7 @@ export function cascade(clock:Clock,mirror:MeshBuilder){
   sheet(-52.47,-7.97,3.99,6.225,-.258,4.725,.137)
   sheet(-52.26,-4.87,2.39,6.313,-.318,4.1,3.217)
   sheet(-51.911,-10.13,1.41,5.94,-.21,3.47,4.29)
-  const mat=new T.ShaderMaterial({
+  const mat=new ScenicMaterial({
     uniforms:{atlas:{value:noiseAtlas()},clock},
     side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:false,
     vertexShader:`
@@ -138,7 +139,7 @@ function spray(clock:Clock) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('motion',new T.Float32BufferAttribute(params,3));geo.setIndex(indices)
   geo.computeBoundingSphere();geo.boundingSphere!.radius+=4
-  const mat=new T.ShaderMaterial({
+  const mat=new ScenicMaterial({
     uniforms:{atlas:{value:noiseAtlas()},clock},transparent:true,depthWrite:false,
     vertexShader:`
       uniform float clock;

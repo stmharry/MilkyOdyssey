@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { noiseAtlas, rgb, type Climate } from './sky.ts'
 import { sunward } from './skyline.ts'
@@ -34,7 +35,7 @@ export class Wake {
  * shoreline foam. The far bank is projected separately from the sky so
  * surface roughness can break up its reflection without bending the shore. */
 export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts,wake:Wake) {
-  const material=new T.ShaderMaterial({
+  const material=new ScenicMaterial({
     uniforms:{
       table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,
       milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},

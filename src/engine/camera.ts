@@ -23,15 +23,16 @@ export class Chase {
   private clearance=0
   private sightlines=new Map<T.Object3D,{height:number,radius:number}>()
   constructor(readonly view:T.PerspectiveCamera){}
+  get opening(){return this.blend}
   cover(pos:T.Vector3,t:number) {
     const portrait=this.view.aspect<1.05
     this.view.fov=portrait?56:45.5
     this.view.updateProjectionMatrix()
-    const d=(portrait?4.93:4.99)+Math.sin(t*.19)*.049
-    const offset=portrait ? -.11 : Math.min(2.84,this.view.aspect*1.082)
-    const yaw=(portrait?.04:-.183)+.011*Math.sin(t*.161)
-    this.view.position.set(pos.x-offset+Math.sin(yaw)*d,pos.y+(portrait?1.61:1.41),pos.z+Math.cos(yaw)*d)
-    this.view.lookAt(pos.x-offset,pos.y+(portrait?1.78:1.202),pos.z)
+    const d=(portrait?6.32:4.99)+Math.sin(t*.19)*.049
+    const offset=portrait ? -.043 : Math.min(2.84,this.view.aspect*1.082)
+    const yaw=(portrait?-.21:-.183)+.011*Math.sin(t*.161)
+    this.view.position.set(pos.x-offset+Math.sin(yaw)*d,pos.y+(portrait?1.39:1.41),pos.z+Math.cos(yaw)*d)
+    this.view.lookAt(pos.x-offset,pos.y+(portrait?1.579:1.202),pos.z)
     this.initialized=false
   }
   /** The opening pullback is interrupted immediately by orbit and never

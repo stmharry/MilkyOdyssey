@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 煙起白河 · v0.3.2
+## 風過山巔 · v0.3.3
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，再敲響村鐘。
 
@@ -36,9 +36,9 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run build` checks types, builds the site and records the asset manifest and byte budget.
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
-Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes.
+Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input.
 
-For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
+For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
 
 Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
 

@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { random, TAU } from '../engine/math.ts'
 import type { Land } from './valley.ts'
@@ -35,7 +36,7 @@ export class BlossomFall {
     geo.setAttribute('petal',new T.InstancedBufferAttribute(new Float32Array(this.form),4))
     geo.instanceCount=this.centers.length/3
     geo.boundingSphere=new T.Sphere(new T.Vector3(0,6,12),32)
-    const mat=new T.ShaderMaterial({
+    const mat=new ScenicMaterial({
       uniforms:{breeze:clock},side:T.DoubleSide,
       vertexShader:`
       uniform float breeze;

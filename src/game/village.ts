@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
 import { eggArt } from '../art/companions/egg.ts'
 import { sigmaArt } from '../art/companions/echoes.ts'
-import { cairn, chest, guardian, spire } from '../art/town.ts'
+import { cairn, chest, guardian } from '../art/town.ts'
+import { spire, ledge } from '../world/ridge.ts'
 import { dropShadow, MeshBuilder } from '../art/mesh.ts'
 import { distance, heading, turn, decay, type XZ } from '../engine/math.ts'
 import { el } from '../ui/shell.ts'
@@ -36,6 +37,7 @@ const regalia={river:{color:0x378586,name:'河',pitch:.76},leaf:{color:0x6f9147,
 export class Village {
   root=new T.Group()
   watcher=sigmaArt()
+  private highland:ReturnType<typeof spire>
   egg=eggArt()
   points:PointOfInterest[]=[]
   active?:PointOfInterest
@@ -51,11 +53,10 @@ export class Village {
   private sign=glow(0xffde74,2.6)
   constructor(private game:Adventure) {
     this.book=game.book;this.ground=game.world.land
-    const summit=spire()
-    const top=new T.Vector3(-3.7,2.2,-48.6)
-    summit.root.position.copy(top)
-    this.root.add(summit.root,this.watcher.root)
-    this.watcher.root.position.copy(top).add(new T.Vector3(.2,14.11,0))
+    this.highland=spire(game.world.meadow.time)
+    game.world.root.add(this.highland.root)
+    this.root.add(this.watcher.root)
+    this.watcher.root.position.copy(this.highland.root.position).add(new T.Vector3(.2,ledge,0))
     this.watcher.root.rotation.y=.19
     this.watcher.root.scale.setScalar(1.28)
     this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),1.08)
@@ -303,6 +304,7 @@ export class Village {
   animate(t:number,dt:number) {
     const g=this.game,player=g.motor.position
     const scene=g.director?.current
+    this.highland.detailed.visible=g.display.camera.position.distanceToSquared(this.watcher.root.position)<24*24
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible)return
     this.watcher.animate(dt,{stance:'proud',look:.22})

@@ -21,24 +21,28 @@ await withGame(async page=>{
       const g=game,d=g.display,p=g.motor.position
       const rows=[]
       const dt=1/60
+      const draw=d.draw,reflect=g.world.mirror.render
+      // Simulate the entire walk with animation and world updates. Skip
+      // submission outside the photographed frames to isolate script cost.
+      d.draw=g.world.mirror.render=()=>{}
       while(window.traceFrame<frame){
         const i=++window.traceFrame
         g.input.z=i>=68&&i<315?-1:0
         if(i>=310)g.camera.orbit(-.0193,.001)
         if(i===209)g.input.tap('jump')
+        const start=performance.now()
         g.simulate(dt)
         g.input.end()
         g.hints()
         if(i===frame){
-          g.draw(dt)
-        }else{
-          g.elapsed+=dt
-          g.camera.follow(dt,g.motor,g.physics)
-          g.effects.update(dt,d.camera)
+          d.draw=draw
+          g.world.mirror.render=reflect
         }
+        g.draw(dt)
+        const scriptMs=i===frame?undefined:+(performance.now()-start).toFixed(3)
         const projected=p.clone().project(d.camera)
         const vec=d.camera.position.toArray().map(k=>+k.toFixed(4))
-        rows.push({i,eye:vec,feet:[+projected.x.toFixed(3),+projected.y.toFixed(3)],fov:+d.camera.fov.toFixed(3),z:+p.z.toFixed(3)})
+        rows.push({i,eye:vec,feet:[+projected.x.toFixed(3),+projected.y.toFixed(3)],fov:+d.camera.fov.toFixed(3),z:+p.z.toFixed(3),scriptMs})
       }
       return rows
     },frame)
@@ -47,6 +51,9 @@ await withGame(async page=>{
   }
   const maxDelta=trace.reduce((v,p,i)=>i===0?v:Math.max(v,Math.hypot(...p.eye.map((k,j)=>k-trace[i-1].eye[j]))),0)
   console.log('First walk at fixed steps',trace[0],trace[67],trace.at(-1),'max camera step',maxDelta)
+  const ms=trace.map(p=>p.scriptMs).filter(n=>n!==undefined).sort((a,b)=>a-b)
+  console.log('Script update only, excluding rendering and input polling',ms.length,
+    'median',ms[Math.floor(.5*ms.length)],'p95',ms[Math.ceil(.95*ms.length)-1],'ms')
   writeFileSync(resolve(dir,'trace.json'),JSON.stringify(trace))
   for(const item of trace){
     assert.ok(item.eye.every(Number.isFinite))

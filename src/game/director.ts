@@ -18,6 +18,8 @@ export const prose=(who:string,say:string,shot?:Line['shot']):Line=>({who,say,sh
 export const speaking=(line:Line|undefined,t:number,actor?:Role)=>line&&line.actor===actor ? .26+.61*Math.abs(Math.sin(t*15.7)) : 0
 
 export class Director{
+  distance=0
+  aperture=0
   box:HTMLElement
   current?:Line
   focus?:T.Object3D
@@ -29,6 +31,7 @@ export class Director{
   private center=new T.Vector3()
   private target=new T.Vector3()
   private cam=new T.Vector3()
+  private alternate=new T.Vector3()
   private first=true
   private actorHeight=1.2
   constructor(private game:Adventure) {
@@ -59,7 +62,9 @@ export class Director{
     this.show(this.pending.shift()!)
   }
   private show(l:Line) {
-    this.first=true;this.current=l;this.age=0;this.choice=0
+    const last=this.current
+    this.first=!last||l.actor!==last.actor||l.shot!==last.shot
+    this.current=l;this.age=0;this.choice=0
     const g=this.game
     g.audio.play('page',0,.51)
     if(l.actor)g.audio.voice(l.actor)
@@ -95,6 +100,7 @@ export class Director{
     const done=this.finish
     this.finish=undefined
     this.box.hidden=true
+    this.game.display.renderer.shadowMap.needsUpdate=true
     this.game.ui.screen('playing',this.game.input)
     this.game.audio.scene(this.game.saveData.region,'explore')
     done?.();this.game.save();this.game.status()
@@ -116,31 +122,48 @@ export class Director{
     const g=this.game,c=g.display.camera,hero=g.motor.position,l=this.current,focus=this.focus
     if(!l||!focus)return
     const close=l.shot==='hero'||(!l.shot&&l.actor==='frog')
-    const summit=l.shot==='summit',wide=l.shot==='far'
+    const summit=l.shot==='summit',wide=l.shot==='far',vista=summit&&!!l.actor
+    const portrait=c.aspect<1.12
     const viewSubject=summit?g.village.watcher.root:focus
     this.anchor.copy(close?hero:viewSubject.position)
     this.anchor.y+=close?1.61:summit?1.44:this.actorHeight
     const delta=(summit?0:close?g.motor.facing:g.motor.facing+Math.PI)
-    const distance=(l.shot==='boss'?10.35:wide?6.6:summit?7.92:l.shot==='prop'?3.2:3.56)+(this.age<2?.26*(1-this.age*.5):0)
-    let angle=delta+(summit?.36:close?.472:-.54)
-    const dir=this.cam.set(Math.sin(angle),l.shot==='boss'?-.018:summit?-.016:wide?.37:.127,Math.cos(angle)).normalize()
+    const drift=g.saveData.settings.reduced?0:.31*Math.exp(-this.age*.787)
+    let dolly=portrait?3.67:clamp(hero.distanceTo(focus.position)*1.457,2.883,3.27)
+    if(close)dolly=3.7
+    if(wide)dolly=6.36
+    if(summit)dolly=vista?10.93:7.15
+    if(l.shot==='prop')dolly=3.2
+    if(l.shot==='boss')dolly=10.35
+    const distance=dolly+drift
+    const side=close?.501:wide?-.96:l.shot==='prop'||l.shot==='boss'?-.54:-.788
+    let angle=delta+(summit?vista?-.31:-.21:side)
+    const dir=this.cam.set(Math.sin(angle),l.shot==='boss'?-.018:summit?vista?.009:-.066:wide?.283:.102,Math.cos(angle)).normalize()
     let length=summit||l.shot==='boss'?distance:g.physics.clearLength(this.anchor,dir,distance)
     if(!summit&&length<distance*.71){
-      angle=delta+(close?-.44:.44)
-      const other=new T.Vector3(Math.sin(angle),.18,Math.cos(angle)).normalize()
+      const turn=delta-side
+      const other=this.alternate.set(Math.sin(turn),.18,Math.cos(turn)).normalize()
       const alt=g.physics.clearLength(this.anchor,other,distance)
-      if(alt>length){length=alt;dir.copy(other)}
+      if(alt>length){length=alt;dir.copy(other);angle=turn}
     }
     this.target.copy(this.anchor)
-    if(wide)this.target.lerp(new T.Vector3(hero.x,hero.y+1.05,hero.z),.31)
-    this.target.y-=wide?.42:.216
+    if(wide)this.target.lerp(this.alternate.copy(hero).setY(hero.y+1.05),.427)
+    const drop=dolly<3.34&&!l.shot ? .165:.273
+    this.target.y-=wide?.386:summit?vista?.477:.236:l.choices?.213:drop
+    const prop=l.shot==='prop'||l.shot==='boss'
+    const pan=portrait||prop?0:summit?vista?-1.12:-.616:wide?0:(angle>delta?-.274:.271)
+    this.target.x+=Math.cos(angle)*pan
+    this.target.z-=Math.sin(angle)*pan
     this.cam.multiplyScalar(length).add(this.anchor)
     const alpha=this.first||g.saveData.settings.reduced?1:decay(10,dt)
+    if(this.first)g.display.renderer.shadowMap.needsUpdate=true
     c.position.lerp(this.cam,alpha)
     this.center.lerp(this.target,alpha)
     c.lookAt(this.center)
-    c.fov=mix(c.fov,clamp(c.aspect<1?54:wide?53:39,32,65),alpha)
-    c.updateProjectionMatrix()
+    c.fov=mix(c.fov,clamp(portrait?wide?62:54:wide?46:vista?43:39,32,65),alpha)
+    this.distance=c.position.distanceTo(this.anchor)
+    this.aperture=wide||vista?.28:l.shot==='boss'?.22:summit?.73:1
+    c.updateProjectionMatrix();c.updateMatrixWorld()
     this.first=false
   }
 }

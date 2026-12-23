@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { disposeTree } from '../art/mesh.ts'
 import type { Climate } from './sky.ts'
@@ -8,7 +9,7 @@ import { plantBeds } from './wildlife/plants.ts'
 function spores(positions:number[],clock:{value:number}){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  return new T.Points(g,new T.ShaderMaterial({
+  return new T.Points(g,new ScenicMaterial({
     uniforms:{clockTime:clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       uniform float clockTime;

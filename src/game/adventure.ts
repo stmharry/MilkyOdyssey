@@ -107,7 +107,8 @@ export class Adventure {
     const {at,started}=this.saveData
     if(started)this.motor.reset(this.physics.resume(at))
     this.camera.reset(at.yaw)
-    if(!started&&!this.saveData.settings.reduced)this.camera.enter()
+    if(!started&&!this.saveData.settings.reduced&&!matchMedia('(prefers-reduced-motion: reduce)').matches)this.camera.enter()
+    this.ui.arrive(this.camera.opening)
     this.display.pace.clear()
     this.saveData.started=true
     this.played=0;this.guided=false
@@ -277,7 +278,7 @@ export class Adventure {
     const cover=this.ui.mode==='title'
     const pose:Pose={speed:m.speed,roll:m.roll,air:m.grounded?0:1}
     this.hero.root.position.copy(p)
-    this.dew.root.visible=!cover
+    this.dew.root.visible=!cover&&this.ui.mode!=='scene'
     if(cover){
       this.camera.cover(p,t)
       pose.stance='ponder';pose.look=.12
@@ -287,6 +288,7 @@ export class Adventure {
       pose.mouth=this.director.current?.actor==='frog'?.27+.5*Math.abs(Math.sin(t*14)):0
     }else{
       this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
+      this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
     }
@@ -300,13 +302,14 @@ export class Adventure {
     const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
     this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),new T.Vector3(-hx,1,-hz).normalize())
     this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
-    this.world.update(t,p,d.camera,d.quality,dt)
+    this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher.root.position:p)
     this.life.update(t)
     this.village.animate(t,dt)
     this.fight.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
     this.world.mirror.render(d.renderer,d.camera,d.quality,t)
-    d.draw()
+    if(this.ui.mode==='scene')d.draw(this.director.distance,this.director.aperture)
+    else d.draw()
   }
 }

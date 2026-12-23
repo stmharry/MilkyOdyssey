@@ -1,3 +1,4 @@
+import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { naturalSurface } from './pigment.ts'
 import { MeshBuilder, tint, type Point } from '../art/mesh.ts'
@@ -159,9 +160,9 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       shrub(wall.x+Math.sin(a)*wall.width*.51,wall.z+Math.cos(a)*wall.width*.51,bushes(.62,1.57))
     }
   }
-  if(branches.positions.length)root.add(branches.mesh(naturalSurface('bark')))
-  if(canopy.vertices.length)root.add(canopy.finish(false,clock))
-  if(conifers.vertices.length)root.add(conifers.finish(true,clock))
+  if(branches.positions.length)root.add(clipPatches(branches.mesh(naturalSurface('bark')),11))
+  if(canopy.vertices.length)root.add(clipPatches(canopy.finish(false,clock),10,.7))
+  if(conifers.vertices.length)root.add(clipPatches(conifers.finish(true,clock),10,.7))
   if(land.id===0)root.add(blossom.mesh(clock))
   return root
 }

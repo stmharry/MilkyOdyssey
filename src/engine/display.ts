@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Pacing } from './pacing.ts'
+import { Lens } from './lens.ts'
 
 export class Display {
   scene=new T.Scene()
@@ -10,6 +11,7 @@ export class Display {
   get quality(){return this.pace.quality}
   dirty=true
   private shadowTick=0
+  private lens?:Lens
   constructor(readonly canvas:HTMLCanvasElement){
     const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
     if(!context)throw new Error('請開啟 WebGL 2，並使用支援 3D 加速的瀏覽器。')
@@ -46,9 +48,15 @@ export class Display {
   snapshot(){
     return {...this.pace.report(),width:this.canvas.width,height:this.canvas.height}
   }
-  draw() {
+  draw(distance=0,aperture=0) {
     this.dirty=false
     if(this.shadowTick++%(this.quality===0?4:this.quality===1?2:1)===0)this.renderer.shadowMap.needsUpdate=true
-    this.renderer.render(this.scene,this.camera)
+    if(distance>0&&aperture>0&&this.quality>0){
+      this.lens??=new Lens()
+      this.lens.render(this.renderer,this.scene,this.camera,distance,aperture)
+    }else{
+      this.lens?.release()
+      this.renderer.render(this.scene,this.camera)
+    }
   }
 }

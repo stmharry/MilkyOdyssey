@@ -1,3 +1,4 @@
+import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { MeshBuilder,tint } from '../art/mesh.ts'
 import { mix, noise, random } from '../engine/math.ts'
@@ -90,5 +91,5 @@ export function stonework(land:Land,contact:GroundContacts) {
   const mesh=m.mesh(naturalSurface('paving'),false)
   mesh.name='River steps and terracing'
   mesh.receiveShadow=true
-  return mesh
+  return clipPatches(mesh,6)
 }

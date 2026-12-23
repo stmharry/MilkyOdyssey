@@ -73,7 +73,7 @@ export class BankReflection {
       if(!type||Math.abs(prop.root.position.z-river(prop.root.position.x))>24)continue
       prop.root.updateMatrixWorld()
       prop.root.traverse(node=>{
-        if(!(node instanceof T.Mesh))return
+        if(!(node instanceof T.Mesh)||node.name==='Distant facade')return
         if(node.name==='sails'){
           this.rotor=node;this.blades=new T.Mesh(node.geometry,mat)
           this.blades.matrixAutoUpdate=false

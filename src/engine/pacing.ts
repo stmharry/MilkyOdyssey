@@ -9,6 +9,7 @@ export class Pacing {
   private last?:number
   private lastTick?:number
   private headroom=0
+  private carry=0
   private warmup=4
   private stable=0
   private span=0
@@ -32,7 +33,7 @@ export class Pacing {
   }
   pause(){
     this.last=this.lastTick=undefined
-    this.headroom=0
+    this.headroom=this.carry=0
     this.window()
   }
   clear(){
@@ -53,9 +54,17 @@ export class Pacing {
       this.headroom=raw<21.5?this.headroom+raw:Math.max(0,this.headroom-raw*3)
       if(this.headroom>4200){
         this.capped=false
-        this.stable=this.headroom=0
+        this.stable=this.headroom=this.carry=0
         this.window()
-      }else if(dt<29.7)return false
+      }else{
+        // Choose the nearest display refresh to each 30 Hz deadline. Some
+        // displays run at 72, 75 or 144 Hz. Discarding fractional time at
+        // every frame would systematically fall below the desired cadence.
+        const period=1000/30
+        this.carry+=raw
+        if(this.carry+Math.min(raw,period)*.5<period)return false
+        this.carry=clamp(this.carry-period,-period*.5,period*.5)
+      }
     }
     this.last=now
     this.samples[this.total++%this.samples.length]=dt

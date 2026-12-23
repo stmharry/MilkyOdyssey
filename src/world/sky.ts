@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { mix, random, smooth } from '../engine/math.ts'
 import { sunShafts } from './shafts.ts'
@@ -59,7 +60,7 @@ export function noiseAtlas() {
 }
 
 function dome(c:Climate){
-  const shader=new T.ShaderMaterial({
+  const shader=new ScenicMaterial({
     side:T.BackSide,depthWrite:false,fog:false,
     uniforms:{
       sky:{value:rgb(c.sky)},top:{value:rgb(c.top)},haze:{value:rgb(c.haze)},
@@ -90,16 +91,25 @@ function dome(c:Climate){
         vec2 uv=d.xz/(h+.135)*.109+vec2(.00042*clockTime,.322);
         float n=cloudNoise(uv);
         float shade=cloudNoise(uv+vec2(.007,-.009));
-        float mass=smoothstep(.513,.62,n)*smoothstep(.01,.125,h);
+        float mass=smoothstep(.493,.612,n)*smoothstep(.01,.125,h);
         float silver=smoothstep(.018,.087,n-shade);
         float billow=smoothstep(.37,.68,n+.52*(n-shade));
         vec3 base=mix(vec3(.526,.69,.806),cloud,billow*.91+silver*.19);
         base=mix(base,vec3(1.,.904,.704),.62*halo);
         vec3 col=mix(grad,base,mass);
-        float wisps=texture2D(table,uv*vec2(1.25,3.5)).r;
-        col=mix(col,cloud,smoothstep(.536,.742,wisps)*.33);
-        col+=vec3(.41,.237,.118)*pow(sun,92.)+vec3(.24,.12,.023)*pow(sun,22.);
-        col+=vec3(1.,.98,.83)*smoothstep(.99933,.99968,sun);
+        vec2 high=uv*vec2(1.25,3.5);
+        vec4 streak=texture2D(table,high+vec2(.0,(n-.5)*.17));
+        float wisps=smoothstep(.508,.727,streak.r+.074*(streak.b-.5));
+        col=mix(col,cloud,wisps*.445);
+        float corona=pow(sun,92.);
+        col+=vec3(.29,.167,.057)*corona+vec3(.218,.113,.036)*pow(sun,22.);
+        // High mist passes in front of the rim. Maintain a warm edge
+        // around the disc instead of clipping the whole halo to white.
+        float mist=clamp(.64*mass+.357*wisps,0.,1.);
+        col=mix(col,vec3(1.,.846,.61),corona*(.184+.54*mist));
+        float disc=smoothstep(.99938,.99964,sun);
+        col+=vec3(.28,.23,.116)*pow(sun,827.)*(1.-mist*.81);
+        col=mix(col,vec3(1.,1.,.936),disc*(1.-mist*.44));
         gl_FragColor=vec4(col,1.);
       }`,
   })
@@ -115,16 +125,18 @@ export class Atmosphere {
   sky:ReturnType<typeof dome>
   shafts:ReturnType<typeof sunShafts>
   private clocks:T.IUniform<number>[]=[]
+  private across=new T.Vector3().crossVectors(new T.Vector3(0,1,0),sunward).normalize()
+  private up=new T.Vector3().crossVectors(sunward,this.across)
   constructor(scene:T.Scene,readonly c:Climate,seed:number,small=false) {
     this.light=new T.DirectionalLight(c.sun,c.intensity)
     this.hemisphere=new T.HemisphereLight(c.zenith,c.bounce,c.ambient)
     this.light.castShadow=true
     const shadow=this.light.shadow
-    const range=small?19:25
+    const range=small?17.5:24
     Object.assign(shadow.camera,{left:-range,right:range,bottom:-range,top:range,near:.5,far:127})
     shadow.camera.updateProjectionMatrix()
     shadow.mapSize.setScalar(small?1024:2048)
-    shadow.radius=1.55;shadow.bias=-.00019;shadow.normalBias=.032;shadow.intensity=.92
+    shadow.radius=1.68;shadow.bias=-.00014;shadow.normalBias=.029;shadow.intensity=.92
     this.sky=dome(c)
     this.shafts=sunShafts(this.light)
     this.root.add(this.shafts)
@@ -140,7 +152,14 @@ export class Atmosphere {
   update(t:number, focus:T.Vector3, camera:T.PerspectiveCamera) {
     this.sky.position.copy(camera.position)
     this.sky.material.uniforms.clockTime.value=t
-    this.light.target.position.set(Math.round(focus.x*5)/5,1,Math.round(focus.z*5)/5)
+    // Snap in the shadow camera's own axes. A grid in world XZ slides
+    // fractionally across the depth map when the light is oblique.
+    const shadow=this.light.shadow,target=this.light.target.position
+    const texel=(shadow.camera.right-shadow.camera.left)/shadow.mapSize.x
+    target.set(focus.x,Math.max(1,focus.y-1),focus.z)
+    const x=target.dot(this.across),y=target.dot(this.up)
+    target.addScaledVector(this.across,Math.round(x/texel)*texel-x)
+    target.addScaledVector(this.up,Math.round(y/texel)*texel-y)
     this.light.position.copy(sunward).multiplyScalar(62).add(this.light.target.position)
     for(const timer of this.clocks)timer.value=t
   }

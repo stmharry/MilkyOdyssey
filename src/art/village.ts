@@ -20,7 +20,7 @@ class Village extends MeshBuilder {
   palette: typeof tiles.rust
   rand: ReturnType<typeof random>
 
-  constructor(roof: Roof, seed: number) {
+  constructor(roof: Roof, seed: number, readonly distant=false) {
     super()
     this.palette = tiles[roof]
     this.rand = random(seed)
@@ -54,12 +54,13 @@ class Village extends MeshBuilder {
   }
 
   disc(x: number, y: number, z: number, r: number, color: Paint, depth = .065) {
-    this.pillar([x,y,z], r, r, depth, color, 12, [PI/2,0,0])
+    this.pillar([x,y,z], r, r, depth, color, this.distant?5:12, [PI/2,0,0])
   }
 
   // A pierced coin and two leaves mark the village gates, shrine and mill.
   seal(x: number, y: number, z: number, r: number) {
     this.disc(x,y,z,r,brass)
+    if(this.distant)return
     this.disc(x,y,z+.036,r*.8,red)
     this.box([x,y,z+.077],[r*.7,r*.7,.04],brass,[0,0,PI/4])
     this.box([x,y,z+.1],[r*.34,r*.34,.02],bark)
@@ -69,6 +70,11 @@ class Village extends MeshBuilder {
 
   lantern(x: number, top: number, z: number, k = 1) {
     const y = top - .53*k
+    if(this.distant){
+      this.box([x,y,z],[.376*k,.657*k,.379*k],tint(0xff6226,1.72))
+      this.box([x,y-.397*k,z],[.103*k,.32*k,.105*k],red)
+      return
+    }
     this.pillar([x,top-.12*k,z],.024,.024,.25*k,bark,5)
     this.lathe([[-.32,.14],[-.2,.245],[0,.264],[.2,.245],[.32,.14]]
       .map(([h,r]) => [y+h*k,r*k,r*k,z,x]),
@@ -87,13 +93,13 @@ class Village extends MeshBuilder {
   roof(w: number, d: number, eave: number, rise: number, ridge = w*.58) {
     const { pan, roll } = this.palette
     const lift = Math.min(.43,rise*.32)
-    const rows = Math.max(3, Math.round(Math.hypot(rise,d)*1.85))
+    const rows = this.distant?3:Math.max(3, Math.round(Math.hypot(rise,d)*1.85))
     const height = (v: number, u: number) =>
       eave + rise*(1-v)**1.75 + lift*(.48+.52*v)*u**4
     const ridgeDepth = .065
     for (let side = 0; side < 4; side++) {
       const end = side%2 === 1, span = end ? d : w
-      const n = Math.ceil(span/.32)*2
+      const n = Math.ceil(span/(this.distant?.46:.32))*2
       this.bay(side*PI/2,0,()=>{
         const at = (i: number, v: number, offset: number): Point => {
           const u = 2*i/n-1
@@ -107,6 +113,10 @@ class Village extends MeshBuilder {
           for (let i=0; i<n; i++) {
             const p = i%2 ? .015 : .085, q = .1-p
             const col = tint(i%2 ? pan : roll,this.rand(.84,1.08))
+            if(this.distant){
+              this.panel(at(i,t,p+.03),at(i,b,p+.03),at(i+1,b,q+.03),at(i+1,t,q+.03),tint(col,.67),col)
+              continue
+            }
             this.panel(at(i,t,p),at(i,b,p+.055),at(i+1,b,q+.055),at(i+1,t,q),
               tint(col,.64),col)
             this.panel(at(i,b,p),at(i+1,b,q),at(i+1,b,q+.055),at(i,b,p+.055),
@@ -115,6 +125,11 @@ class Village extends MeshBuilder {
         }
         for (let i=0; i<n; i++) {
           const a = (h: number) => at(i,1,h), b = (h: number) => at(i+1,1,h)
+          if(this.distant){
+            this.panel(a(-.21),b(-.21),b(.104),a(.104),bark,cut)
+            this.panel(a(-.21),at(i,.62,-.24),at(i+1,.62,-.24),b(-.21),bark)
+            continue
+          }
           this.panel(a(-.21),b(-.21),b(-.05),a(-.05),bark,wood)
           this.panel(a(-.05),b(-.05),b(0),a(0),cut)
           this.panel(a(0),b(0),b(i%2 ? .085 : .015),a(i%2 ? .015 : .085),pan)
@@ -130,9 +145,9 @@ class Village extends MeshBuilder {
     }
     const crest = (i: number, dy: number): Point => [i*ridge/4,height(0,i/4)+dy,0]
     for (let i=-4; i<4; i++) {
-      this.timber(crest(i,-.102),crest(i+1,-.102),.235,wood,.192)
+      if(!this.distant)this.timber(crest(i,-.102),crest(i+1,-.102),.235,wood,.192)
       this.timber(crest(i,.13),crest(i+1,.13),.21,pan,.24)
-      this.timber(crest(i,.24),crest(i+1,.24),.052,roll,.26)
+      if(!this.distant)this.timber(crest(i,.24),crest(i+1,.24),.052,roll,.26)
     }
     for (const s of both) {
       const h = height(0,1)+.13
@@ -142,6 +157,21 @@ class Village extends MeshBuilder {
   }
 
   window(x: number, y: number, w: number, h: number) {
+    if(this.distant){
+      // Preserve the window rhythm and illuminated panes in the skyline.
+      const face=(cx:number,cy:number,width:number,height:number,z:number,paint:Paint)=>{
+        const a=cx-width/2,b=cx+width/2,c=cy-height/2,d=cy+height/2
+        this.panel([a,c,z],[b,c,z],[b,d,z],[a,d,z],paint)
+      }
+      face(x,y,w+.21,h+.19,.121,wood)
+      face(x,y,w,h,.142,light)
+      face(x,y,.097,h,.167,cedar)
+      for(const s of both){
+        face(x+s*w*.27,y,.058,h,.162,wood)
+        face(x,y+s*h*.28,w,.074,.164,wood)
+      }
+      return
+    }
     this.box([x,y,.04],[w+.21,h+.19,.16],wood)
     this.box([x,y,.126],[w,h,.026],light)
     for (const s of both) {
@@ -154,6 +184,11 @@ class Village extends MeshBuilder {
 
   flowers(x: number, y: number, width: number) {
     this.box([x,y,.26],[width,.29,.41],cedar)
+    if(this.distant){
+      this.box([x,y+.254,.319],[width,.231,.363],0x839b44)
+      this.box([x,y+.338,.388],[width*.718,.125,.298],0xf69862)
+      return
+    }
     this.box([x,y+.13,.26],[width+.1,.07,.47],cut)
     for (const s of both) this.box([x+s*width*.39,y,.48],[.08,.32,.04],bark)
     const petals = [0xff7051,0xffc33d,0xffeace,0xe94755]
@@ -166,6 +201,7 @@ class Village extends MeshBuilder {
 
   // Tapered pale streaks where the soft grain has weathered away.
   grain(x: number, y: number, z: number, h: number, color: Paint) {
+    if(this.distant)return
     for (const s of both) {
       const a = x+s*this.rand(.018,.061), b = y+this.rand(.07,.54)*h
       const top = b+this.rand(.17,.39)*h
@@ -203,6 +239,10 @@ class Village extends MeshBuilder {
 
   produce(x: number, y: number, z: number, fruit: number) {
     this.box([x,y,z],[.91,.19,.63],wood)
+    if(this.distant){
+      this.box([x,y+.208,z],[.807,.216,.48],fruit)
+      return
+    }
     for (const s of both)
       this.box([x,y+.08,z+s*.296],[.95,.15,.06],cedar)
     for (let i=0; i<8; i++) {
@@ -501,23 +541,28 @@ class Village extends MeshBuilder {
   // Eight upturned hips interrupt the circular sweep of the mill cap.
   millRoof(y: number, radius: number, rise: number, crown: number) {
     const { pan, roll } = this.palette
-    const courses = Math.max(3,Math.round(rise*3.5))
+    const courses = this.distant?3:Math.max(3,Math.round(rise*3.5))
+    const segments=this.distant?32:64
     const at = (v: number, i: number, dy: number): Point => {
-      const a = i*TAU/64, r = mix(radius,crown,v)
+      const a = i*TAU/segments, r = mix(radius,crown,v)
       const flare = .122*(1-v)*cos(a*8)
       return [r*sin(a),y+rise*v**1.6+flare+dy,r*cos(a)]
     }
-    for (let i=0; i<64; i++) {
+    for (let i=0; i<segments; i++) {
       const p = i%2 ? .076 : 0, q = .076-p
       this.panel(at(0,i,-.192),at(0,i+1,-.192),at(0,i+1,q),at(0,i,p),wood,cut)
       this.panel(at(0,i,-.192),at(.63,i,-.192),at(.63,i+1,-.192),at(0,i+1,-.192),bark)
       for (let j=0; j<courses; j++) {
         const a = j/courses, b = (j+1)/courses
         const c = tint(i%2 ? pan : roll,this.rand(.82,1.139))
+        if(this.distant){
+          this.panel(at(a,i,p+.036),at(a,i+1,q+.036),at(b,i+1,q+.036),at(b,i,p+.036),c,tint(c,.62))
+          continue
+        }
         this.panel(at(a,i,p+.057),at(a,i+1,q+.057),at(b,i+1,q),at(b,i,p),c,tint(c,.62))
         this.panel(at(a,i,p),at(a,i+1,q),at(a,i+1,q+.057),at(a,i,p+.057),pan)
       }
-      if (i%8===0)
+      if (i%(segments/8)===0)
         for (let j=0; j<courses; j++)
           this.timber(at(j/courses,i,.1),at((j+1)/courses,i,.1),.127,roll)
     }
@@ -618,7 +663,24 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
   if (kind === 'shrine') body.scale.set(.856,1,.752)
   if (kind === 'gate') body.scale.set(.943,1,.74) // Plinths leave 4.036 m clear.
   root.add(body)
-  if (kind !== 'mill') return {root}
+  const prop:Prop={root}
+  if(kind==='cottage'||kind==='shop'||kind==='mill'||kind==='gate'||kind==='shrine'){
+    const compact=new Village(roof,seed,true)
+    if(kind==='cottage'||kind==='shop')compact.house(kind==='shop')
+    else compact[kind]()
+    const distant=compact.mesh(material)
+    distant.name='Distant facade'
+    distant.scale.copy(body.scale)
+    distant.visible=false
+    root.add(distant)
+    // A small dead band prevents chattering as the camera follows footsteps.
+    prop.detail=(distance,quality)=>{
+      const limit=(quality===2?42:quality===1?27:22)+(distant.visible?-1.7:1.7)
+      body.visible=distance<limit
+      distant.visible=!body.visible
+    }
+  }
+  if (kind !== 'mill') return prop
   const rotor = new Village(roof, seed)
   rotor.sails()
   const sails = rotor.mesh(material)
@@ -627,5 +689,6 @@ export function structure(kind: Structure, roof: Roof = 'rust', seed = 1): Prop 
   root.add(sails)
   const phase = batch.rand(.35,1.22)
   sails.rotation.z = phase
-  return {root,update: elapsed => { sails.rotation.z = phase - elapsed*.41 }}
+  prop.update=elapsed=>{sails.rotation.z=phase-elapsed*.41}
+  return prop
 }

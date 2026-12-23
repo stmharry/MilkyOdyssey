@@ -63,15 +63,18 @@ export class Landscape {
     this.root.add(prop.root)
     this.props.push(prop)
   }
-  update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number) {
+  update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number,focus=player) {
     this.wildlife.update(t,dt,player,quality)
-    this.air.update(t,player,camera)
+    this.air.update(t,focus,camera)
     this.air.shafts.visible=quality>0
-    this.meadow.update(t,player,quality)
+    this.meadow.update(t,player,quality,camera.position)
     const u=this.water.material.uniforms
     u.time.value=t
     this.wake.update(player,player.y<=this.land.water+.103,dt)
-    for(const p of this.props)p.update?.(t)
+    for(const p of this.props){
+      p.detail?.(p.root.position.distanceTo(camera.position),quality)
+      p.update?.(t)
+    }
   }
   dispose() {
     this.mirror.dispose()

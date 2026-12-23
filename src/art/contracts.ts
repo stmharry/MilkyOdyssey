@@ -25,6 +25,7 @@ export interface EnemyArt {
 export interface Prop {
   root: T.Group
   update?: (elapsed: number) => void
+  detail?: (distance: number, quality: number) => void
 }
 export type Roof = 'rust' | 'teal' | 'gold'
 export type Structure = 'cottage' | 'mill' | 'shop' | 'shrine' | 'well' | 'gate' | 'bridge' | 'lamp' | 'stall'

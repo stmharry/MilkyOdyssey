@@ -1,3 +1,4 @@
+import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { pigment, relief, type GroundContacts } from './pigment.ts'
 import { MeshBuilder } from '../art/mesh.ts'
@@ -106,5 +107,5 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
   const mesh=new T.Mesh(geo,mat)
   mesh.name='White River terraces'
   mesh.receiveShadow=true
-  return mesh
+  return clipPatches(mesh,9)
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { TAU, clamp, random, smooth } from '../engine/math.ts'
+import { TAU, clamp, smooth } from '../engine/math.ts'
 import { glow } from '../game/dew.ts'
-import { MeshBuilder, tint, type Point } from './mesh.ts'
+import { MeshBuilder, tint } from './mesh.ts'
 import type { Actor, Prop } from './contracts.ts'
 
 const brass=0xe9aa48, oak=0x754032, iron=0x39505a, silk=0xc54b36, bone=0xffebbf
@@ -125,23 +125,6 @@ export function cairn(color:number):Prop {
   m.pillar([0,.557,0],.285,.259,.041,brass,18)
   m.oval([0,.455,0],[.091,.086,.093],brass)
   m.box([0,.241,0],[.135,.353,.015],silk)
-  root.add(m.mesh(surface()))
-  return {root}
-}
-export function spire():Prop {
-  const root=new T.Group(),m=new MeshBuilder(),rng=random(267)
-  for(let i=0;i<9;i++){
-    const a=i*2.4,d=i?rng(1.2,3.56):0,h=i?rng(8,14.6):16
-    const x=Math.cos(a)*d,z=Math.sin(a)*d
-    m.pillar([x,h*.5-2,z],rng(1.9,3.2),i?rng(.51,1.62):1.823,h,
-      (_,y)=>tint(0x56616a,.61+y*.028+rng(-.06,.06)),7)
-    m.pillar([x,h-2,z],i?1:1.94,i?.96:1.91,.24,0x789441,7)
-  }
-  const branch:Point=[-2.3,13.6,.3]
-  m.beam([-1.2,11.66,.3],branch,.318,oak,.219)
-  m.beam(branch,[-3.86,14.69,.17],.21,oak,.071)
-  for(let j=0;j<11;j++)m.rock([rng(-5,-2),rng(14.6,15.22),rng(-.9,.93)],
-    [rng(.66,1.553),rng(.36,.87),1.39],tint(0xce7457,rng(.61,1.12)))
   root.add(m.mesh(surface()))
   return {root}
 }

@@ -1,3 +1,4 @@
+import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
 import { sunward } from './skyline.ts'
 
@@ -16,7 +17,7 @@ export function sunShafts(light:T.DirectionalLight) {
   }
   geometry.setAttribute('position',new T.Float32BufferAttribute(corners,3))
   geometry.setIndex(indices)
-  const mat=new T.ShaderMaterial({
+  const mat=new ScenicMaterial({
     uniforms:{
       depth:{value:null as T.DepthTexture|null},trace:{value:light.shadow.matrix},
       sun:{value:sunward},basis:{value:basis},rise:{value:rise},

@@ -48,3 +48,10 @@ test('manual quality stays fixed and a paused interval is excluded',()=>{
   assert.equal(p.report().count,0)
   assert.equal(p.quality,2)
 })
+test('fallback preserves fractional deadlines on non-divisible displays',()=>{
+  for(const rate of [24,30,48,60,72,75,90,120,144]){
+    const p=new Pacing(true),run=trace(p)
+    p.capped=true
+    assert.equal(run(2*rate,rate),2*Math.min(rate,30),String(rate))
+  }
+})
