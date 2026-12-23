@@ -72,7 +72,12 @@ export class Combat {
   private wind=false
   private finisher?:Enemy
   private breakWindow=0
-  private lastMusic=''
+  get music(){
+    const g=this.game
+    if(this.boss?.alive)return this.boss.phase>1?'fury':'boss'
+    if(this.danger>0)return 'battle'
+    return !g.here&&g.book.has('r6/meal')?'home':'explore'
+  }
   private defeated=false
   private winAt=0
   private pulse=new T.Vector3()
@@ -162,7 +167,6 @@ export class Combat {
       this.health=this.maxHP
       g.party.reset()
       this.lock=boss;this.danger=5
-      this.lastMusic=''
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
       this.signal(g.here?'避開紅光　·　趁破勢使出終式':'紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
     },2.59)
@@ -186,7 +190,7 @@ export class Combat {
     this.queued=this.skillBuffer=this.counter=this.breakWindow=0
     this.pose={};this.active=undefined;this.finisher=this.lock=undefined
     this.heavy=this.used=this.wind=this.wasHeld=this.defeated=false
-    this.health=this.maxHP;this.lastMusic=''
+    this.health=this.maxHP
     for(const f of this.foes)if(f.alive)f.reset()
     this.hud.message('',0)
   }
@@ -499,8 +503,7 @@ export class Combat {
     if(g.ui.mode!=='playing')return
     if(!this.activeFight&&this.health<this.maxHP)this.health=Math.min(this.maxHP,this.health+dt*7)
     if(this.activeFight)this.tutorial=Math.max(0,this.tutorial-real)
-    const music=this.boss?.alive?'boss':this.danger>0?'battle':'explore'
-    if(this.lastMusic!==music){g.audio.scene(g.world.land.id,music);this.lastMusic=music}
+    g.audio.scene(g.here,this.music)
     this.posePlayer()
     if(fused)g.party.fusion.pose(real,this.pose)
   }

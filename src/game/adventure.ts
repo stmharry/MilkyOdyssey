@@ -175,7 +175,7 @@ export class Adventure {
     this.ui.screen('playing',this.input)
     this.party.sync()
     this.party.reset()
-    this.audio.scene(this.here,'explore')
+    this.audio.scene(this.here,this.fight.music)
     this.audio.play('chime')
     this.village.refresh();this.save();this.status()
     this.dew.root.visible=true

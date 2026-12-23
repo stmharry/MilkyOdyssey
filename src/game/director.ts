@@ -9,6 +9,7 @@ import { names,type Role } from './roster.ts'
 /** A staged scene can introduce other actors without moving the player's
  * real collision body or writing a cinematic pose into the autosave. */
 export interface Stage {
+  readonly music?:import('../engine/sound/score.ts').Mood
   frame(camera:T.PerspectiveCamera,line:Line,dt:number,age:number,reduced:boolean):{distance:number;aperture:number}
   dispose():void
 }
@@ -76,7 +77,7 @@ export class Director{
     g.motor.facing=heading(g.motor.position,focus.position)
     g.hero.root.rotation.y=g.motor.facing
     g.motor.velocity.setScalar(0);g.motor.roll=0
-    g.audio.scene(g.saveData.region,'story')
+    g.audio.scene(g.here,this.stage?.music??'story')
     this.show(this.pending.shift()!)
   }
   private show(l:Line) {
@@ -122,8 +123,9 @@ export class Director{
     this.game.display.renderer.shadowMap.needsUpdate=true
     this.game.party.story(false)
     this.game.ui.screen('playing',this.game.input)
-    this.game.audio.scene(this.game.saveData.region,'explore')
-    done?.();this.game.save();this.game.status()
+    done?.()
+    if(this.game.ui.mode==='playing')this.game.audio.scene(this.game.here,this.game.fight.music)
+    this.game.save();this.game.status()
   }
   tick(dt:number) {
     this.age+=dt

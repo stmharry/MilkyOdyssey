@@ -30,6 +30,7 @@ export function banquet(g:Adventure){
  * both rows of faces above the subtitle band, with the two brothers nearest
  * the small chopsticks in the middle. */
 class AllTogether implements Stage{
+  readonly music='ending'
   private cast=new T.Group()
   private eye=new T.Vector3()
   private at=new T.Vector3()

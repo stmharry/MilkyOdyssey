@@ -30,7 +30,7 @@ interface Voice {
 
 /** One bounded pool per mix layer. The score and wildlife cannot steal a hit. */
 export class Synth {
-  readonly context: AudioContext
+  readonly context: BaseAudioContext
   readonly noise: AudioBuffer
   readonly music: GainNode
   readonly effects: GainNode
@@ -40,7 +40,7 @@ export class Synth {
     music: new Set(), effects: new Set(), wildlife: new Set(),
   }
 
-  constructor(context: AudioContext, output: AudioNode) {
+  constructor(context: BaseAudioContext, output: AudioNode) {
     this.context = context
     this.music = context.createGain()
     this.effects = context.createGain()

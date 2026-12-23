@@ -24,7 +24,7 @@ function bed(synth: Synth, hz: number, q: number, pan: number) {
   return { noise, volume: level.gain, frequency: filter.frequency }
 }
 
-function graph(ctx: AudioContext) {
+export function graph<C extends BaseAudioContext>(ctx: C) {
   const master = ctx.createGain()
   master.gain.value = 0
   const compressor = ctx.createDynamicsCompressor()
@@ -47,7 +47,7 @@ function graph(ctx: AudioContext) {
 
 /** All public calls except unlock can safely run before the first touch. */
 export class Soundscape {
-  private audio?: ReturnType<typeof graph>
+  private audio?: ReturnType<typeof graph<AudioContext>>
   private disposed = false
   private paused = false
   private timer?: ReturnType<typeof setInterval>
@@ -173,7 +173,7 @@ export class Soundscape {
     if (now < this.nextBed) return
     this.nextBed = now + .18
     const gust = .62 + .23 * Math.sin(now * .68) + .15 * Math.sin(now * 1.57)
-    const intensity = this.mood === 'boss' || this.mood === 'battle' ? .54 : 1
+    const intensity = this.mood === 'boss' || this.mood === 'fury' || this.mood === 'battle' ? .54 : this.mood === 'ending' ? .47 : 1
     audio.wind.volume.setTargetAtTime(.15 * this.wind * gust * intensity, now, .29)
     audio.wind.frequency.setTargetAtTime(149 + gust * 374, now, .39)
     audio.water.volume.setTargetAtTime(.084 * this.water * intensity, now, .16)
@@ -182,7 +182,7 @@ export class Soundscape {
 
     if (now < this.nextCall) return
     this.nextCall = now + 2.8 + Math.random() * 5.1
-    if (intensity < 1) return
+    if (intensity < 1 || !this.volume.effects || !this.volume.master) return
     const call = patch(audio.synth, 'wildlife', now + .03, Math.random() * 1.52 - .76)
     if (this.night > Math.random()) {
       for (let i = 0; i < 4; i++) {
