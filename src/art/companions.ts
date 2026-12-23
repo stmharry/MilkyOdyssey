@@ -1,6 +1,7 @@
 import type { Actor, OtherRole } from './contracts.ts'
 import { eggArt } from './companions/egg.ts'
-import { catArt, dogArt, mouseArt, rabbitArt } from './companions/travelers.ts'
+import { dogArt } from './companions/hound.ts'
+import { catArt, mouseArt, rabbitArt } from './companions/travelers.ts'
 import { fishArt, roosterArt } from './companions/tide.ts'
 import { littleArt, sigmaArt } from './companions/echoes.ts'
 import { beanArt, tricksterArt, veilArt } from './companions/grove.ts'
