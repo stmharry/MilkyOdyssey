@@ -49,7 +49,7 @@ function forest(r:Expedition):Story{
   const wind=breezeGate(),launch=dial(1.89,0xf7e8ad,8)
   launch.set(1)
   r.spot('brink','迎風站好',()=>{
-    if(!r.travelling('rooster'))return r.notice('在旅伴手冊中選奶雞同行。')
+    if(!r.travelling('rooster'))return r.notice('先邀奶雞同行。')
     g.camera.reset(0)
     m.facing=Math.PI
     r.notice('向前跑，跳起後一直按住跳躍，穿過對岸的羽環。')
@@ -123,7 +123,7 @@ function forest(r:Expedition):Story{
       if(i>=0)return [clues[i]+'　'+notes()+'/3',stops[i]]
       if(!r.joined('rooster'))return ['帶三聲早安回去找奶雞','rooster']
       if(!r.has('soar')){
-        if(!r.travelling('rooster'))return ['從旅伴手冊選奶雞同行','brink']
+        if(!r.travelling('rooster'))return ['邀奶雞同行，乘風滑翔','brink','rooster']
         return fromEdge?['按住跳躍，滑翔穿過羽環','drift']:['從乘風崖跳起，按住跳躍滑翔','brink']
       }
       if(!r.has('exhibit'))return ['探訪浮葉灣的奶屎','trickster']

@@ -20,7 +20,7 @@ export type PointOfInterest={
   use:()=>void
   enabled:()=>boolean
 }
-export interface Objective { label:string; point?:PointOfInterest }
+export interface Objective { label:string; point?:PointOfInterest; invite?:import('./roster.ts').Role }
 
 export abstract class Locality {
   root=new T.Group()

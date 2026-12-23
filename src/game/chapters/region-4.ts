@@ -117,14 +117,14 @@ function mountain(r:Expedition):Story{
       if(count()<3)return ['循著腳印收回飛信　'+count()+'/3',letters[count()]]
       if(!r.joined('rabbit'))return ['到斷崖接應奶兔','rabbit']
       if(!r.has('fly')){
-        if(!r.travelling('rabbit'))return ['從旅伴圖鑑選奶兔同行','jump']
+        if(!r.travelling('rabbit'))return ['邀奶兔同行，連跳過崖','jump','rabbit']
         if(jumping)return [jumping===1?'鬆手，再按一次跳躍':'越過冰崖，降落到飛雪臺','ledge']
         if(assisted)return ['原地跳起，鈴響再跳一次','ledge']
         if(failed&&r.range('jump:retry')<4.65)return ['回到迎風臺，讓風助跑','jump:retry']
         return ['從迎風臺連跳兩次，越過冰崖','jump']
       }
       if(!r.joined('cat'))return ['找雪松旁的奶貓','cat']
-      if(!r.has('climb'))return [r.travelling('cat')?'在飛霜壁下找金色爪印':'從旅伴圖鑑選奶貓同行','foot']
+      if(!r.has('climb'))return [r.travelling('cat')?'在飛霜壁下找金色爪印':'邀奶貓同行，攀上冰壁','foot','cat']
       if(!r.has('post'))return ['到松風驛，投遞最後一封信','letter']
     },
     event(action){

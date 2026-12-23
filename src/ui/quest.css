@@ -23,6 +23,9 @@
 .touch .keycap{display:none}
 #objective{display:flex;background:linear-gradient(90deg,#102e39b8,#162c3684 79%,transparent);width:max-content;max-width:93vw;color:#fff7d7;text-shadow:var(--shadow);gap:.48em;align-items:center;font-size:clamp(12px,2.1vmin,16px);padding:.31em 2.45em .32em .64em;border-left:2px solid #fadf97bb;margin-top:.27em;letter-spacing:.07em}
 #objective:empty{display:none}
+#objective button{pointer-events:auto;background:linear-gradient(117deg,#163b3df2,#204445ea);border:1px solid #eacd84b0;color:#fff2ca;border-radius:28px;min-height:43px;line-height:1.42;gap:.56em;text-align:left;padding:.48em .94em;box-shadow:0 2px 6px #071f2655}
+#objective button svg{flex-shrink:0;fill:none;width:1.26em;height:1.26em}
+#objective button:active{background:#327061}
 #objective svg{width:1em;height:1em;color:#ffdb82;fill:#ffcd7d55}
 #markers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #waypoint{display:flex;flex-direction:column;align-items:center;position:absolute;filter:drop-shadow(0 1px 3px #0c181eb8);width:max-content;transform:translate(-50%,-100%);color:#fff2b4;font-size:clamp(11px,2vmin,15px);font-weight:600;text-shadow:0 1px 3px #161515}

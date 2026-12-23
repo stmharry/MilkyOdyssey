@@ -167,7 +167,7 @@ function desert(r:Expedition):Story{
       if(!r.has('shadow')&&!sun())return ['找到被影子纏住的奶粉','powder']
       if(!sun())return ['白珠進入頂端金弧時扣住日鏡　'+(r.has('west')||r.has('east')?1:0)+'/2',r.has('west')?'east':'west']
       if(!r.joined('powder'))return ['把影子還給奶粉','powder']
-      if(!r.has('rope'))return [r.travelling('powder')?'在斷橋南岸用奶粉的牽星索':'讓奶粉同行，回斷橋南岸','hook']
+      if(!r.has('rope'))return [r.travelling('powder')?'在斷橋南岸用奶粉的牽星索':'邀奶粉同行，飛索渡橋','hook','powder']
       if(!r.has('shop'))return ['拜訪綠洲茶棚裡的奶鼠','mouse']
       if(!r.has('purse'))return ['在棗林裡找回錢袋','purse']
       if(!r.has('ledger'))return ['找出西岸的帳簿','ledger']

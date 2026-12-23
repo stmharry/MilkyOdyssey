@@ -3,13 +3,13 @@ import { clamp } from './math.ts'
 const binding:Record<string,Action>={
   Space:'jump', KeyK:'jump', ShiftLeft:'dodge',ShiftRight:'dodge',KeyL:'dodge',
   KeyJ:'attack',KeyQ:'skill',KeyR:'partner',KeyE:'interact',KeyF:'lock',
-  KeyM:'map',Tab:'menu',Escape:'menu', Enter:'accept',KeyC:'center', KeyG:'fusion',
+  KeyM:'map',Tab:'menu',Escape:'menu', Enter:'accept',KeyC:'center', KeyG:'fusion',KeyT:'invite',
 }
 const buttons:Partial<Record<number,Action>>={
   0:'jump',1:'dodge',2:'attack',3:'skill',4:'partner',5:'interact',7:'attack',
   8:'map',9:'menu',10:'center',11:'lock',12:'up',13:'down',14:'left',15:'right',6:'fusion',
 }
-export type Action='jump'|'attack'|'skill'|'dodge'|'partner'|'menu'|'lock'|'interact'|'map'|'accept'|'center'|'fusion'|'up'|'down'|'left'|'right'
+export type Action='jump'|'attack'|'skill'|'dodge'|'partner'|'menu'|'lock'|'interact'|'map'|'accept'|'center'|'fusion'|'invite'|'up'|'down'|'left'|'right'
 type Pointer={kind:'move'|'look'|'key';x:number;y:number;key?:Action;element:HTMLElement}
 const dead=(x:number)=>Math.sign(x)*clamp((Math.abs(x)-.15)/.85)
 const editable=(e:EventTarget|null)=>e instanceof HTMLInputElement||e instanceof HTMLSelectElement||e instanceof HTMLTextAreaElement

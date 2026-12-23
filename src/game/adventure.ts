@@ -20,7 +20,7 @@ import { Dew } from './dew.ts'
 import { Director } from './director.ts'
 import { Village } from './village.ts'
 import { Combat,meadowArena } from './combat.ts'
-import { regions } from './roster.ts'
+import { regions,names } from './roster.ts'
 import { Travel,stopName,type Passage } from './travel.ts'
 import { Expedition } from './expedition.ts'
 import type { Locality } from './locality.ts'
@@ -192,8 +192,11 @@ export class Adventure {
   }
   private elapsedSinceSave=0
   status(){
-    const task=this.village.objective.label
-    el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${icon('star')}${task}</div>`
+    const {label,invite}=this.village.objective
+    const task=invite?
+      `<button data-do="invite" aria-label="邀請${names[invite]}同行"><b class="keycap">${this.input.gamepad?'→':'T'}</b>${icon('partner')}${label}${icon('arrow')}</button>`:
+      icon('star')+label
+    el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="晨露">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${task}</div>`
   }
   pause(page='menu') {
     this.display.pace.pause()
@@ -231,6 +234,14 @@ export class Adventure {
         break
       case 'journal':this.ui.panel('journal','委託與回憶','回聲之間',this.village.journal(),'menu');break
       case 'interact':if(this.ui.mode==='playing'&&!this.fight.boss)this.village.interact();break
+      case 'invite':{
+        const role=this.village.objective.invite
+        if(role&&this.ui.mode==='playing'&&!this.travel.busy&&!this.party.has(role)){
+          this.party.select('partner',role)
+          if(this.party.buddyId===role)this.ui.toast(names[role]+'同行　·　'+this.village.objective.label,2100)
+        }
+        break
+      }
       case 'lock':this.fight.toggle();break
       case 'settings':this.ui.settings(this.saveData.settings,this.display.snapshot());break
       case 'controls':this.ui.controls();break
@@ -339,6 +350,7 @@ export class Adventure {
       return
     }
     if(h.pressed('center'))this.command('center')
+    if(this.village.objective.invite&&(h.pressed('invite')||h.pressed('right')))this.command('invite')
     const settings=this.saveData.settings
     const sensitivity=settings.sensitivity*2.7/Math.max(380,Math.min(innerWidth,innerHeight))
     this.camera.orbit(h.dx*sensitivity,h.dy*sensitivity*(settings.invert?-.73:.73))

@@ -142,7 +142,7 @@ function city(r:Expedition):Story{
       if(!r.joined('fish'))return ['和脫困的奶魚說話','fish']
       const which=depths.find(k=>!r.has(k))
       if(which){
-        if(!r.travelling('fish'))return ['從旅伴圖鑑選奶魚同行',which+':dive']
+        if(!r.travelling('fish'))return ['邀奶魚同行，潛入深處',which+':dive','fish']
         return m.diving?['靠近海床上的珍珠　'+count()+'/3',which]:['去藍光處潛水，尋找沉鐘　'+count()+'/3',which+':dive']
       }
       if(m.diving)return ['按住跳躍，游回水面']

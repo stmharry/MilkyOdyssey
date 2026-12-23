@@ -127,13 +127,13 @@ function orchard(r:Expedition):Story{
       if(pond)return ['觀察兩座潭裡的杯耳　'+count(r,mirrors)+'/2',pond]
       if(!r.joined('tea'))return ['告訴奶茶哪個倒影是真的','tea']
       if(!r.has('pollen')){
-        if(!r.travelling('tea'))return ['從旅伴圖鑑選奶茶同行','lure']
+        if(!r.travelling('tea'))return ['邀奶茶同行，施展空杯戲','lure','tea']
         if(centered())return ['離開金圈，讓分身吸引火粉','lure']
         return ['在金圈裡施展奶茶的空杯戲','lure']
       }
       if(!healed()){
         if(fragrance())return ['讓藥霧滲入花心','heart']
-        return [!r.travelling('soy')?'從旅伴圖鑑選豆奶同行':'在棘心花旁施展百味釜','heart']
+        return [!r.travelling('soy')?'邀豆奶同行，帶藥去花心':'在棘心花旁施展百味釜','heart','soy']
       }
     },
     step(dt){

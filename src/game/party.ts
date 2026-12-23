@@ -90,7 +90,12 @@ export class Party {
   }
   recruit(role:Role,auto=false) {
     const s=this.state,g=this.g
-    if(s.party.includes(role))return false
+    if(s.party.includes(role)){
+      // A previous journey may have unlocked the echo. Honour the
+      // invitation without resetting the bond or replacing a chosen lead.
+      if(auto&&!this.has(role))this.select('partner',role)
+      return false
+    }
     s.party.push(role)
     s.bonds[role]=1
     if(auto||s.party.length===2)s.partner=role
@@ -148,7 +153,7 @@ export class Party {
     }
     const skill=el('actions').querySelector<HTMLElement>('[data-action=skill]')!
     skill.title=souls[s.lead].skill+' · Q';skill.ariaLabel=skill.title
-    g.village.refresh()
+    g.village.refresh();g.status()
   }
   place(){
     this.trace=undefined

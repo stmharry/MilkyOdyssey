@@ -14,7 +14,7 @@ import { names,regions,chapters,type Role } from './roster.ts'
 import { glow } from './dew.ts'
 import { el } from '../ui/shell.ts'
 
-export type Goal=[label:string,id?:string]
+export type Goal=[label:string,id?:string,invite?:Role]
 export interface Story {
   objective():Goal|undefined
   coda?:()=>Goal|undefined
@@ -152,7 +152,9 @@ export class Expedition extends Locality {
     const battle=!this.g.fight.boss&&!this.complete&&!this.defeated&&!task
     this.pulse.visible=battle
     this.get('sealAfter').root.visible=this.defeated&&!this.complete
-    const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
+    const goal=(label:string,id?:string,invite?:Role)=>{
+      this.objective={label,point:id?this.get(id):undefined,invite:invite&&this.state.party.includes(invite)&&!this.travelling(invite)?invite:undefined}
+    }
     if(this.complete){
       const coda=this.story.coda?.()
       if(coda)goal(...coda)
