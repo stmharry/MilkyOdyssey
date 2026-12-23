@@ -53,7 +53,7 @@ await withGame(async(page,shot)=>{
   assert.ok(result.found.filter(k=>k.startsWith('memory0/')).length===3)
   await shot('chest')
   await page.reload({waitUntil:'domcontentloaded'})
-  await page.waitForFunction(()=>window.game)
+  await page.waitForFunction(()=>window.game?.saveData)
   const reloaded=await page.evaluate(()=>({coins:game.saveData.coins,found:game.saveData.found,flags:game.saveData.flags}))
   assert.deepEqual(reloaded,result)
 },{save:{schema:1,started:true,at:{x:1.25,z:26,yaw:0},found:['dew0/7'],coins:8}})

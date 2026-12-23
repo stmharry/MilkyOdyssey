@@ -1,0 +1,139 @@
+import * as T from 'three'
+import { MeshBuilder, disposeTree, dropShadow } from './mesh.ts'
+import type { Actor } from './contracts.ts'
+import type { Role } from '../game/roster.ts'
+import { createActor } from '../game/souls.ts'
+import { articulation } from '../engine/voice.ts'
+import { random, TAU } from '../engine/math.ts'
+
+/** Lit turntable for the journal. Reuses the main WebGL context and renders
+ * instead of the paused overworld, including on devices limited to one canvas. */
+export class Studio {
+  private scene=new T.Scene()
+  private camera=new T.PerspectiveCamera(30,1,.1,70)
+  private clock=0
+  private start=0
+  private actor?:Actor
+  private podium=new T.Group()
+  private dust=new T.Group()
+  private glyph=new T.Group()
+  private center=new T.Vector2(.24,.5)
+  private area=new T.Vector2()
+  private backdrop=new T.ShaderMaterial({
+    depthWrite:false,
+    uniforms:{center:{value:this.center},scale:{value:this.area},time:{value:0}},
+    vertexShader:`varying vec2 v;
+      void main(){ v=uv; gl_Position=vec4(position.xy,1.,1.); }`,
+    fragmentShader:`varying vec2 v;uniform vec2 center;uniform vec2 scale;uniform float time;
+      float hills(float x){
+        return sin(x*2.21)*.062+cos(x*6.5)*.056+sin(x*13.)*.023+cos(x*28.)*.012+sin(x*71.)*.005;
+      }
+      float wave(float x,float t){return sin(7.*x+t)*.024+sin(17.*x-t*.6)*.011;}
+      void main(){
+        vec2 p=(v-center)*scale;
+        float dist=length(p);
+        vec3 shade=mix(vec3(.042,.13,.18),vec3(.24,.52,.52),.36*v.y+.57*exp(-dist*1.8));
+        float edge=smoothstep(.381,.383,dist);
+        vec3 sun=mix(vec3(.97,.65,.29),vec3(1.,.918,.674),v.y);
+        shade=mix(shade,sun,(1.-edge)*.82);
+        for(int i=0;i<3;i++){
+          float n=float(i),x=p.x+n*17.;
+          float line=p.y+.077+n*.088-hills(x+time*.004);
+          vec3 rock=mix(vec3(.28,.52,.5),vec3(.052,.20,.25),n*.49);
+          shade=mix(shade,rock,(1.-smoothstep(-.003,.002,line))*(.56+n*.18));
+          shade+=vec3(.24,.22,.094)*exp(-abs(p.y+.25+.013*n-wave(x,time)) * 349.);
+        }
+        shade=mix(shade,vec3(.037,.135,.168),smoothstep(.21,.68,-p.y));
+        shade+=vec3(.43,.39,.212)*exp(-abs(dist-.4)*510.);
+        shade*=1.-smoothstep(.33,1.78,dist)*.53;
+        gl_FragColor=vec4(shade,1.);
+      }`,
+  })
+  private role?:Role
+  private facing=.38
+  private height=2.2
+  private speed=0
+  private gesture?:{id:number;x:number}
+  private vel=0
+  constructor(readonly panel:HTMLElement){
+    const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),this.backdrop)
+    backdrop.frustumCulled=false;backdrop.renderOrder=-20
+    const light=new T.DirectionalLight(0xffe8ba,2.12),rim=new T.DirectionalLight(0xffe7ae,3)
+    light.position.set(4,6,4);rim.position.set(-3,4,-4)
+    this.scene.add(backdrop,light,rim,new T.HemisphereLight(0xfffdf4,0xffceaa,1.58),this.podium,this.dust,this.glyph)
+    const b=new MeshBuilder()
+    b.pillar([0,-.12,0],1.48,1.61,.19,0x27504e,80)
+    b.pillar([0,-.034,0],1.615,1.616,.04,0xc6964e,80)
+    b.pillar([0,-.014,0],1.532,1.523,.024,0x387071,80)
+    b.pillar([0,.001,0],1.245,1.245,.012,0x9aaf8a,80)
+    for(let j=0;j<48;j++){
+      const a=TAU*j/48,x=1.38*Math.sin(a),z=1.38*Math.cos(a)
+      b.box([x,.006,z],[.024,.012,j%4?.072:.176],0xfadc91,[0,a,0])
+      if(j%4===2)b.box([x,.01,z],[.063,.012,.063],0xfaebbc,[0,a+.785,0])
+    }
+    this.podium.add(b.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.72}),false))
+    const shadow=dropShadow();shadow.position.y=.025;shadow.scale.setScalar(1.13);this.podium.add(shadow)
+    const r=random(792),dust=new MeshBuilder()
+    for(let j=0;j<134;j++){
+      const a=r(0,TAU),d=r(1.4,4.42),size=r(.004,.018)
+      dust.rock([Math.sin(a)*d,r(-.26,4.2),Math.cos(a)*d],[size,size*1.45,size],0xffedb7)
+    }
+    this.dust.add(dust.mesh(new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.73}),false))
+    panel.addEventListener('pointerdown',e=>{
+      if(panel.dataset.page!=='party'||e.target!==panel)return
+      this.gesture={id:e.pointerId,x:e.clientX};this.vel=0
+      panel.setPointerCapture(e.pointerId)
+    })
+    panel.addEventListener('pointermove',e=>{
+      if(this.gesture?.id!==e.pointerId)return
+      const dx=e.clientX-this.gesture.x
+      this.vel=dx*.39;this.facing+=dx*.014
+      this.gesture.x=e.clientX
+    })
+    panel.addEventListener('lostpointercapture',()=>this.gesture=undefined)
+  }
+  show(role:Role){
+    this.start=this.clock
+    if(role===this.role)return
+    if(this.actor)disposeTree(this.actor.root)
+    const actor=this.actor=createActor(role)
+    this.glyph.add(actor.root)
+    this.role=role
+    this.facing=.31;this.vel=0
+    actor.animate(.1,{})
+    const box=new T.Box3().setFromObject(actor.root)
+    const h=this.height=Math.max(1.53,box.max.y)
+    this.podium.scale.setScalar(.22+h*.369)
+  }
+  draw(display:T.WebGLRenderer,dt:number,reduced:boolean){
+    const {camera,area,center,actor}=this
+    if(!actor)return
+    const w=display.domElement.width,h=display.domElement.height
+    const wide=w>h
+    const size=wide?Math.min(w*.498,h):Math.min(h*.495,w*.98)
+    const ratio=size/h
+    center.set(wide?.246:.5,wide?.51:.735)
+    area.set(w/size,h/size)
+    this.clock+=dt
+    const age=this.clock-this.start
+    this.backdrop.uniforms.time.value=reduced?0:this.clock
+    if(!this.gesture){
+      this.facing+=this.vel*dt
+      this.vel*=Math.exp(-8*dt)
+    }
+    const rise=reduced?0:Math.exp(-11*age)
+    actor.root.rotation.y=this.facing+Math.sin(1.4*this.clock)*.072-rise*.51
+    actor.root.position.y=.019+rise*.22
+    actor.animate(dt,{stance:'proud',mouth:reduced?0:articulation(age,this.role)})
+    this.dust.rotation.y=this.clock*.064
+    this.dust.position.y=Math.sin(this.clock*.73)*.21
+    this.podium.rotation.y=this.facing*.4
+    camera.fov=32
+    const distance=this.height*2.68/ratio
+    const height=this.height*.48
+    camera.position.set(0,height+.191*distance,distance)
+    camera.lookAt(0,height,0)
+    camera.setViewOffset(w,h,(.5-center.x)*w,(center.y-.5)*h,w,h)
+    display.render(this.scene,camera)
+  }
+}

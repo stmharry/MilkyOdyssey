@@ -3,7 +3,7 @@ import { roles, type Role } from './roster.ts'
 import { spawn } from '../world/valley.ts'
 
 export const SAVE_KEY='milky-odyssey:journey'
-export const SCHEMA=2
+export const SCHEMA=3
 export interface Settings {
   sound:boolean
   music:number
@@ -36,7 +36,7 @@ export class NewerSave extends Error {}
 export function migrate(input:unknown,now=Date.now()):Save {
   if(!dict(input))throw new Error('存檔格式無法辨識')
   if(Number(input.schema)>SCHEMA)throw new NewerSave('存檔來自更新的旅程版本')
-  if(input.schema!==SCHEMA&&input.schema!==1&&input.schema!==0)throw new Error('存檔缺少版本')
+  if(!Number.isInteger(input.schema)||Number(input.schema)<0)throw new Error('存檔缺少版本')
   const s=fresh(now)
   s.updatedAt=num(input.updatedAt,now,0,Number.MAX_SAFE_INTEGER)
   s.started=input.started===true
@@ -49,10 +49,16 @@ export function migrate(input:unknown,now=Date.now()):Save {
   s.flags=strings(input.flags);s.found=strings(input.found)
   s.coins=int(input.coins??input.frogCoins)
   const party=strings(input.party)
+  // A prior release could finish the introductions before recruitment existed.
+  if(s.flags.includes('met'))party.push('egg')
+  if(s.flags.includes('rescued0'))party.push('dog')
   s.party=roles.filter(r=>r==='frog'||party.includes(r))
   s.lead=s.party.find(r=>r===input.lead)??'frog'
   s.partner=s.party.find(r=>r===input.partner&&r!==s.lead)??s.party.find(r=>r!==s.lead)??'egg'
-  if(dict(input.bonds))for(const role of s.party)s.bonds[role]=int(input.bonds[role],0,100)
+  if(dict(input.bonds))for(const role of s.party){
+    if(Object.hasOwn(input.bonds,role))s.bonds[role]=int(input.bonds[role],0,100)
+  }
+  if(s.party.includes('egg')&&!s.bonds.egg)s.bonds.egg=1
   s.skills=triple(input.skills,5)
   s.houses=triple(input.houses,4)
   s.inventory=strings(input.inventory)

@@ -21,21 +21,19 @@ export async function withGame(check,options={}){
       assert.equal(process.env.SHOTS,undefined,'Screenshots require the real renderer')
       // Keep WebGL initialization, resource setup, rigs, UI, Rapier and
       // simulation intact. Opt-in only for tests without visual assertions.
-      await page.route('**/src/main.ts*',async route=>{
-        const response=await route.fetch()
-        const code=await response.text()
-        const base=new URL('.',route.request().url()).pathname
-        const patch=`import {Display as TestDisplay} from '${base}engine/display.ts'
-          import {BankReflection as TestMirror} from '${base}world/reflection.ts'
-          TestDisplay.prototype.draw=function(){this.dirty=false}
-          TestMirror.prototype.render=()=>{}
-          window.__simulationOnly=true
-        `
-        await route.fulfill({response,body:patch+code})
-      })
+      for(const [file,patch] of [
+        ['engine/display','Display.prototype.draw=function(){this.dirty=false}; window.__simulationOnly=true'],
+        ['world/reflection','BankReflection.prototype.render=()=>{}'],
+      ]){
+        await page.route('**/src/'+file+'.ts*',async route=>{
+          const response=await route.fetch()
+          await route.fulfill({response,body:await response.text()+'\n;'+patch+'\n'})
+        })
+      }
     }
     await page.goto(process.env.DEV_URL||'http://localhost:5182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.game?.display)
+    if(process.env.LOGIC_ONLY==='1')assert.equal(await page.evaluate(()=>window.__simulationOnly),true)
     await page.evaluate(()=>{
       const g=window.game
       g.display.sample=()=>false

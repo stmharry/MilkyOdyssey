@@ -1,4 +1,6 @@
 import * as T from 'three'
+import type { Actor } from '../art/contracts.ts'
+import { Party } from './party.ts'
 import { Hero, type Pose } from '../art/hero.ts'
 import { heroShadow } from '../art/sole.ts'
 import { Effects } from '../art/effects.ts'
@@ -25,8 +27,9 @@ export class Adventure {
   world:Landscape
   physics:Collision
   camera:Chase
-  hero=new Hero()
-  shadow=heroShadow(this.hero)
+  hero:Actor=new Hero()
+  party:Party
+  shadow=heroShadow(()=>this.hero)
   effects=new Effects()
   audio=new Soundscape()
   life:Breeze
@@ -45,6 +48,7 @@ export class Adventure {
   nextSave=7
   guided=false
   private look=new T.Vector3()
+  private normal=new T.Vector3()
   constructor(canvas:HTMLCanvasElement) {
     this.display=new Display(canvas)
     const {scene,camera,small}=this.display
@@ -73,6 +77,7 @@ export class Adventure {
     this.village=new Village(this)
     scene.add(this.village.root)
     this.fight=new Combat(this)
+    this.party=new Party(this)
     el('ui').addEventListener('input',e=>{
       const node=e.target as HTMLInputElement
       const key=node.dataset.pref
@@ -119,6 +124,8 @@ export class Adventure {
     this.saveData.started=true
     this.played=0;this.guided=false
     this.ui.screen('playing',this.input)
+    this.party.sync()
+    this.party.reset()
     this.audio.scene(0,'explore')
     this.audio.play('chime')
     this.village.refresh();this.save();this.status()
@@ -150,12 +157,15 @@ export class Adventure {
     const state=this.saveData
     this.ui.panel('menu','旅途手札',`奶蛙村　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
       option('close','繼續旅程','play'),option('map','區域地圖','map'),
+      option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
       option('journal','委託與回憶','scroll'),option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
       option('return','回到風起坡','home'),option('title','回到標題畫面','back'),
     ].join(''))
   }
   command(id:string) {
     this.audio.play('ui',0,.7)
+    if(this.party.album.command(id))return
+    if(this.ui.page==='party')this.draw(0)
     switch(id){
       case 'begin':this.start();break
       case 'sound':this.saveData.settings.sound=!this.saveData.settings.sound;this.configure();this.save();break
@@ -174,6 +184,7 @@ export class Adventure {
       case 'return':
         this.fight.clear()
         this.motor.reset(this.world.land.spawn);this.camera.reset();this.effects.clear()
+        this.party.reset()
         this.ui.screen('playing',this.input);this.save();break
       case 'close':
         this.ui.screen(this.ui.mode==='title'?'title':'playing',this.input)
@@ -181,6 +192,7 @@ export class Adventure {
       case 'title':
         this.save()
         this.motor.reset(this.world.land.spawn)
+        this.party.story(true)
         this.hero.root.rotation.y=-.977
         this.effects.clear()
         this.fight.clear()
@@ -228,6 +240,7 @@ export class Adventure {
     this.fight.step(dt,dx,dz)
     if(this.ui.mode!=='playing')return
     this.dew.update(this.elapsed,m.position,true,(pos,label)=>{
+      this.party.gain()
       this.audio.play('coin')
       this.effects.burst('coin',pos,0,.492)
       this.status()
@@ -255,7 +268,8 @@ export class Adventure {
     if(this.ui.mode!=='playing'){
       this.ui.navigate(h)
       h.end()
-      if(this.ui.mode==='title'&&(!this.ui.page||this.display.dirty))this.draw(dt)
+      if(this.ui.page==='party')this.party.album.draw(dt)
+      else if(this.ui.mode==='title'&&(!this.ui.page||this.display.dirty))this.draw(dt)
       else if(this.ui.mode==='paused'&&this.display.dirty)this.display.draw()
       return
     }
@@ -300,22 +314,23 @@ export class Adventure {
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
     }
-    this.hero.root.visible=this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55
+    this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
     this.shadow.visible=this.hero.root.visible
-    this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
+    if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
     const land=this.world.land
     const floor=Math.max(land.water,land.floor(p.x,p.z))
     this.shadow.position.set(p.x,floor+.059,p.z)
     const hx=(land.floor(p.x+.1,p.z)-land.floor(p.x-.1,p.z))*5
     const hz=(land.floor(p.x,p.z+.1)-land.floor(p.x,p.z-.1))*5
-    if(m.grounded&&m.roll===0&&p.y>=land.water)this.hero.incline(hx,hz)
-    this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),new T.Vector3(-hx,1,-hz).normalize())
+    if(m.grounded&&m.roll===0&&p.y>=land.water&&this.hero instanceof Hero)this.hero.incline(hx,hz)
+    this.shadow.quaternion.setFromUnitVectors(this.look.set(0,0,1),this.normal.set(-hx,1,-hz).normalize())
     this.shadow.scale.setScalar(1-.46*smooth(.02,2.5,p.y-floor))
     this.world.update(t,p,d.camera,d.quality,dt,this.director.current?.shot==='summit'?this.village.watcher.root.position:p)
     this.life.update(t)
     this.village.animate(t,dt)
     this.fight.animate(dt)
+    this.party.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),.38,0)
     this.world.mirror.render(d.renderer,d.camera,d.quality,t)

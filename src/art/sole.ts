@@ -1,21 +1,24 @@
 import * as T from 'three'
-import type { Hero } from './hero.ts'
+import type { Actor } from './contracts.ts'
 
 /** One ground patch for both soles and the soft shadow under the body.
  * Project the actual animated ankle pivots onto this patch so a lifted
  * foot can separate from its shadow and a planted one has a contact edge. */
-export function heroShadow(hero:Hero){
+export function heroShadow(actor:()=>Actor|undefined){
   const left=new T.Vector3(),right=new T.Vector3()
+  const paws=new T.Vector3(),pads=new T.Vector3()
+  let last:Actor|undefined
+  let pivots:Array<T.Object3D|undefined>=[]
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,
-    uniforms:{left:{value:left},right:{value:right},strength:{value:1}},
+    uniforms:{left:{value:left},right:{value:right},paws:{value:paws},pads:{value:pads},strength:{value:1}},
     vertexShader:`varying vec2 local;
       void main(){
         local=position.xy;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:`varying vec2 local;
-      uniform vec3 left,right;
+      uniform vec3 left,right,paws,pads;
       uniform float strength;
       float sole(vec3 foot){
         vec2 v=local-foot.xy;
@@ -29,6 +32,7 @@ export function heroShadow(hero:Hero){
         vec2 f=local*vec2(.804,1.025);
         float base=max(0.,1.-dot(f,f));
         float toes=max(sole(left),sole(right));
+        toes=max(toes,max(sole(paws),sole(pads)));
         float core=.555*base*base*base;
         gl_FragColor=vec4(.045,.053,.07,mix(core,1.,toes)*strength);
       }`,
@@ -37,14 +41,27 @@ export function heroShadow(hero:Hero){
   shadow.rotation.x=-Math.PI/2
   shadow.renderOrder=1
   shadow.onBeforeRender=()=>{
+    const hero=actor()
+    if(!hero)return
+    if(hero!==last){
+      last=hero
+      const paw=hero.root.name==='奶狗'||hero.root.name==='奶貓'
+      const joint=(id:string)=>hero.root.getObjectByName(id)
+      pivots=[-1,1].map(s=>joint('ankle.'+s)??joint('boot.'+s))
+      if(paw)pivots.push(joint('hand.-1'),joint('hand.1'))
+    }
     const place=(p:T.Vector3,index:number)=>{
-      hero.limbs[index].foot.localToWorld(p.set(0,-.123,.069))
+      const foot=pivots[index]
+      if(!foot){p.set(0,0,1);return}
+      foot.localToWorld(p.set(0,-.123,.069))
       shadow.worldToLocal(p)
     }
     // In shallow water the river runs above the feet.
     mat.uniforms.strength.value=T.MathUtils.clamp(1.22-(shadow.position.y-hero.root.position.y)*3.26,.18,1)
     place(left,0)
     place(right,1)
+    place(paws,2)
+    place(pads,3)
   }
   return shadow
 }

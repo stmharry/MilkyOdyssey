@@ -1,5 +1,8 @@
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
+import { Homecoming } from './homecoming.ts'
+import { breakfast, buried } from '../art/picnic.ts'
+import { dogArt } from '../art/companions/travelers.ts'
 import { eggArt } from '../art/companions/egg.ts'
 import { sigmaArt } from '../art/companions/echoes.ts'
 import { cairn, chest, guardian } from '../art/town.ts'
@@ -34,6 +37,11 @@ export function ringBell(index:number,id:string) {
   return bellSequence[index]===id?index+1:id===bellSequence[0]?1:0
 }
 const regalia={river:{color:0x378586,name:'河',pitch:.76},leaf:{color:0x6f9147,name:'葉',pitch:1},wind:{color:0xf0af38,name:'風',pitch:1.27}}
+const letters=[
+  ['寄給昨天的信','「明天要下雨。門口的傘不用拿進來，有人會來借。」信封上有一個濕濕的爪印。'],
+  ['寄給今天的信','「叫大家起床的事就交給你。」信紙背面畫了個戴圍巾的圓圈。'],
+  ['寄給明天的信','「我們一起坐在草坡上。你扔出一根樹枝。這一次我沒有去撿，因為我怕回來的時候，你又不在了。」'],
+]
 export class Village {
   root=new T.Group()
   watcher=sigmaArt()
@@ -47,6 +55,8 @@ export class Village {
   private frameAt=-1
   private marker=new T.Vector3()
   private local:{point:PointOfInterest;animate?:(dt:number)=>void}[]=[]
+  private served=false
+  private steam={value:0}
   private tone=0
   private ground:Adventure['world']['land']
   private echo=new T.Group()
@@ -60,6 +70,16 @@ export class Village {
     this.watcher.root.rotation.y=.19
     this.watcher.root.scale.setScalar(1.28)
     this.guest('egg','奶蛋',this.egg,-1.44,16.52,()=>this.meetEgg(),1.08)
+    this.guest('dog','解開奶狗的項圈',dogArt(),-17,-29,()=>this.meetDog(),1.5)
+    const table=breakfast(this.steam)
+    table.rotation.y=.15
+    this.point('table','查看早餐',table,16.17,24.12,()=>this.table(),1.24,3.25)
+    table.position.y-=.118
+    for(const [i,[x,z]] of [[-6.6,12.05],[9.78,-20.52],[-25.96,-17.85]].entries()){
+      const id='nose0/'+i
+      const urn=this.point(id,'挖出封好的陶罐',buried(),x,z,()=>this.letter(id),.54,2.76)
+      urn.enabled=()=>this.book.has('rescued0')&&!this.book.data.found.includes(id)
+    }
     this.guest('well','守井人陶伯',guardian('well'),-2.746,-8.617,()=>this.well())
     this.guest('mill','守風人阿轉',guardian('mill'),8.58,-9.73,()=>this.mill())
     const bells:[typeof bellSequence[number],number,number][]=[['river',-6.58,-4.8],['wind',-10.78,-3.55],['leaf',-14.79,-5.62]]
@@ -131,7 +151,7 @@ export class Village {
   }
   meetEgg() {
     if(this.book.has('met')){
-      this.talk('egg',[line('egg',this.book.has('echo')?'我聽見了。奶狗在鐘裡面。牠還在搖尾巴。':
+      this.talk('egg',[line('egg',this.book.has('rescued0')?'我跟奶狗約好了。牠叫第一聲，我就準備早飯。今天吃了八次。':this.book.has('echo')?'我聽見了。奶狗在鐘裡面。牠還在搖尾巴。':
         this.book.has('well')?'風車旁的阿轉什麼都看得到。他得原地看，不能追上去。':'陶伯住在橋那頭的井邊。請別告訴他井水變白了，他有點愛面子。')])
       return
     }
@@ -148,8 +168,68 @@ export class Village {
       prose('山巔上的影子','你慢了一聲。','summit'),
       line('egg','奶狗的叫聲從村鐘裡傳出來。先過橋找陶伯，他能聽見水裡的聲音。'),
     ],()=>{
-      this.reward('met',12,'接下委託　·　少了一聲')
-      this.book.data.bonds.egg=1
+      this.game.party.recruit('egg')
+      this.reward('met',12,'奶蛋加入　·　召喚朝陽盾')
+    })
+  }
+  meetDog(){
+    this.talk('dog',[
+      prose('鐘野　｜　歸來','奶狗緊緊咬著鐘擺。剛才聽見的抓撓聲，是牠把鐘往回撥。','far'),
+      line('dog','汪！'),
+      line('frog','別怕。我來接你了。'),
+      prose('被咬花的銅牌','項圈上刻了兩行字。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),
+      line('frog','原來你也在找我。'),
+      {...line('dog','汪。'),choices:[
+        {label:'蹲下，讓牠聞一聞',reply:[prose('奶狗','牠聞了三次才放心，把整顆頭靠在你的膝蓋上。')],onChoose:()=>this.book.mark('kneel')},
+        {label:'把狗繩收起來',reply:[prose('奶狗','牠把繩子叼回來，纏住你的手腕。這回輪到牠牽你了。')]},
+      ]},
+      prose('銅牌背面','有個人用你的筆跡，刻下早飯的時間。七年後的今天。'),
+      line('frog','走吧。先回日照祠，把飯端上桌。'),
+    ],()=>{
+      const g=this.game
+      g.party.recruit('dog',true)
+      if(this.book.has('kneel'))g.party.gain(2,'dog')
+      this.reward('rescued0',42,'奶狗同行　·　支援鍵可嗅跡尋寶')
+    })
+  }
+  table(){
+    if(this.book.has('chapter0')){
+      this.game.audio.play('heal')
+      this.game.fight.health=this.game.fight.maxHP
+      this.game.ui.toast('熱騰騰的早飯　·　生命已回復')
+      return
+    }
+    this.get('egg').root.visible=false
+    this.game.director.stage=new Homecoming(this.get('table').root,this.ground)
+    this.talk('table',[
+      prose('日照祠　｜　第三碗','河水沸騰的聲音小了。桌上三碗飯還冒著熱氣。每一雙筷子都朝著山門。','far'),
+      line('egg','那天夜裡，全家人一起在這裡等你。'),
+      line('frog','我去了哪裡？'),
+      line('egg','我不知道。進門的是你，說要去找你的也是你。'),
+      prose('山巔上的影子','你只把鐘停了一下。這次，能不能把它留給我？','summit'),
+      prose('打開信封','一根沾著霧水的羽毛飄出來。紙上寫著「森林裡的鳥，忘記了怎麼叫醒太陽。」','prop'),
+      line('frog','我先去把奶雞叫醒。'),
+      line('dog','汪。'),
+      line('egg','吃完再去。'),
+      prose('第一章　｜　少了一聲','你們很安靜地吃完早飯。吃了整整七分鐘。這一次，鐘走了七分鐘。','far'),
+    ],()=>{
+      this.game.party.gain(3,'dog');this.game.party.gain(3,'egg');this.game.party.gain(3,'frog')
+      this.reward('chapter0',50,'第一章完成　·　少了一聲')
+      this.game.audio.play('win')
+    })
+  }
+  private get posts(){return this.book.data.found.filter(x=>x.startsWith('nose0/')).length}
+  letter(id:string){
+    const part=this.posts
+    if(part>=letters.length||!this.book.find(id,26))return
+    const [title,text]=letters[part]
+    this.talk(id,[prose('奶狗的郵局　·　'+title,text,'prop'),line('dog',part===2?'嗚。':'汪。')],()=>{
+      this.game.party.gain(3,'dog')
+      this.game.party.trace=undefined
+      if(part===2){
+        this.reward('post',72,'奶狗的郵局　·　三封信都送到了')
+      }else this.game.ui.toast('找到信件　'+(part+1)+' / 3　＋26 蛙幣')
+      this.game.audio.play('chest')
     })
   }
   well(){
@@ -239,7 +319,25 @@ export class Village {
     else if(!b.has('boss0')){
       const waiting=this.game.fight&&!this.game.fight.canBegin()
       goal(waiting?'擊退鐘野的守衛':'在爪印石臺喚醒村鐘','echo')
-    }else goal('鐘野已安寧，探索村裡的木匣')
+    }else if(!b.has('rescued0'))goal('去鐘野中央接奶狗回家','dog')
+    else if(!b.has('chapter0'))goal('回日照祠吃早飯','table')
+    else if(!b.has('post'))goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
+    else goal('探索白河流域，收集晨露與木匣')
+    this.get('egg').root.visible=(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
+    this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')
+    const table=this.get('table').root
+    table.visible=b.has('rescued0')
+    if(table.visible&&!this.served){
+      this.served=true
+      const {x,y,z}=table.position
+      const physics=this.game.physics
+      const shape={x,y:y+.49,z,width:3.18,depth:1.37,height:.98,yaw:table.rotation.y}
+      this.game.world.walls.push(shape)
+      physics.add(shape)
+      physics.world.step()
+      this.game.camera.lookPast(table,1.31,1.51)
+    }
+    for(const p of this.points)if(p.id.startsWith('nose'))p.root.visible=p.enabled()&&p.id===this.game.party?.trace?.id
     this.get('echo').label=b.has('echo')&&!b.has('boss0')?'敲響村鐘':'查看爪印'
     this.echo.visible=true
     this.sign.visible=b.has('mill')&&!b.has('boss0')
@@ -248,6 +346,8 @@ export class Village {
   journal(){
     return `<div id="questNotes">
       <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯說，先聽河，再看葉，最後才有風。</p>':''}</div>
+      ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
+      ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
         `<div class="record"><h3>${s.title}</h3><p>${s.say}</p></div>`:
         `<div class="record"><h3>未拆的木匣</h3><p class="dim">${['竹窗後院的草叢','日照祠後方，朝向河岸','西邊河岸，一棵紅樹以西'][i]}</p></div>`).join('')}
@@ -273,28 +373,30 @@ export class Village {
     el('markers').innerHTML='<div id="waypoint" hidden></div>'
   }
   guide(t:number){
-    const p=this.objective.point,marker=el('waypoint')
-    if(!p||!this.book.data.settings.guides||p===this.active){
+    const p=this.objective.point,marker=el('waypoint'),scent=this.game.party.trace
+    const at=scent?.position??p?.root.position
+    if(!at||(!scent&&!this.book.data.settings.guides)||(scent?scent.id===this.active?.id:p===this.active)){
       marker.hidden=true;return
     }
     marker.hidden=false
     const {camera}=this.game.display
-    const d=distance(p.root.position,this.game.motor.position)
-    this.marker.copy(p.root.position);this.marker.y+=p.height+1.17+Math.sin(t*2.8)*.069
+    const d=distance(at,this.game.motor.position)
+    this.marker.copy(at);this.marker.y+=(scent?.94:p!.height)+1.17+Math.sin(t*2.8)*.069
     camera.updateMatrixWorld()
     this.marker.project(camera)
     const off=Math.abs(this.marker.x)>.855||Math.abs(this.marker.y)>.78||this.marker.z>1||
       (Math.abs(this.marker.x)<.196/camera.aspect&&this.marker.y<.048)
     let x=50+this.marker.x*50,y=50-this.marker.y*50,theta=0
     if(off){
-      const a=heading(this.game.motor.position,p.root.position)-this.game.camera.yaw
+      const a=heading(this.game.motor.position,at)-this.game.camera.yaw
       theta=Math.atan2(Math.sin(a),-Math.cos(a))
       const right=Math.sin(theta)>.001
       x=right?90.5:9.5
       y=45-Math.cos(theta)*10
     }
     marker.style.left=x+'%';marker.style.top=y+'%'
-    if(this.frameAt<t||marker.classList.contains('edge')!==off){
+    if(this.frameAt<t||marker.classList.contains('edge')!==off||marker.classList.contains('scent')!==!!scent){
+      marker.classList.toggle('scent',!!scent)
       this.frameAt=t+.128
       marker.classList.toggle('edge',off)
       marker.innerHTML=`<span class="mark">${Math.ceil(d)} m</span>${icon(off?'arrow':'diamond')}`
@@ -307,10 +409,11 @@ export class Village {
     this.highland.detailed.visible=g.display.camera.position.distanceToSquared(this.watcher.root.position)<24*24
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible)return
+    this.steam.value=t
     this.watcher.animate(dt,{stance:'proud',look:.22})
     for(const {point,animate}of this.local){
       animate?.(dt)
-      if(point.actor){
+      if(point.actor&&point.root.visible){
         const d=distance(point.root.position,player)
         if(d<8)point.root.rotation.y=turn(point.root.rotation.y,heading(point.root.position,player),decay(5,dt))
         point.actor.animate(dt,{mouth:g.director.focus===point.root&&scene?.actor!=='frog'?g.director.mouth:0})

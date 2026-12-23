@@ -6,6 +6,13 @@ import { el } from '../ui/shell.ts'
 import type { Adventure } from './adventure.ts'
 import { names,type Role } from './roster.ts'
 
+/** A staged scene can introduce other actors without moving the player's
+ * real collision body or writing a cinematic pose into the autosave. */
+export interface Stage {
+  frame(camera:T.PerspectiveCamera,line:Line,dt:number,age:number,reduced:boolean):{distance:number;aperture:number}
+  dispose():void
+}
+
 export type Choice={label:string;reply:Line[];onChoose?:()=>void}
 export interface Line {
   who:string
@@ -23,6 +30,7 @@ export class Director{
   box:HTMLElement
   current?:Line
   focus?:T.Object3D
+  stage?:Stage
   private pending:Line[]=[]
   private finish?:()=>void
   private age=0
@@ -56,6 +64,7 @@ export class Director{
     const g=this.game
     this.finish=onEnd;this.pending=[...lines];this.focus=focus
     this.actorHeight=height
+    g.party.story(true)
     g.ui.screen('scene',g.input)
     el('toast').hidden=true
     this.box.hidden=false
@@ -101,11 +110,13 @@ export class Director{
     this.end()
   }
   private end() {
+    this.stage?.dispose();this.stage=undefined
     this.current=undefined;this.focus=undefined
     const done=this.finish
     this.finish=undefined
     this.box.hidden=true
     this.game.display.renderer.shadowMap.needsUpdate=true
+    this.game.party.story(false)
     this.game.ui.screen('playing',this.game.input)
     this.game.audio.scene(this.game.saveData.region,'explore')
     done?.();this.game.save();this.game.status()
@@ -126,6 +137,13 @@ export class Director{
   frame(dt:number) {
     const g=this.game,c=g.display.camera,hero=g.motor.position,l=this.current,focus=this.focus
     if(!l||!focus)return
+    if(this.stage&&l.shot!=='summit'){
+      if(this.first)g.display.renderer.shadowMap.needsUpdate=true
+      const shot=this.stage.frame(c,l,dt,this.age,g.saveData.settings.reduced)
+      this.distance=shot.distance;this.aperture=shot.aperture
+      this.first=false
+      return
+    }
     const close=l.shot==='hero'||(!l.shot&&l.actor==='frog')
     const summit=l.shot==='summit',wide=l.shot==='far',vista=summit&&!!l.actor
     const portrait=c.aspect<1.12

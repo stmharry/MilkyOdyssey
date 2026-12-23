@@ -93,7 +93,11 @@ try{
   }
   await resume()
   const saved=await save()
-  console.log('New game data preserved. Reloading offline.')
+  assert.ok(saved.schema>=3,'A pending legacy journey was not migrated')
+  assert.deepEqual(saved.party,['frog','egg'])
+  assert.equal(saved.partner,'egg')
+  assert.equal(saved.bonds.egg,1)
+  console.log('New game data preserved. Reloading offline.',saved.schema,saved.party)
   await ctx.setOffline(true)
   await page.reload({waitUntil:'domcontentloaded'})
   await loaded(to.version)

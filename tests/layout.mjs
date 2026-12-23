@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 
 const dir=resolve(process.env.SHOTS||'test-results/layout')
 mkdirSync(dir,{recursive:true})
+const paired=process.env.PAIR==='1'
 const sizes=[
   [320,568,0,0,0],[568,320,0,0,0],[667,375,0,0,0],[844,390,47,21,0],
   [390,844,0,34,47],[932,430,59,21,0],[1024,768,0,20,0],
@@ -43,7 +44,7 @@ await withGame(async(page,_shot,ctx)=>{
     for(const [name,r] of Object.entries({title,start,version}))inside(name,r,width,height)
     clear('brand/start',title,start);clear('start/version',start,version)
     assert.ok(title.x>=side-1&&start.x>=side-1&&start.right<=width-side+1)
-    if([320,568,390,844,932].includes(width)){
+    if(!process.env.LOGIC_ONLY&&[320,568,390,844,932].includes(width)){
       await page.evaluate(()=>game.draw(.1))
       await page.screenshot({path:resolve(dir,'title-'+width+'.png'),animations:'disabled'})
     }
@@ -59,17 +60,26 @@ await withGame(async(page,_shot,ctx)=>{
     assert.ok(status.x>=side-1&&status.y>=top-1&&buttons.right<=width-side+1)
     clear('status/toolbar',status,buttons)
     clear('thumb/interaction',stick,prompt)
+    // Reserve the space even when no foe stands beside this prompt.
+    if(paired)await page.evaluate(()=>{document.querySelector('[data-action=fusion]').hidden=false})
     const actions=await page.locator('#actions button:visible').evaluateAll(list=>list.map(el=>el.getBoundingClientRect().toJSON()))
-    assert.ok(actions.length>=4)
+    assert.ok(actions.length>=(paired?6:4))
+    if(paired){
+      for(let i=0;i<actions.length;i++)for(const b of actions.slice(i+1)){
+        const a=actions[i]
+        const d=Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)
+        assert.ok(d>=(a.width+b.width)*.5,'action circles overlap '+JSON.stringify([width,height,a,b]))
+      }
+    }
     for(const r of actions){
       inside('action',r,width,height)
       assert.ok(r.width>=44&&r.height>=44&&r.right<=width-side+.51&&r.bottom<=height-bottom+.51,JSON.stringify(r))
       clear('actions/interaction',r,prompt)
     }
-    if([320,568,390,844,932].includes(width)){
+    if(!process.env.LOGIC_ONLY&&[320,568,390,844,932].includes(width)){
       await page.evaluate(()=>game.draw(.1))
       await page.screenshot({path:resolve(dir,'prompt-'+width+'.png'),animations:'disabled'})
     }
     console.log('Canvas, safe areas and controls',width,height,side,bottom,top)
   }
-},{viewport:{width:844,height:390}})
+},{viewport:{width:844,height:390},save:paired?{schema:2,started:true,flags:['met','well','bellStart']}:undefined})

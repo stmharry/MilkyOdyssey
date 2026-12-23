@@ -41,3 +41,6 @@
   #interact{bottom:14%}
 }
 @media(orientation:portrait){.subtitles{width:94vw}.replies button{width:90%}#interact{bottom:31%}}
+#waypoint.scent,#waypoint.scent svg{color:#8effec}
+#waypoint.scent:not(.edge) svg{fill:#136d66}
+#waypoint.scent .mark{background:#0d3936db}

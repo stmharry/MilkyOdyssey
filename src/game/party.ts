@@ -1,0 +1,317 @@
+import * as T from 'three'
+import { heroShadow } from '../art/sole.ts'
+import { disposeTree } from '../art/mesh.ts'
+import { Fusion } from './fusion.ts'
+import { Tracking } from '../art/tracking.ts'
+import type { Actor } from '../art/contracts.ts'
+import type { Adventure } from './adventure.ts'
+import { distance, heading, decay, clamp, turn, mix } from '../engine/math.ts'
+import { befriend, bondLevel, chooseRole, createActor, souls } from './souls.ts'
+import { names, type Role } from './roster.ts'
+import { el,action } from '../ui/shell.ts'
+import { Album } from '../ui/album.ts'
+import type { PointOfInterest } from './village.ts'
+import type { Enemy } from './enemy.ts'
+
+interface Trace {id:string;position:T.Vector3;name:string}
+/** Combat and exploration use the same two travelling actors.
+ * The original narrator still appears in story cutaways after switching. */
+export class Party {
+  base:Actor
+  lead:Actor
+  buddy?:Actor
+  album:Album
+  fusion:Fusion
+  leadId:Role='frog'
+  buddyId?:Role
+  private shadow=heroShadow(()=>this.buddy)
+  private bubble=new T.Mesh(new T.SphereGeometry(1.21,20,12),new T.ShaderMaterial({
+    vertexShader:`varying float rim;void main(){
+      vec4 p=modelViewMatrix*vec4(position,1.);
+      rim=pow(1.-abs(dot(normalize(normalMatrix*normal),normalize(p.xyz))),2.);
+      gl_Position=projectionMatrix*p;
+    }`,
+    fragmentShader:`varying float rim;void main(){gl_FragColor=vec4(.38,.965,1.,.034+.83*rim);}`,
+    transparent:true,depthWrite:false,
+  }))
+  private tracking=new Tracking()
+  private origin=new T.Vector3()
+  private aim=new T.Vector3()
+  private offset=new T.Vector3()
+  private follow=new T.Vector3()
+  private last=new T.Vector3()
+  private speed=0
+  private leap=0
+  private castTime=0
+  private supportPending=0
+  private delay=0
+  private nearTime=0
+  private button:HTMLElement
+  private trophy:HTMLElement
+  private trailTime=0
+  private calm=0
+  trace?:Trace
+  spent=false
+  cooldown=0
+  constructor(readonly g:Adventure){
+    this.base=this.lead=g.hero
+    this.bubble.visible=this.shadow.visible=false
+    g.display.scene.add(this.shadow,this.tracking.root,this.bubble)
+    el('actions').insertAdjacentHTML('beforeend',action('partner','同伴支援','R'))
+    this.button=el('actions').querySelector('[data-action=partner]')!
+    this.button.hidden=true
+    el('hud').insertAdjacentHTML('beforeend','<button hidden id="mate" data-do="party"></button>')
+    this.trophy=el('mate')
+    this.album=new Album(this)
+    this.fusion=new Fusion(this)
+  }
+  get state(){return this.g.saveData}
+  has(r:Role){return this.leadId===r||this.buddyId===r}
+  story(value:boolean){
+    this.g.hero=value?this.base:this.lead
+    this.lead.root.visible=!value
+    this.base.root.visible=value||this.lead===this.base
+    if(this.buddy)this.buddy.root.visible=!value
+    this.shadow.visible=!value&&!!this.buddy
+    if(value){this.bubble.visible=false;this.tracking.root.visible=false}
+  }
+  recruit(role:Role,auto=false) {
+    const s=this.state,g=this.g
+    if(s.party.includes(role))return false
+    s.party.push(role)
+    s.bonds[role]=1
+    if(auto||s.party.length===2)s.partner=role
+    this.sync()
+    g.audio.play('quest');g.effects.burst('quest',g.motor.position,g.motor.facing,1.3)
+    g.save()
+    return true
+  }
+  gain(n=1,role=this.buddyId) {
+    if(!role)return
+    if(befriend(this.state,role,n)){
+      this.g.audio.play('chime')
+      this.g.ui.toast(`${names[role]}　·　羈絆 ${bondLevel(this.state,role)}`)
+    }
+  }
+  select(slot:'lead'|'partner',role:Role) {
+    const g=this.g
+    if(g.fight.activeFight){g.ui.toast('先離開戰鬥，再交換位置。');return}
+    if(!chooseRole(this.state,slot,role))return
+    this.sync();g.save()
+    g.effects.burst('quest',g.motor.position,g.motor.facing)
+    g.audio.play('chime')
+  }
+  sync(){
+    const s=this.state,g=this.g
+    const id=s.party.length>1?s.partner:undefined
+    if(this.leadId!==s.lead){
+      if(this.lead!==this.base)disposeTree(this.lead.root)
+      this.leadId=s.lead
+      this.lead=s.lead==='frog'?this.base:createActor(s.lead)
+      this.lead.root.position.copy(g.motor.position)
+      if(this.lead!==this.base)g.display.scene.add(this.lead.root)
+    }
+    if(id!==this.buddyId){
+      if(this.buddy)disposeTree(this.buddy.root)
+      this.buddyId=id
+      this.buddy=id?createActor(id):undefined
+      if(this.buddy){
+        this.buddy.root.scale.setScalar(id==='egg'?.94:.79)
+        g.display.scene.add(this.buddy.root)
+      }
+    }
+    this.story(false)
+    this.fusion.sync()
+    this.place()
+    this.button.hidden=this.trophy.hidden=!id
+    if(id){
+      this.button.title=names[id]+' · '+souls[id].skill+' · R'
+      this.button.ariaLabel=this.button.title
+      this.button.dataset.label=names[id]
+      this.trophy.innerHTML=`<b>R</b> ${names[id]}<i></i>`
+    }
+    const skill=el('actions').querySelector<HTMLElement>('[data-action=skill]')!
+    skill.title=souls[s.lead].skill+' · Q';skill.ariaLabel=skill.title
+    g.village.refresh()
+  }
+  place(){
+    this.trace=undefined
+    this.trailTime=this.leap=0
+    if(!this.buddy)return
+    this.buddy.root.position.copy(this.g.motor.position)
+    this.follow.copy(this.g.motor.position)
+    this.updateCompanion(.13,true)
+  }
+  reset(){
+    this.spent=false;this.nearTime=this.delay=this.cooldown=this.supportPending=this.castTime=0
+    this.calm=0;this.fusion.stop();this.place()
+  }
+  rescue(){
+    if(!this.has('egg')||this.spent)return false
+    this.spent=true
+    const g=this.g,f=g.fight
+    f.health=Math.ceil(f.maxHP*(.32+.037*bondLevel(this.state,'egg')))
+    f.flinch=f.red=0;f.immune=2.14;f.shield=2.9
+    f.slowTime=.82
+    g.audio.play('heal');g.audio.voice('egg')
+    f.signal('朝陽再起　·　奶蛋接住了你',2.35)
+    g.effects.burst('revive',g.motor.position,g.motor.facing,1.5)
+    this.gain(2,'egg')
+    return true
+  }
+  private findTrace(){
+    const g=this.g
+    const secrets:PointOfInterest[]=g.village.points.filter(p=>p.id.startsWith('nose')&&p.enabled())
+    const options:Trace[]=secrets.map(p=>({id:p.id,position:p.root.position,name:'埋藏的氣味'}))
+    if(!options.length){
+      for(const it of g.dew.items)if(it.icon.visible)options.push({id:it.id,position:it.position,name:it.label+'的晨露'})
+      for(const p of g.village.points)if(p.id.startsWith('memory')&&p.enabled())options.push({id:p.id,position:p.root.position,name:'尚未開啟的木匣'})
+    }
+    const from=g.motor.position
+    this.trace=options.sort((a,b)=>distance(a.position,from)-distance(b.position,from))[0]
+    this.trailTime=38
+    if(this.trace)g.ui.toast(`奶狗聞到${this.trace.name}　·　${Math.ceil(distance(this.trace.position,from))} m`,2500)
+    else g.ui.toast('奶狗繞了一圈，聞到了自己的尾巴。')
+    g.village.refresh()
+  }
+  private strike(from:T.Vector3,foe:Enemy,power:number,guard:number){
+    const g=this.g,f=g.fight
+    const n=foe.damage(power*f.damageMultiplier,guard,heading(from,foe.position),7.3)
+    if(n){
+      this.fusion.earn(13)
+      f.hits++;f.comboTimer=2.2
+      f.float(foe.position,String(n),'strong',foe.top*.81)
+      g.effects.burst('critical',foe.position,foe.yaw,.93)
+      g.audio.play('hit')
+    }
+  }
+  cast(role:Role,partner:boolean){
+    const g=this.g,f=g.fight,m=g.motor,p=m.position
+    const foe=f.target(role==='dog'?13:7.69)
+    const target=foe?.position??p
+    const strength=1+(bondLevel(this.state,role)-1)*.095
+    const yaw=foe?heading(p,target):m.facing
+    const area=(origin:T.Vector3,r:number,damage:number,guard:number)=>{
+      for(const e of f.foes)if(e.alive&&distance(e.position,origin)<r+e.radius*.54)this.strike(p,e,damage*strength,guard)
+    }
+    if(partner){
+      this.castTime=.71;this.cooldown=(role==='egg'?10:7.8)/strength
+      g.audio.voice(role)
+      this.origin.copy(this.buddy?.root.position??p)
+      this.aim.copy(target)
+      this.leap=foe&&role!=='egg'?.61:0
+    }
+    switch(role){
+      case 'egg':
+        f.shield=(partner?4.3:3.55)*strength
+        g.effects.burst('shield',p,yaw,1.33)
+        g.audio.play('guard')
+        area(p,4.6,partner?9:21,33)
+        break
+      case 'dog':
+        if(!foe){
+          this.findTrace();this.cooldown=partner?2.5:this.cooldown
+          if(!partner)f.skillTime=2.5
+          g.effects.burst('bell',p,yaw,.88,0x79ffe3)
+          return
+        }
+        if(!partner)m.push(yaw,Math.min(57,distance(target,p)*8.7))
+        area(target,2.65,partner?31:39,51)
+        g.effects.burst('uppercut',target,yaw,1.13,0x9cfedf)
+        break
+      case 'frog':
+        area(target,5.12,32,32)
+        g.effects.burst('slam',target,yaw,1.37)
+        break
+    }
+    if(partner)f.signal(names[role]+'　·　'+souls[role].skill,1.06)
+  }
+  step(dt:number){
+    const g=this.g
+    for(const k of ['cooldown','supportPending','castTime','trailTime','leap'] as const)this[k]=Math.max(0,this[k]-dt)
+    if(this.trace&&(this.trailTime<=0||this.state.found.includes(this.trace.id))){
+      this.trace=undefined;g.village.refresh()
+    }
+    if(!this.buddyId)return
+    this.fusion.step(dt)
+    if(g.input.pressed('partner'))this.supportPending=.26
+    if(this.supportPending&&this.cooldown<=0&&!this.fusion.active){
+      this.supportPending=0
+      this.cast(this.buddyId,true)
+    }
+    if(this.spent){
+      this.calm=g.fight.activeFight?0:this.calm+dt
+      if(this.calm>12){this.spent=false;this.calm=0}
+    }
+    this.nearTime+=dt
+    if(this.nearTime>1&&g.motor.speed>1.6){
+      this.nearTime=0
+      this.delay++
+      if(this.delay>=48){this.delay=0;this.gain();this.gain(1,this.leadId)}
+    }
+  }
+  private updateCompanion(dt:number,snap=false){
+    const g=this.g,m=g.motor,c=this.buddy!
+    const position=c.root.position,p=m.position
+    const land=g.world.land
+    const a=g.camera.yaw
+    const side=g.fight.activeFight?2.06:1.65
+    const tail=g.fight.activeFight?1.12:.74
+    const v=this.offset.set(-Math.cos(a)*side+Math.sin(a)*tail,0,Math.sin(a)*side+Math.cos(a)*tail)
+    const sight=this.last.copy(p);sight.y+=.88
+    const length=v.length()
+    v.normalize()
+    const clearance=g.physics.clearLength(sight,v,length)
+    if(clearance<.95)v.set(Math.sin(a),0,Math.cos(a)).multiplyScalar(g.physics.clearLength(sight,v,1.54))
+    else v.multiplyScalar(clearance)
+    this.follow.copy(p).add(v)
+    if(this.trace&&this.buddyId==='dog'&&!g.fight.activeFight){
+      const goal=this.tracking.waypoint??this.trace.position
+      const y=heading(p,goal)
+      this.offset.set(Math.sin(y),0,Math.cos(y))
+      const clear=g.physics.clearLength(sight,this.offset,Math.min(1.92,distance(p,goal)))
+      this.follow.copy(p).addScaledVector(this.offset,clear)
+    }
+    this.follow.y=land.floor(this.follow.x,this.follow.z)
+    const d=distance(position,this.follow)
+    const speed=snap||d>8.5?1:Math.min(1,dt*(d>.41?clamp(4+d*2,4,12)/d:6))
+    this.last.copy(position)
+    if(this.fusion.active){
+      this.fusion.guide(position)
+    }else if(this.leap>0){
+      const t=1-this.leap/.61,amount=Math.sin(t*Math.PI)
+      position.lerpVectors(this.origin,this.aim,amount)
+      position.y+=1.04*amount
+    }else{
+      position.lerp(this.follow,speed)
+      position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
+    }
+    this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
+    const yaw=this.fusion.active?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
+    this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
+    this.shadow.scale.setScalar(.74)
+    const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
+    c.animate(dt,{speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:cast>.4?'proud':'walk',mouth:cast*.46})
+  }
+  animate(dt:number){
+    const g=this.g,playing=g.ui.mode==='playing'
+    this.bubble.visible=playing&&g.fight.shield>0
+    if(this.bubble.visible){
+      this.bubble.position.copy(g.motor.position);this.bubble.position.y+=1.05
+      this.bubble.scale.setScalar(1.13+.013*Math.sin(g.elapsed*9))
+    }
+    if(this.buddy)this.buddy.root.visible=playing
+    this.shadow.visible=playing&&!!this.buddy
+    this.tracking.update(dt,g.motor.position,playing?this.trace?.position:undefined,g.world.land,g.world.walls)
+    if(!this.buddy||!playing)return
+    this.fusion.render()
+    this.updateCompanion(dt)
+    const label=this.cooldown?String(Math.ceil(this.cooldown)):''
+    if(this.button.dataset.remain!==label){
+      this.button.dataset.remain=label
+      this.trophy.querySelector('i')!.textContent=label?label+' 秒':''
+    }
+    this.button.classList.toggle('charged',this.castTime>.04)
+  }
+}

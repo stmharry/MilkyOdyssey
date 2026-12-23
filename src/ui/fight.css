@@ -33,7 +33,7 @@
 .pop.nature{color:#94ffe0}
 @keyframes scoreUp{0%{opacity:0;scale:.6}13%{opacity:1;scale:1.22}32%{scale:1}67%{opacity:1}100%{opacity:0;translate:14px -9vmin}}
 .tracking{background:#eedda3;color:#223637}
-[data-action=skill]{right:2.28em;bottom:.18em}
+[data-action=skill]{right:2.385em;bottom:.17em}
 .action[data-remain]:not([data-remain=""]) svg{opacity:.13}
 .action[data-remain]:after{content:attr(data-remain);position:absolute;inset:0;display:grid;place-items:center;font:600 .32em system-ui,Text,sans-serif}
 .action.charging,.action.charged{border-color:#fff5c2;background:#e29526cb;box-shadow:0 0 16px #ffe294bd}

@@ -98,6 +98,9 @@ await withGame(async(page,shot)=>{
     const attacker=f.foes.find(e=>e.alive)
     f.health=2;f.immune=0;g.motor.roll=0
     f.hurt(attacker,20)
+    if(!g.party.spent||f.health<=0||g.ui.mode!=='playing')throw Error('Companion rescue did not trigger')
+    f.immune=f.shield=0
+    f.hurt(attacker,150)
     const page=g.ui.page
     g.command('return')
     return {page,hp:f.health,flags:g.saveData.flags}

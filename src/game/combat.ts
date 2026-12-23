@@ -130,6 +130,7 @@ export class Combat {
       prose(boss.name,'鐘腹裡傳來細小的抓撓聲。先擊破外殼，聽清楚裡面的動靜。','boss'),
     ],()=>{
       this.health=this.maxHP
+      g.party.reset()
       this.lock=boss;this.danger=5
       this.lastMusic=''
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
@@ -204,6 +205,7 @@ export class Combat {
     if(this.slowTime>0)return
     const g=this.game
     this.slowTime=.78;this.counter=1.51;this.immune=.52
+    g.party.fusion.earn(31)
     this.signal('瞬隙　·　下一擊加倍',1.12)
     g.audio.play('perfect')
     g.effects.burst('perfect',g.motor.position,g.motor.facing)
@@ -213,6 +215,7 @@ export class Combat {
     const g=this.game,m=g.motor
     if(this.immune>0||this.defeated||m.invulnerable)return
     if(this.shield>0){
+      g.party.fusion.earn(21)
       this.shield=Math.max(0,this.shield-1.43);this.immune=.58
       g.effects.burst('shield',m.position,m.facing);g.audio.play('guard')
       this.float(m.position,'格擋','nature')
@@ -226,7 +229,7 @@ export class Combat {
     this.float(m.position,'−'+n,'hurt',2.1)
     g.effects.burst('hit',this.x0.copy(m.position).setY(m.position.y+1),m.facing,.84,0xff776b)
     g.audio.play('hurt')
-    if(this.health<=0)this.fall()
+    if(this.health<=0&&!g.party.rescue())this.fall()
   }
   private fall(){
     const g=this.game
@@ -239,6 +242,7 @@ export class Combat {
     const amount=isBoss?125:foe.kind==='brute'?21:14
     if(this.lock===foe)this.lock=undefined
     const first=g.book.find(foe.id,amount)
+    if(first){g.party.gain(isBoss?4:1);g.party.gain(isBoss?3:1,g.saveData.lead)}
     if(first)this.float(foe.position,`＋${amount} 蛙幣`,'nature',foe.top+.55)
     this.soundAt(isBoss?'win':'break',foe.position)
     g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
@@ -282,6 +286,10 @@ export class Combat {
   private connect(kind:Blow) {
     const g=this.game,m=g.motor
     const spec=blows[kind],strong=['heavy','finish','air','skill','rise'].includes(kind)
+    if(kind==='skill'&&g.saveData.lead!=='frog'){
+      g.party.cast(g.saveData.lead,false)
+      return
+    }
     const finish=kind==='finish'
     const effect=kind==='air'||kind==='skill'?'slam':kind==='rise'?'uppercut':finish?'fusion':'slash'
     g.effects.burst(effect,m.position,this.aim,finish?1.51:kind==='skill'?1.55:strong?1.17:.83)
@@ -293,6 +301,7 @@ export class Combat {
       const hit=foe.damage(spec.power*this.damageMultiplier*this.power,spec.poise,heading(m.position,foe.position),strong?8.5:2.6,actualFinish)
       if(!hit)continue
       landed=true
+      g.party.fusion.earn(strong?17:11)
       this.hits++;this.comboTimer=2.21
       this.float(foe.position,String(hit),strong?'strong':'',foe.top*.83)
       const impact=this.pulse.copy(foe.position)
@@ -371,11 +380,13 @@ export class Combat {
       this.stopped=Math.max(0,this.stopped-real)
       if(h.pressed('attack'))this.queued=.275
       if(h.pressed('skill'))this.skillBuffer=.18
+      if(h.pressed('fusion'))g.party.fusion.buffer()
       if(h.pressed('dodge'))this.breakWindow=.16
       return
     }
     this.slowTime=Math.max(0,this.slowTime-real)
     const dt=this.slowTime>0?real*.345:real
+    g.party.step(real)
     const playerTime=this.slowTime>0?real*.76:real
     for(const key of ['flinch','immune','danger','comboTimer','shield'] as const)this[key]=Math.max(0,this[key]-dt)
     for(const key of ['queued','skillTime','skillBuffer','comboWindow','counter','breakWindow'] as const)this[key]=Math.max(0,this[key]-playerTime)
@@ -385,17 +396,22 @@ export class Combat {
     if(this.lock&&(!this.lock.alive||distance(this.lock.position,m.position)>19.8))this.lock=undefined
     if(h.pressed('lock'))this.toggle()
     this.finisher=this.foes.find(f=>f.state==='exposed'&&distance(m.position,f.position)<4.56)
-    const dodge=h.pressed('dodge')||this.breakWindow>0
+    const fused=g.party.fusion.active
+    if(fused){
+      this.active=undefined;this.charge=this.queued=this.flinch=this.skillBuffer=0
+      this.heavy=this.wind=this.wasHeld=false
+    }
+    const dodge=!fused&&(h.pressed('dodge')||this.breakWindow>0)
     this.breakWindow=0
     if(dodge&&m.dodgeCooldown<=0&&this.active!=='finish'){
       this.active=undefined;this.charge=this.queued=this.flinch=0;this.heavy=this.wind=this.wasHeld=false
     }
-    if(!dodge)this.advance(playerTime,dx,dz)
+    if(!dodge&&!fused)this.advance(playerTime,dx,dz)
     const before=m.roll
     const speed=this.active?2.58:this.charge>.36?3.24:6.32
     m.update(playerTime,{
       x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
-      speed,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:this.flinch>0||this.active==='finish',
+      speed,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })
     if(!before&&m.roll>0){
       for(const foe of this.foes)if(foe.testDodge())break
@@ -424,6 +440,7 @@ export class Combat {
     const music=this.boss?.alive?'boss':this.danger>0?'battle':'explore'
     if(this.lastMusic!==music){g.audio.scene(g.world.land.id,music);this.lastMusic=music}
     this.posePlayer()
+    if(fused)g.party.fusion.pose(real,this.pose)
   }
   animate(dt:number) {
     this.root.visible=this.game.ui.mode!=='title'

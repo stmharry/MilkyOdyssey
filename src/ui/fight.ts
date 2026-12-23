@@ -62,7 +62,8 @@ export class FightHUD {
   }
   message(s:string,t:number) {
     this.signal.textContent=s;this.timer=t
-    this.signal.hidden=false
+    this.signal.hidden=!s
+    if(s&&!el('toast').classList.contains('pickup'))el('toast').hidden=true
   }
   update(dt:number) {
     const f=this.f

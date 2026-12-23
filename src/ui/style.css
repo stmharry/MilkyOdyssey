@@ -70,9 +70,9 @@ h1,h2,h3,h4,p{margin:0}
 .action svg{width:50%;height:50%;filter:drop-shadow(0 1px 3px #14201f58)}
 .action small{display:none}
 .action.pressed{background:#ffdc8cd1;transform:scale(.91);color:#284347}
-[data-action=attack]{right:.84em;bottom:.45em;width:1.3em;height:1.3em;border-width:2px;background:radial-gradient(ellipse at 70% 80%,#72613f95,#2e3f37ad)}
-[data-action=jump]{right:0;bottom:1.41em}
-[data-action=dodge]{right:0;bottom:.12em}
+[data-action=attack]{right:.94em;bottom:.53em;width:1.3em;height:1.3em;border-width:2px;background:radial-gradient(ellipse at 70% 80%,#72613f95,#2e3f37ad)}
+[data-action=jump]{right:0;bottom:1.53em}
+[data-action=dodge]{right:0;bottom:.1em}
 #guide{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#11272fcc 12%,#11272fcc 88%,transparent);padding:.57em 2.9em;font-size:clamp(12px,2.19vmin,15px);line-height:1.65;letter-spacing:.035em;text-align:center;pointer-events:none;max-width:80vw;width:max-content;text-shadow:var(--shadow);transition:opacity .4s}
 #guide:empty{display:none}
 .touch #guide{bottom:auto;top:calc(var(--top) + var(--round) + 13px);max-width:65vw}
