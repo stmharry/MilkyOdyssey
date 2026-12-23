@@ -440,137 +440,202 @@ export function catArt():Actor {
 /** A courier with long paired kicks and two independently folding ear tips. */
 export function rabbitArt():Actor {
   const r=new Rig('rabbit',.677,1.258)
-  const snow=0xffefce, honey=0xffcc79, rose=0xed8869, red=0xd4312b, blue=0x377d9b
-  const jacket=r.positions.length
-  r.lathe([[.316,.021],[.397,.353,.344,-.023],[.614,.478,.428,-.034],
-    [.866,.445,.377],[1.117,.372,.342],[1.326,.293],[1.371,.022]],
-    wash(0x25456a,blue,.49,.652),20)
-  r.coat(jacket,'cloth')
-  const scarf=r.positions.length
-  r.lathe([[1.118,.376,.35],[1.148,.395,.369],[1.206,.383,.352],[1.242,.338,.309]],red,20,1)
-  r.coat(scarf,'cloth')
-  r.prop(scarf)
-  const puff=r.joint('puff',[0,.555,-.341],r.body)
-  const tail=r.positions.length
-  r.oval([0,.581,-.502],[.217,.235,.223],snow,[-.43,0,0],16)
-  r.coat(tail,'fur')
-  let kick=0
-  r.motion(({run,step,air,charge,t})=>{
-    const spring=run*sin(step)
-    kick=air*(.74+.24*sin(t*7.6))
-    r.body.position.y+=.104*spring-.069*run*sin(step)**2-.039*charge
-    r.body.rotation.x+=.191*run+.29*kick-.079*spring
-    r.body.rotation.y+=.132*run*cos(step)
-    r.head.rotation.x-=.179*run+.27*kick
-    puff.rotation.x=.31*spring+.46*air
-  })
-  r.at(r.body)
-  const bag=r.positions.length
-  r.beam([-.219,1.179,.265],[.217,.719,.397],.044,leather)
-  r.oval([.224,.7,.365],[.218,.169,.099],leather,[0,.38,-.12])
-  r.oval([.237,.757,.432],[.198,.106,.056],0xb56836,[0,.38,-.12])
-  r.coat(bag,'leather')
-  const seal=r.positions.length
-  r.oval([.251,.718,.478],[.057,.059,.021],red,[0,.38,0],10)
-  r.coat(seal,'enamel')
-  r.prop(bag)
-  for(const s of sides) {
-    const x=s*.256
-    const foot=plantedPaw(r,'boot.'+s,[x,.118,-.063],.671)
-    const leg=r.positions.length
-    r.lathe([[.09,.067,.098,-.082,x],[.214,.138,.151,-.147,x],
-      [.334,.18,.209,-.127,x],[.506,.244,.293,-.051,x*1.089],
-      [.707,.194,.206,-.058,x*1.13],[.797,.014,.018,-.072,x]],
-      wash(honey,snow,.15,.44),16)
-    r.at(foot)
-    r.oval([x,.126,.047],[.189,.123,.368],snow,[0,s*.132,0],16)
-    for(const k of sides)r.oval([x+k*.074,.105,.317],[.089,.093,.111],honey,undefined,10)
-    r.coat(leg,'fur')
-    const sole=r.positions.length
-    r.oval([x,.058,.071],[.164,.057,.326],0xcf5c48,[0,s*.132,0],14)
-    r.coat(sole,'leather')
-    r.motion(({run,step,air,charge})=>{
-      const phase=step+s*.112
-      const lift=run*max(0,sin(phase))
-      foot.position.set(x+s*(.076*charge+.051*air),.118+.218*lift+.477*kick+.09*air,
-        -.063-.274*run*cos(phase)-.675*kick+.051*charge+s*.068*air)
-      foot.rotation.set(.493*lift+1.623*kick,s*.089*air,s*.163*kick)
-    })
-    const hand=mitten(r,s,[s*.34,1.069,.033],[s*.414,.791,.237],.132,blue,snow)
-    const elbow=hand.parent!, shoulder=elbow.parent!
-    r.motion(({air,run,action,talk})=>{
-      shoulder.rotation.x-=(.739*air+.323*run)*(1-action)
-      shoulder.rotation.z-=s*(.158+.26*air)*(1-action)
-      elbow.rotation.x-=(.38+.197*talk)*(1-action)
-      hand.rotation.z=-s*.263
-    })
+  const snow=0xfff9ed, shade=0xe4c6bb, red=0xd52f26
+  // One outline from the seat to the crown. Turn the face above the
+  // shoulders without a seam at the neck when the trunk tips into a dash.
+  const trunk=r.bind!(0,0)[0]
+  r.at(r.head)
+  const skull=r.bind!(0,0)[0]
+  r.bind=y=>[trunk,skull,smooth(.959,1.403,y)]
+  r.lathe([[.161,.001],[.197,.296,.31,-.021],[.279,.472,.442,-.02],
+    [.447,.568,.515,-.008],[.628,.58,.542,.016],[.856,.528,.49,.014],
+    [1.072,.441,.404,.004],[1.19,.401,.37,.018],[1.303,.446,.411,.05],
+    [1.455,.506,.458,.064],[1.611,.481,.438,.058],[1.771,.39,.359,.04],
+    [1.891,.233,.218,.026],[1.94,.001,.001,.021]],wash(shade,snow,.201,.561),28)
+  const puff=r.joint('puff',[0,.472,-.439],r.body)
+  r.oval([0,.511,-.539],[.183,.178,.166],snow,[-.33,0,0],16)
+  r.coat(0,'fur')
 
-    const ear=r.joint('sail.'+s,[s*.15,1.799,0])
-    const base=r.bind!(0,0)[0]
-    const length=s>0 ? .828 : .767
-    const fold=r.joint('fold.'+s,[s*.235,1.786+length*.57,s>0 ? .051 : -.125],ear)
-    const tip=r.bind!(0,0)[0]
-    r.bind=(_,v)=>[base,tip,smooth(.39,.82,v)]
-    const start=r.positions.length
-    r.rings(16,20,(v,_,a)=>{
-      const width=.17*sin(Math.PI*v)**.51*(.649+.565*v)
-      const dx=sin(a), front=cos(a)
-      const cup=front>0 ? .419*front**6 : 0
-      return [s*(.131+.156*v+(s>0 ? .087 : .143)*v*v)+width*dx,
-        1.786+length*v,(s>0 ? .161 : -.391)*v*v+width*(.707*front-cup)]
-    },(_,__,___,v,u)=>v>.218&&v<.959&&(u<.161||u>.839)
-      ? (v>.67 ? rose : 0xffb289) : v<.28 ? honey : snow)
-    r.coat(start,'fur')
-    if(s<0) {
-      r.at(ear)
-      const tie=r.positions.length
-      r.oval([-.217,2.101,-.053],[.159,.049,.102],red,[-.301,0,.282])
-      r.coat(tie,'cloth')
-      const stud=r.positions.length
-      r.oval([-.363,2.065,-.037],[.057,.061,.051],gold,undefined,10)
-      r.coat(stud,'brass')
-      r.prop(tie)
-    }
-    r.motion(({t,step,run,air,charge})=>{
-      const droop=.5+.5*sin(2.48*t+s)
-      ear.rotation.set(-.064*sin(2*t+s)-run*(1.032+.14*sin(step+s*.38))-1.055*air-.424*charge,
-        s*.12*sin(2*t+s),.069*cos(3*t+s)-s*(.233*air+.211*run+.14*charge))
-      // The heel sweeps back on push-off. The soft tip trails through
-      // takeoff and springs forward later in the bound.
-      fold.rotation.x=-.23*droop-.37*run*sin(step-.89)-.47*smooth(.02,.54,air)+.22*kick-.51*charge
-      fold.rotation.z=-s*(.083+.272*droop**4+.144*run)
-    })
-    const ribbon=r.joint('streamer.'+s,[0,1.184,-.281],r.body)
+  // Gather with both feet under the belly, then throw the heels back
+  // together. The stare stays level through the whole bound.
+  let launch=0,flight=0,gather=0,takeoff=0,last=0,trail=0
+  r.motion(({t,step,run,air,charge})=>{
+    gather=run*max(0,-cos(step))**2
+    launch=run*smooth(.04,.934,-sin(step))
+    // The air pose has no jump counter. Bunch the heels once between
+    // two pushes, timed from lift-off even if the player jumped at rest.
+    if(air<.15)takeoff=t
+    const recoil=1-smooth(.018,.149,Math.abs(t-takeoff-.303))
+    flight=air*(.97-.475*recoil)
+    trail=max(air+run,trail*Math.exp(-6*(t-last)))
+    last=t
+    const drive=launch+flight
+    const lean=.51*run+.48*launch+1.033*flight+.21*charge
+    r.body.position.y+=.086*drive-.116*gather-.058*run*sin(step)**2
+    r.body.rotation.x+=lean
+    r.body.rotation.y+=.165*run*cos(step)
+    r.head.rotation.x-=lean+.164*air+.182*charge
+    r.head.position.z=.189*drive+.052*run
+    r.head.position.y=.581+.131*drive-.085*gather
+    puff.rotation.x=.56*drive-.31*gather
+  })
+
+  r.at(r.body)
+  const scarf=r.positions.length
+  r.lathe([[1.089,.438,.411,.01],[1.112,.456,.429,.012],
+    [1.188,.44,.408,.019],[1.223,.403,.373,.021]],red,20,1)
+  r.coat(scarf,'cloth')
+  const bag=r.positions.length
+  r.beam([-.211,1.16,.369],[.012,.868,.513],.036,leather)
+  r.beam([.012,.868,.513],[.124,.518,.536],.036,leather)
+  r.oval([.107,.522,.545],[.198,.146,.079],leather,[0,.32,-.105])
+  r.oval([.123,.568,.604],[.179,.092,.048],0xb56836,[0,.32,-.105])
+  r.coat(bag,'leather')
+  const stamp=r.positions.length
+  r.oval([.137,.526,.648],[.051,.053,.019],red,[0,.32,0],10)
+  r.coat(stamp,'enamel')
+  r.prop(scarf)
+  for(const s of sides) {
+    const ribbon=r.joint('streamer.'+s,[0,1.154,-.354],r.body)
     const silk=r.positions.length
-    r.rings(10,8,(v,_,a)=>{
+    r.rings(7,12,(v,_,a)=>{
       const width=.028+.068*sin(Math.PI*v)**.56
-      return [s*(.032+.298*v)+width*sin(a),1.184-.222*v+.063*sin(5*v+s)+.025*cos(a),
-        -.263-(s>0 ? .9 : .697)*v]
+      return [s*(.032+.298*v)+width*sin(a),1.154-.222*v+.063*sin(5*v+s)+.025*cos(a),
+        -.354-(s>0 ? .82 : .624)*v]
     },s<0 ? red : 0xfd582c)
     r.coat(silk,'cloth')
     r.prop(silk)
     r.motion(({t,air,run,step})=>{
-      ribbon.rotation.x=.132*sin(t*4+s)+.194*air+run*(.313+.125*cos(step+s))
+      ribbon.rotation.x=.132*sin(t*4+s)-.61*air-run*(.246+.214*launch-.125*cos(step+s))
       ribbon.rotation.y=.083*sin(t*4+s)-s*.112
     })
+    courierHeel(s)
+    courierPaw(s)
+    courierEar(s)
+    courierEye(s)
   }
-  r.at(r.head)
-  const face=r.positions.length
-  r.lathe([[1.179,.166,.161],[1.302,.399,.349,.048],[1.472,.487,.431,.067],
-    [1.704,.435,.386,.032],[1.894,.275,.262,.021],[1.957,.001,.001,.018]],
-    wash(honey,snow,1.278,.384),24)
-  for(const s of sides) {
-    r.oval([s*.279,1.473,.406],[.078,.039,.026],rose,[0,s*.597,0],10)
-    r.oval([s*.071,1.454,.466],[.118,.084,.059],0xfff7df,[0,s*.177,s*.092],12)
-  }
-  r.coat(face,'fur')
-  for(const s of sides)brightEye(r,s,'rabbit',[s*.209,1.621,.412])
-  const nose=r.joint('twitch',[0,1.517,.505])
+
+  // A dry, slightly off-centre smile. The corners stay pinned while
+  // speaking. No change of expression when the feet leave the ground.
+  const twitch=r.joint('twitch',[0,1.439,.522])
+  const jaw=r.joint('mouth',[0,1.439,.522],twitch)
+  const lip=r.bind!(0,0)[0]
   const start=r.positions.length
-  r.lathe([[1.472,.002,.003,.524],[1.514,.059,.036,.519],
-    [1.542,.048,.026,.51],[1.549,.003,.004,.506]],0xa94c4a,12,1)
-  r.coat(start,'enamel')
-  r.motion(({t})=>{nose.position.y=.259+.013*sin(t*16)*sin(t*2)**4})
-  smile(r,1.42,.522,.09)
+  r.bind=(_,v)=>[lip,skull,(2*v-1)**2]
+  r.rings(12,6,(v,_,a)=>{
+    const x=2*v-1, d=.014*Math.sqrt(1-x**8)
+    return [.139*x,1.439+.021*x*x+.009*x+d*cos(a),.522-.018*x*x+d*sin(a)]
+  },ink)
+  r.coat(start,'ink')
+  r.motion(({t,talk})=>{
+    twitch.position.y=.181+.009*sin(18*t)*max(0,sin(2*t))**8
+    jaw.scale.y=1+2.43*talk
+    jaw.position.y=-.023*talk
+  })
   return r.finish(.79)
+
+  function courierHeel(s:number) {
+    const x=s*.318
+    const foot=plantedPaw(r,'boot.'+s,[x,.092,-.023],.598)
+    const leg=r.positions.length
+    r.lathe([[.061,.071,.077,-.023,x],[.134,.131,.145,-.056,x],
+      [.247,.223,.232,-.063,x*1.08],[.388,.263,.269,-.037,x*1.12],
+      [.523,.217,.207,-.044,x*1.08],[.64,.015,.02,-.038,x*.93]],
+      wash(shade,snow,.081,.244),16)
+    r.at(foot)
+    // Paint the pink directly into the underside, inside the rolled edge.
+    r.lathe([[.002,.001,.001,.046,x],[.003,.103,.151,.05,x],
+      [.014,.145,.203,.05,x],[.026,.162,.224,.049,x],
+      [.064,.193,.255,.051,x],[.112,.196,.25,.045,x],
+      [.158,.16,.205,.019,x],[.183,.08,.123,-.014,x],[.192,.001,.001,-.022,x]],
+      (_,y)=>y<.02?0xf48682:snow,20,1)
+    r.coat(leg,'fur')
+    r.motion(({step,run,air,charge})=>{
+      const kick=launch+flight
+      const reach=run*max(0,sin(step))
+      foot.position.set(x+s*(.066*charge+.051*air+.054*gather),
+        .092+.48*launch+.556*flight+.083*air+.115*reach,
+        -.023+.342*reach-.872*launch-1.033*flight+.041*charge+s*.051*air)
+      foot.rotation.set(1.511*kick-.299*reach,s*(.252-.18*kick),s*.135*kick)
+    })
+  }
+
+  function courierPaw(s:number) {
+    const arm=r.joint('arm.'+s,[s*.348,1.069,.166],r.body)
+    const upper=r.bind!(0,0)[0]
+    const elbow=r.joint('elbow.'+s,[s*.416,.876,.403],arm)
+    const lower=r.bind!(0,0)[0]
+    const hand=r.joint('hand.'+s,[s*.359,.744,.547],elbow)
+    const palm=r.bind!(0,0)[0]
+    const start=r.positions.length
+    r.bind=y=>y>.876 ? [lower,upper,smooth(.876,1.018,y)] : [palm,lower,smooth(.744,.876,y)]
+    r.lathe([[.6,.001,.001,.524,s*.322],[.627,.081,.089,.539,s*.341],
+      [.722,.119,.124,.548,s*.359],[.809,.123,.132,.492,s*.389],
+      [.876,.134,.146,.403,s*.416],[.981,.143,.158,.291,s*.414],
+      [1.071,.108,.138,.197,s*.371],[1.139,.021,.025,.146,s*.33]],
+      wash(0xe7c7bb,snow,.573,.263),14)
+    r.at(hand)
+    r.oval([s*.286,.714,.613],[.061,.077,.056],snow,[.37,0,-s*.383],10)
+    r.coat(start,'fur')
+    r.motion(({t,talk,run,air,action,punch,charge})=>{
+      const reach=action*(s*punch<0 ? .19 : 1)
+      const stream=(1.086*run+.474*launch+1.666*air)*(1-action)
+      arm.rotation.set(stream-1.15*reach-.46*talk+.21*charge,
+        s*.145*reach,s*(.044+.03*sin(t*2+s)+.464*stream+.24*talk))
+      elbow.rotation.x=-.14*talk-.24*reach-.155*gather+.17*stream
+      hand.rotation.set(.121-.38*stream+.33*reach,0,-s*(.131+.21*talk))
+    })
+  }
+
+  function courierEar(s:number) {
+    const ear=r.joint('sail.'+s,[s*.157,1.822,0])
+    const base=r.bind!(0,0)[0]
+    const fold=r.joint('fold.'+s,[s*.201,2.271,0],ear)
+    const tip=r.bind!(0,0)[0]
+    const start=r.positions.length
+    r.bind=(_,v)=>[base,tip,smooth(.334,.696,v)]
+    r.rings(16,20,(v,_,a)=>{
+      const width=.183*sin(Math.PI*v)**.484*(.67+.547*v)
+      const front=cos(a), cup=front>0 ? .46*front**6 : 0
+      return [s*(.148+.109*v)+width*sin(a),1.812+.956*v,
+        .069*v*v+width*(.648*front-cup)]
+    },(_,__,___,v,u)=>v>.162&&v<.969&&(u<.161||u>.839)
+      ? (v>.667 ? 0xf08a83 : 0xffb6a0) : snow)
+    r.coat(start,'fur')
+    if(s<0){
+      r.at(ear)
+      const tie=r.positions.length
+      r.oval([-.18,2.079,.005],[.156,.043,.096],red,[0,0,.09])
+      r.coat(tie,'cloth')
+      const stud=r.positions.length
+      r.oval([-.33,2.058,.016],[.047,.051,.047],gold,undefined,10)
+      r.coat(stud,'brass')
+      r.prop(tie)
+    }
+    r.motion(({t,step,run,air,charge})=>{
+      const low=s<0, wind=run+air
+      const flick=max(0,sin(3.32*t+s))**10
+      const idle=1-wind
+      const sweep=1.201*run+.247*launch+1.431*air+.42*charge
+      ear.rotation.set((low?-.531:.204)*idle-sweep+.172*wind*s+.064*sin(2*t+s),
+        s*.109*sin(2*t+s)-(low?.31*idle:0),-s*((low?.319:.079)+.135*wind+.149*flick))
+      fold.rotation.x=-.148-.209*run*sin(step-.89)-.142*air-.36*charge-1.53*(trail-wind)
+      fold.rotation.z=-s*((low?1.31-.742*flick:.136+.207*flick)*idle+(low?.555:.091)*wind)
+    })
+  }
+
+  function courierEye(s:number) {
+    const center:Point=[s*.252,1.562,.449]
+    const lid=r.joint('blink.'+s,center)
+    const eye=r.joint('gaze.'+s,center,lid)
+    const start=r.positions.length
+    r.oval(center,[.048,.054,.029],ink,undefined,14)
+    r.coat(start,'enamel')
+    r.motion(({t})=>{
+      const blink=1-smooth(.022,.101,Math.abs(t%3.98-2.65))
+      lid.rotation.set(-.172,s*.51,0,'YXZ')
+      lid.scale.y=1-.918*blink
+      eye.position.x=.007*Math.tanh(5*sin(t*1.54))
+    })
+  }
 }
