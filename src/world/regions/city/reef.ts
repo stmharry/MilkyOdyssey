@@ -3,6 +3,7 @@ import { Craft, around, cos, finish, random, sin, TAU, type Point } from '../../
 import type { Prop } from '../../../art/contracts.ts'
 import { tint } from '../../../art/mesh.ts'
 import { ScenicMaterial } from '../../../engine/lens.ts'
+import { arcadeFeet } from './stone.ts'
 import type { Land, Wall } from '../../valley.ts'
 
 const gardens=[
@@ -20,10 +21,14 @@ function lanterns(walls:Wall[]){
   for(const [x,z] of floats){
     b.stack(x,z,[[-.38,.12,0x225971],[-.09,.39,0x247879],[.13,.39,0xb04b37],[.21,.36,0xffbc60],
       [.24,.21,0x5e363c],[.27,.001,0x433345]],8)
-    b.stack(x,z,[[.78,.001,0x442840],[.79,.31,0xed9c4c],[.97,.13,0x298a86],[1.18,.012,0xffbf62]],8)
+    b.stack(x,z,[[.78,.001,0x442840],[.79,.31,0xed9c4c],[.854,.29,0x225663],
+      [.97,.13,0x298a86],[1.18,.012,0xffbf62]],8)
     for(let j=0;j<4;j++){
       const a=j*TAU/4
-      b.beam(around(a,.26,.21,x,z),around(a,.18,.82,x,z),.024,0x863d39,.019,4)
+      b.rings(1,4,(t,_,theta)=>{
+        const [u,y,v]=around(a,.26-.08*t,.21+.61*t,x,z)
+        return around(theta,.025-.006*t,y,u,v)
+      },(_,__,___,t)=>t?0x863d39:0xe79742)
     }
     l.oval([x,.54,z],[.234,.346,.234],0xffd07b,undefined,8)
     walls.push({x,z,y:.35,width:.65,depth:.65,height:1.21,round:true})
@@ -41,12 +46,33 @@ function grasses(land:Land,time:{value:number}){
       const size=h*r(.23,.78),width=r(.05,.116)
       const k=blades.positions.length/3
       for(let j=0;j<=4;j++){
-        const t=j*.25,w=width*(1-.98*t**3)
-        const c=tint(i%4?0x42cfaf:0xb7dd80,.26+.86*t)
-        const arc=size*t*(.38*t+.12*sin(t*6+a))
+        const t=j*.25,w=width*(.61+.68*sin(t*3.5)-.34*t)
+        const twist=a+sin(5*t+i)*.86
+        const arc=size*t*(.46*t+.14*sin(t*6+a))
         for(const s of [-1,1]){
-          blades.vertex(u+arc*sin(a)+s*w*cos(a),y+size*t,v+arc*cos(a)-s*w*sin(a),c)
+          const c=tint(i%4?0x49cbb3:0xc2df8a,(.14+.94*t)*(1+.29*s*sin(t*4+a)))
+          blades.vertex(u+arc*sin(a)+s*w*cos(twist),y+size*t,v+arc*cos(a)-s*w*sin(twist),c)
           flex.push(t*t)
+        }
+        if(j)blades.quad(k+j*2-2,k+j*2-1,k+j*2+1,k+j*2)
+      }
+    }
+  }
+  // Strands caught on the tide gauges trail down into the current.
+  // Their tips share the grass draw and flex, with the holdfast fixed.
+  for(const [x,z] of arcadeFeet){
+    if(land.ground(x,z)>=-1)continue
+    for(let i=0;i<9;i++){
+      const a=(i<6?1.12:2.9)*-Math.sign(x)+r(-.49,.49)
+      const len=r(.44,1.19),h=r(.13,.36)
+      const k=blades.positions.length/3
+      for(let j=0;j<=4;j++){
+        const t=j/4,w=.066*(1-.95*t**3)
+        const [u,y,v]=around(a,.413+.23*t+.076*sin(7*t),h-t*len,x,z)
+        for(const s of [-1,1]){
+          blades.vertex(u+s*w*cos(a),y,v-s*w*sin(a),
+            tint(i%3?0x34ac92:0x9fbc63,(.53+.22*s)*(1-.39*t)))
+          flex.push(.65*t*t)
         }
         if(j)blades.quad(k+j*2-2,k+j*2-1,k+j*2+1,k+j*2)
       }
@@ -57,7 +83,8 @@ function grasses(land:Land,time:{value:number}){
     shader.uniforms.tideTime=time
     shader.vertexShader='attribute float flex; uniform float tideTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      transformed.xz+=flex*vec2(.19,.09)*sin(position.x+.72*position.z+tideTime*1.27);`)
+      float swell=position.x+.72*position.z+tideTime*1.27;
+      transformed.xz+=flex*vec2(.19*sin(swell),.09*cos(swell+position.y*2.));`)
   }
   const mesh=blades.mesh(mat,false)
   mesh.geometry.setAttribute('flex',new T.Float32BufferAttribute(flex,1))
@@ -141,7 +168,7 @@ export function reef(land:Land,walls:Wall[]):Prop{
       const u=i*.175,v=r(.83,1.14)-u*u,w=r(-.17,.17)
       const base=point(u*.12,0,0),elbow=point(u*.68,v*.44,w),tip=point(u,v,w)
       b.sweep([[...base,.074*h],[...elbow,.042*h],[...point(u,v*.67,w),.034*h],[...tip,.019*h]],
-        coral,0xffce88,5,1)
+        tint(coral,.47),0xffcf8a,5,1)
       const fork=u+(i>0?.118:-.118)
       b.sweep([[...elbow,.035*h],[...point(fork,v*.63,w+.067),.026*h],
         [...point(fork,v*.83,w+.09),.009*h]],coral,0xff9e87,4,1)

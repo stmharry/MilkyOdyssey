@@ -1,26 +1,46 @@
 import type { Landmark, Prop } from '../contracts.ts'
 import { Craft, around, finish, random, sin, cos, TAU, PI } from './craft.ts'
+import { tint } from '../mesh.ts'
 import { dais } from './dais.ts'
 
 const chalk=0xffe3bd,stone=0x88a7aa,deep=0x234560,copper=0xba704b,brass=0xf4bb68
 const green=0x37b4a0,patina=0x135a6a,coral=0xf5636e,shell=0xffb37b,pearl=0xbffff8
 
 function column(b:Craft,x:number,z:number,r:number,y:number,h:number) {
-  b.stack(x,z,[[y,r,deep],[y+r*.37,r,stone],[y+r*.52,r*.73,chalk],
+  const profile=[[y,r,deep],[y+r*.37,r,stone],[y+r*.52,r*.73,chalk],
     [y+r*.62,r*.73,copper],[y+r*.7,r*.65,brass],[y+h-r*.63,r*.58,stone],
     [y+h-r*.58,r*.73,brass],[y+h-r*.46,r*.73,copper],[y+h-r*.12,r,chalk],[y+h,r,stone],
-    [y+h,.001,stone]],10)
+    [y+h,.001,stone]]
+  // Alternate light and oxidised flutes. The tiny belfry shafts need
+  // fewer facets than the tall columns on either side of the dial.
+  const sides=r<.4?6:10
+  b.rings(profile.length-1,sides,(v,u,a)=>{
+    const i=Math.round(v*(profile.length-1)),[h,w]=profile[i]
+    const groove=i===4||i===5 ? .046*(1-cos(u*PI*sides)) : 0
+    return around(a,w*(1-groove),h,x,z)
+  },(_,__,___,v,u)=>{
+    const i=Math.round(v*(profile.length-1))
+    const light=i===4||i===5 ? .83+.29*cos(u*PI*sides) : .95+.07*cos(u*TAU*3)
+    return tint(profile[i][2],light)
+  })
 }
 
 function cupola(b:Craft,l:Craft,x:number,z:number,r:number,y:number) {
-  b.stack(x,z,[[y,.001,deep],[y,r,deep],[y+.1*r,1.08*r,brass],[y+.16*r,1.05*r,copper],
+  const roof=[[y,.001,deep],[y,r,deep],[y+.1*r,1.08*r,brass],[y+.16*r,1.05*r,copper],
     [y+.23*r,r,patina],[y+.51*r,.94*r,green],[y+.75*r,.81*r,green],
     [y+.94*r,.61*r,0x74d5ae],[y+1.1*r,.28*r,patina],[y+1.22*r,.14*r,brass],
-    [y+1.42*r,.04*r,copper],[y+1.43*r,.001,brass]],24)
+    [y+1.42*r,.04*r,copper],[y+1.43*r,.001,brass]]
+  b.rings(roof.length-1,24,(v,_,a)=>{
+    const [h,w]=roof[Math.round(v*(roof.length-1))]
+    return around(a,w,h,x,z)
+  },(_,__,___,v,u)=>{
+    const j=Math.round(v*(roof.length-1)),i=Math.round(u*24)
+    return tint(roof[j][2],j>=4&&j<=8?(i%2?1.29:.64)+.13*cos(i*7+j*2):1)
+  })
   for(let i=0;i<12;i++){
     const a=i*TAU/12
     b.sweep([[...around(a,r,y+.17*r,x,z),r*.039],[...around(a,.936*r,y+.52*r,x,z),r*.029],
-      [...around(a,.64*r,y+.925*r,x,z),r*.023],[...around(a,.13*r,y+1.22*r,x,z),.01]],copper,brass,5,2)
+      [...around(a,.64*r,y+.925*r,x,z),r*.023],[...around(a,.13*r,y+1.22*r,x,z),.01]],copper,brass,4,2)
   }
   l.oval([x,y+1.47*r,z],[.11*r,.14*r,.11*r],pearl,undefined,8)
 }
@@ -29,12 +49,12 @@ function fan(b:Craft,l:Craft,x:number,z:number,h:number) {
   for(let i=-2;i<=2;i++){
     const d=h*(1-.09*Math.abs(i)), X=x+i*.19*h,Z=z+.16*h*sin(i*4)
     b.sweep([[x,-.1,z,.098*h],[x+i*.05*h,.26*d,z,.06*h],[X,.71*d,Z,.046*h],
-      [X+i*.022*h,d,Z,.025*h]],coral,shell,6,2)
+      [X+i*.022*h,d,Z,.025*h]],coral,shell,5,2)
     for(const s of [-1,1]){
       const p=X+s*.125*h
-      b.sweep([[X,.65*d,Z,.035*h],[p,.77*d,Z,.029*h],[p,.89*d,Z,.009*h]],coral,shell,5,2)
+      b.sweep([[X,.65*d,Z,.035*h],[p,.77*d,Z,.029*h],[p,.89*d,Z,.009*h]],coral,shell,4,1)
     }
-    l.oval([X+i*.022*h,d,Z],[.043*h,.04*h,.043*h],pearl,undefined,6)
+    l.oval([X+i*.022*h,d,Z],[.043*h,.04*h,.043*h],pearl,undefined,5)
   }
 }
 
