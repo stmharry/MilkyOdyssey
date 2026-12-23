@@ -422,123 +422,163 @@ export function teaArt():Actor {
 /** A little pear-shaped spring keeper. The flask rides low in a sling. */
 export function bottleArt():Actor {
   const r=new Rig('bottle',.575)
-  const blue=0x20578a, deep=0x152e55, aqua=0x38cebf, coral=0xf34447, milk=0xfff7dd
-  for(const s of sides) stepBoot(r,s,true,blue,deep)
-  r.motion(({run,step})=>{
-    // Transfer weight onto the planted side and keep the head quiet.
-    const shift=run*sin(step)
-    r.body.position.x=.061*shift
-    r.body.position.y-=.083*shift*sin(step)
-    r.body.rotation.z-=.127*shift
-    r.body.rotation.x-=.104*run
-  })
+  const blue=0x226588, deep=0x18374b, aqua=0x29b9ab, coral=0xe84336, milk=0xfff8dc
+  const honey=0xffca45, soot=0x1b1418
+  for(const s of sides) stepBoot(r,s,true,honey,deep)
+
+  // One long contour from the nearly flat seat to the blunt end. The
+  // bottle leans out over its belly, even when the feet are under it.
   const skin=r.positions.length
-  r.lathe([[.172,.001],[.195,.267,.256],[.267,.428,.395],[.411,.542,.49],
-    [.581,.567,.517],[.77,.534,.494,.004],[1.069,.409,.411,.026],
-    [1.296,.349,.353,.054],[1.482,.322,.327,.069],[1.631,.275,.276,.073],
-    [1.738,.174,.181,.071],[1.778,.089,.093,.065],[1.791,.001,.001,.064]],
-    wash(0xf09a47,0xffe482,.19,1.16),32)
-  r.motif(skin,milk,(x,y,z)=>max(.088-z,Math.hypot(x/(.4-.11*(y-.55)),(y-.631)/.412)-1))
+  r.lathe([[.147,.001],[.153,.25,.228],[.197,.398,.36],[.297,.501,.459],
+    [.436,.546,.506],[.556,.549,.511],[.705,.515,.481,.004],
+    [.87,.445,.426,.013],[1.052,.355,.365,.027],[1.196,.293,.316,.045],
+    [1.316,.268,.288,.057],[1.454,.258,.273,.068],[1.565,.236,.246,.073],
+    [1.648,.187,.2,.073],[1.699,.11,.122,.066],[1.717,.001,.001,.063]],
+    wash(0xeca130,0xffde55,.17,.72),40)
+  r.motif(skin,milk,(x,y,z)=>max(.072-z,Math.hypot(x/(.413-.182*(y-.51)),(y-.487)/.355)-1))
   r.coat(skin,'shell')
 
-  // A narrow kerchief follows the taper, dipping into the heart at front.
-  const scarf=r.positions.length
-  const folds=[[.409,0,blue],[.457,.09,blue],[.46,.33,blue],[.441,.47,blue],
-    [.451,.54,aqua],[.432,.91,aqua],[.392,1,aqua]]
-  r.rings(folds.length-1,32,(v,_,a)=>{
-    const [rad,h]=folds[Math.round(v*(folds.length-1))]
-    const dip=max(0,cos(a))**4*(.124-.044*h)
-    const radius=rad+.39*dip
-    return [radius*sin(a),1.021+.113*h-dip,.023+radius*cos(a)]
-  },(_x,_y,_z,v)=>folds[Math.round(v*(folds.length-1))][2])
-  r.coat(scarf,'cloth')
+  // A quick look, then a much slower bend to listen. Leave a still
+  // interval between beats. The next stride interrupts the examination.
+  let phase=0, check=0, listen=0, beat=0, lookDown=0
+  const hold=(start:number,inTime:number,end:number,outTime:number)=>
+    smooth(start,start+inTime,phase)*smooth(end+outTime,end,phase)
+  r.motion(({t,run,step,air,charge,action,talk,climb})=>{
+    phase=t%5
+    const idle=climb===undefined?1-max(run,air,charge,action,smooth(0,.11,talk)):0
+    lookDown=idle*hold(.42,.09,2.48,.12)
+    check=idle*hold(.61,.49,2.21,.43)
+    listen=idle*hold(.84,.52,2.05,.38)
+    beat=hold(1.34,.09,1.43,.16)+hold(1.87,.09,1.96,.16)
+
+    // Dwell over each supporting shoe. Cancel most of the shared stride
+    // bounce so only the very bottom of the shoes peeks out.
+    const transfer=2*smooth(-.82,.82,sin(step))-1
+    r.body.position.x=.063*run*transfer-.027*listen
+    r.body.position.y+=.048*max(charge,action)-.1*run*sin(step)**2-.022*listen
+    r.body.rotation.z+=-.124*run*transfer+.107*listen
+    r.body.rotation.y+=.13*run*cos(step)-.134*listen
+    if(climb===undefined)r.body.rotation.x+=.223*listen-.138*run-.108*charge+.092*action
+  })
+
+  // A held stare. Bury the brows in the shell until the keeper has
+  // something to say. The small smile opens into a vertical hollow.
+  const face=r.positions.length
+  for(const s of sides) {
+    const eye:Point=[s*.148,1.431,.296]
+    const lid=r.joint('blink.'+s,eye)
+    const gaze=r.joint('gaze.'+s,eye,lid)
+    r.oval(eye,[.042,.037,.023],soot,[0,s*.585,0],12)
+    const brow=r.joint('brow.'+s,[s*.137,1.505,.288])
+    arc(r,[s*.137,1.505,.288],.053,.012,-.008,s*.035,soot)
+    r.motion(({t,talk,charge,action,glance})=>{
+      const blink=smooth(.097,.032,Math.abs(t%5-2.32))
+      lid.scale.y=1-.9*blink
+      gaze.position.set(-s*.012*lookDown+.018*glance,-.03*lookDown,.011*lookDown-s*.012*glance)
+      const lift=max(action,talk*(.82+.18*s),charge*.65)
+      brow.position.set(s*.137,.93+.022*lift-.041*charge,.241+.042*lift+.024*charge)
+      brow.rotation.z=s*(.29*charge-.15*talk)
+    })
+  }
+  const jaw=r.joint('mouth',[0,1.36,.345])
+  r.rings(16,12,(v,_,a)=>{
+    const k=2*v-1, d=Math.sqrt(1-k*k)
+    return [.087*k,1.36+.014*k*k+.003*k-.013*d*sin(a),.345-.016*k*k+.02*d*cos(a)]
+  },soot)
+  r.coat(face,'ink')
+  r.motion(({talk,action,charge})=>{
+    const open=max(talk,.68*action)
+    jaw.scale.set(1-.35*open-.18*charge,1+4.42*open,1+.45*open)
+    jaw.position.y=.785-.051*open
+    jaw.position.z=.345+.004*open
+  })
+
+  const tuft=r.positions.length
+  const curl=r.joint('crest',[0,1.676,.055])
+  // Bend the crest over at the end. Rotate the sections with the
+  // bend so its end stays round, including from the side.
+  r.rings(12,16,(v,_,a)=>{
+    const bend=v*1.87, radius=.043*smooth(1,.72,v)
+    const along=.167*(1-cos(bend))+radius*cos(a)*cos(bend)
+    const across=-1.41*radius*sin(a)
+    return [-.8*along+.6*across,1.665+.153*sin(bend)-radius*cos(a)*sin(bend),
+      .055-.6*along-.8*across]
+  },wash(deep,aqua,1.673,.125))
+  r.coat(tuft,'cloth')
+  r.motion(({step,run,air,action})=>{
+    curl.rotation.set(.34*listen-.44*air-.27*action,0,.23*run*sin(step-.86)+.16*beat)
+  })
+
+  const badge=r.positions.length
+  const heart=r.joint('pulse',[0,.808,.463])
+  for(const s of sides)r.oval([s*.032,.818,.463],[.052,.084,.029],coral,[-.34,0,-s*.65])
+  r.coat(badge,'enamel')
+  r.motion(({charge,action})=>{
+    heart.scale.setScalar(1+.24*beat+.28*charge+.54*action)
+  })
+
+  // Keep the travelling vial down at the hip, clear of the taper.
   const pack=r.positions.length
-  r.oval([.163,.624,-.467],[.212,.201,.085],deep,[0,0,-.183],16)
-  r.beam([.123,1.04,-.382],[.189,.666,-.511],.045,blue,.051,10)
+  r.at(r.body)
+  r.oval([.195,.518,-.463],[.158,.157,.069],deep,[0,-.37,0],16)
+  r.beam([.154,.775,-.397],[.203,.556,-.49],.032,blue,.043,10)
   r.coat(pack,'leather')
-  const flask=r.joint('flask',[.161,.821,-.491])
-  const bottle=r.positions.length
-  r.lathe([[.392,.009,.011,-.543,.161],[.451,.118,.084,-.543,.161],
-    [.576,.151,.106,-.543,.161],[.679,.112,.083,-.543,.161],
-    [.757,.062,.058,-.543,.161],[.789,.063,.057,-.543,.161]],
-    wash(0x12babe,milk,.491,.184),16)
-  r.coat(bottle,'glass')
-  r.pillar([.161,.78,-.543],.086,.084,.043,gold,14)
-  r.pillar([.161,.829,-.543],.057,.067,.069,leather,12)
-  r.oval([.161,.575,-.649],[.082,.079,.019],blue)
-  r.rock([.161,.575,-.669],[.041,.061,.017],milk)
+  const flask=r.joint('flask',[.195,.68,-.506])
+  const glass=r.positions.length
+  r.lathe([[.354,.001,.001,-.528,.195],[.398,.092,.062,-.528,.195],
+    [.486,.115,.08,-.528,.195],[.57,.084,.062,-.528,.195],
+    [.624,.046,.042,-.528,.195],[.663,.046,.042,-.528,.195]],
+    wash(0x0a9fb4,milk,.414,.146),16)
+  r.coat(glass,'glass')
+  const lip=r.positions.length
+  r.pillar([.195,.648,-.528],.063,.064,.032,gold,14)
+  r.coat(lip,'brass')
+  r.pillar([.195,.686,-.528],.04,.051,.051,leather,12)
   r.prop(pack)
-  r.motion(({t,step,run,air,action})=>{
-    flask.rotation.z=.103+.04*sin(3*t)+.181*run*cos(step-.4)+.129*air
+  r.motion(({step,run,air,action})=>{
+    flask.rotation.z=.164+.195*run*cos(step-.62)+.129*air-.126*listen
     flask.scale.setScalar(1+.073*action)
   })
 
-  const eyes=r.positions.length
-  r.eyes(.145,1.44,.364,.084,blue,-.048,1.22)
-  r.coat(eyes,'glass')
   for(const s of sides) {
-    r.at(r.body)
-    r.oval([s*.235,1.329,.306],[.053,.028,.019],0xf58451,[0,s*.732,0],10)
-    const brow=r.joint('brow.'+s,[s*.141,1.579,.341])
-    arc(r,[s*.141,1.579,.341],.066,.015,-.016,s*.031,deep)
-    r.motion(({talk,action,charge,t})=>{
-      const raise=.023*action-.022*charge+(.015+.008*s)*talk+.004*sin(t*2.68)
-      brow.position.y=1.004+raise
-      brow.position.z=.341-.48*raise
-      brow.rotation.z=s*(.07+.29*charge-.22*talk)
-    })
-  }
-  r.at(r.body)
-  r.oval([0,1.29,.405],[.124,.071,.026],milk)
-  arc(r,[0,1.278,.431],.062,.011,.019,0,deep)
-  const jaw=r.joint('mouth',[0,1.284,.432])
-  r.oval([0,1.273,.432],[.044,.038,.009],deep)
-  r.motion(({talk,action})=>{jaw.scale.y=.096+.9*talk+.45*action})
-  const curl=r.joint('crest',[0,1.754,.05])
-  r.lathe([[1.74,.048,.047,.058],[1.8,.091,.093,.048],[1.909,.088,.079,-.03],
-    [1.948,.061,.064,-.149],[1.91,.004,.004,-.239]],aqua,14)
-  r.motion(({t,step,run,talk})=>{curl.rotation.x=.19*cos(3*t)+.38*run*cos(2*step)+.27*talk})
-
-  const heart=r.joint('pulse',[0,.928,.504])
-  for(const s of sides) r.oval([s*.051,.94,.504],[.081,.124,.052],coral,[0,0,-s*.616])
-  r.oval([-.058,.995,.546],[.029,.017,.011],milk,[0,0,.387],8)
-  r.motion(({t,charge,action})=>{
-    heart.scale.setScalar(1+.13*Math.max(0,sin(t*5))+.21*charge+.41*action)
-  })
-  for(const s of sides) {
-    r.at(r.body)
-    // One sleeve blends into the flank above and the mitten below, so
-    // the elbow keeps its round silhouette through the healing fan.
-    const body=r.bind!(0,0)[0]
-    const arm=r.joint('arm.'+s,[s*.368,.998,.088])
-    const upper=r.bind!(0,0)[0]
-    const elbow=r.joint('elbow.'+s,[s*.498,.728,.159],arm)
-    const lower=r.bind!(0,0)[0]
-    const hand=r.joint('hand.'+s,[s*.49,.544,.276],elbow)
+    // Fold the forearms around the pale belly. Open the elbows before
+    // lifting the palms so the fan clears the widest part of the body.
+    const shoulder:Point=[s*.36,.875,.171], crook:Point=[s*.426,.636,.298]
+    const palm:Point=[s*.267,.515,.45]
     const sleeve=r.positions.length
-    r.bind=y=>y>.871?[upper,body,smooth(.871,1.063,y)]:[lower,upper,smooth(.649,.799,y)]
-    r.lathe([[.497,.024,.035,.291,s*.464],[.568,.098,.101,.259,s*.493],
-      [.713,.104,.131,.169,s*.503],[.857,.109,.132,.114,s*.461],
-      [.967,.096,.109,.086,s*.387],[1.016,.019,.025,.064,s*.337]],
-      wash(deep,blue,.552,.267),16)
-    r.oval([s*.472,.888,.146],[.081,.122,.098],aqua,[-.29,0,s*.45])
+    const arm=r.joint('arm.'+s,shoulder)
+    r.lathe([[.599,.027,.028,.315,s*.42],[.656,.068,.074,.291,s*.427],
+      [.754,.072,.078,.234,s*.411],[.852,.059,.063,.18,s*.365],
+      [.911,.012,.014,.157,s*.329]],wash(blue,aqua,.629,.279),16)
+    const elbow=r.joint('elbow.'+s,crook,arm)
+    r.oval(crook,[.069,.072,.075],blue)
+    r.beam(crook,palm,.069,blue,.052,12)
+    r.beam([s*.344,.574,.376],[s*.306,.545,.413],.07,aqua,.069,12)
     r.coat(sleeve,'cloth')
-    r.at(hand)
-    r.oval([s*.49,.544,.276],[.104,.129,.104],aqua,[-.47,0,0])
-    r.oval([s*.48,.577,.362],[.049,.06,.041],milk,undefined,10)
+    const hand=r.joint('hand.'+s,palm,elbow)
+    r.oval(palm,[.104,.063,.065],honey,[0,s*.59,s*.44],16)
+    r.oval([s*.254,.566,.482],[.048,.037,.035],honey,undefined,10)
     const water=r.positions.length
-    const drop=r.joint('dew.'+s,[s*.49,.51,.276],hand)
-    r.oval([s*.49,.316,.276],[.086,.101,.086],milk,undefined,10)
-    r.beam([s*.49,.293,.276],[s*.49,.141,.276],.079,aqua,.005,10)
+    const drop=r.joint('dew.'+s,palm,hand)
+    r.lathe([[.598,.001,.001,.45,s*.267],[.64,.065,.066,.45,s*.267],
+      [.706,.074,.073,.45,s*.267],[.839,.001,.001,.45,s*.267]],
+      wash(aqua,milk,.618,.135),12)
     r.coat(water,'glass')
     r.prop(water)
-    r.motion(({t,run,step,air,glide,action,talk,charge})=>{
-      arm.rotation.z=s*(.024+.03*sin(t*3)+.27*talk+.29*air+.87*glide+1.45*action)
-      arm.rotation.x=.19*run*s*cos(step)-.22*charge-.186*talk
-      elbow.rotation.x=-.073-.36*talk-.44*charge
-      hand.rotation.z=s*(.78*action+.44*charge)
-      drop.scale.setScalar(.001+action*(.98+.15*sin(t*9+s)))
+    r.motion(({run,step,air,glide,action,talk,charge})=>{
+      const reach=max(action,glide,.37*air)
+      // One hand leads, then waits for the other to catch up.
+      const touch=s<0?smooth(0,.74,check):smooth(.26,1,check)
+      const feel=max(touch,charge)*(1-reach)
+      const swing=smooth(s<0?.04:.19,.76,reach)
+      const lift=smooth(.25,1,reach)
+      arm.rotation.set(-.565*feel-.095*talk+.061*run*s*cos(step),-s*.475*feel,
+        s*((1.03-.159*s)*lift+.133*talk))
+      elbow.rotation.set(-.84*feel-.27*talk-.112*beat*touch,s*(2.19*swing-.19*feel),0)
+      hand.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert()
+      hand.rotation.z+=s*(.53*feel-.66*lift)
+      drop.scale.setScalar(.001+action)
     })
   }
-  return r.finish(.5)
+  return r.finish(.58)
 }
