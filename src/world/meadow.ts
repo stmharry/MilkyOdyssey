@@ -189,6 +189,7 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
     if(!water && route>1.5 && j>1250) continue
     if(land.lots.some(l=>Math.hypot(x-l.x,z-l.z)<l.radius*.92))continue
     const size=water?r(.14,.78):route>2.1?r(.09,.43):r(.039,.21)
+    if(land.id===4&&!water&&j%8)continue
     if(land.id===0&&Math.abs(x)<2.5&&z>=-4&&z<10)continue
     if(size>.076)contacts.stamp(x,z,size*1.1,size,0,Math.max(.18,size*.92),.53,true)
     // A mottled rounded cap above the ground. The bottom is buried.

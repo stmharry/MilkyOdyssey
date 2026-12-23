@@ -78,6 +78,16 @@ export class Fusion {
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.moon){
+      g.effects.burst('jump',this.aim,this.yaw,2.15,move.color)
+      m.dodgeCooldown=0
+      f.immune=Math.max(f.immune,1.78)
+    }
+    if(move===moves.rooftops){
+      for(let i=0;i<3;i++)g.effects.burst('slash',this.aim,this.yaw+i*2.094,1.85,move.color)
+      f.primeCounter(2.95)
+      f.slowTime=Math.max(f.slowTime,1.51)
+    }
     if(move===moves.pearls)g.effects.burst('frost',this.aim,this.yaw,2.61,move.color)
     if(move===moves.silk){this.party.powers.wall(this.yaw);f.shield=Math.max(f.shield,5.5)}
     if(move===moves.lantern){
@@ -103,7 +113,7 @@ export class Fusion {
       if(move===moves.pearls)foe.slow=4.84
       if(move===moves.morning)foe.slow=Math.max(foe.slow,2.7)
       if(move===moves.compost)foe.poison=Math.max(foe.poison,6)
-      const n=foe.damage(move.strength*f.damageMultiplier*(g.saveData.gear[1]==='star'?1.3:1),move.guard,heading(this.start,foe.position),10)
+      const n=foe.damage(move.strength*(move===moves.moon&&echo?.65:1)*f.damageMultiplier*(g.saveData.gear[1]==='star'?1.3:1),move.guard,heading(this.start,foe.position),10)
       if(n>0){f.float(foe.position,String(n),'strong',foe.top);f.hits++;f.comboTimer=2.21}
     }
     g.effects.burst('slam',this.aim,this.yaw,move.reach*.38,move.color)
@@ -121,7 +131,7 @@ export class Fusion {
     if(!this.active)return
     this.age+=dt
     if(this.age>=.624&&!this.struck)this.land()
-    if(this.move===moves.call&&this.age>=.934&&this.age-dt<.934){
+    if((this.move===moves.call||this.move===moves.moon)&&this.age>=.934&&this.age-dt<.934){
       this.aim.copy(g.fight.target(7)?.position??this.aim)
       this.land(true)
     }

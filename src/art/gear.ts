@@ -126,6 +126,7 @@ export class Wardrobe {
     // Fold gear into it for the inverted frames. Dash rigs stay upright.
     const roll=pose.roll??0
     const tuck=this.tumbles?smooth(.055,.285,roll)*smooth(.995,.735,roll):0
+    this.weapon.visible=pose.climb===undefined
     this.weapon.update(this.time,pose,this.wind,tuck)
     this.charm.update(this.time,pose,this.wind,tuck)
     this.outfit.update(this.time,pose,this.wind,tuck)

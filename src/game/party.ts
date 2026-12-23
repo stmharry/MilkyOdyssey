@@ -207,7 +207,7 @@ export class Party {
     // Little borrows the travelling partner's action but spends its own cooldown.
     if(mimic)role=partner?this.leadId:this.buddyId??'frog'
     const g=this.g,f=g.fight,m=g.motor,p=m.position
-    const foe=f.target(role==='powder'?16:role==='dog'?13:7.69)
+    const foe=f.target(role==='powder'?16:role==='dog'?13:role==='cat'?10.51:7.69)
     const target=foe?.position??p
     const strength=(1+(bondLevel(this.state,voice)-1)*.095)*(mimic?.91:1)
     const yaw=foe?heading(p,target):m.facing
@@ -257,6 +257,11 @@ export class Party {
         this.powers.hook(mark,strength,foe)
         break
       }
+      case 'cat':
+      case 'rabbit':
+        this.leap=0
+        this.powers.dash(yaw,strength,role==='cat',foe)
+        break
       case 'fish':
         for(const e of f.foes)if(e.alive&&distance(e.position,p)<7.7)e.slow=Math.max(3.2*strength,e.slow)
         area(p,7.7,partner?26:34,36)
@@ -356,6 +361,11 @@ export class Party {
     const flying=m.gliding&&this.buddyId==='rooster'
     if(this.fusion.active){
       this.fusion.guide(position)
+    }else if(this.powers.climb){
+      this.follow.copy(p)
+      this.follow.x-=1.31
+      this.follow.y+=.51
+      position.lerp(this.follow,snap?1:decay(15,dt))
     }else if(m.diving){
       this.follow.y=p.y+.21+.21*Math.sin(g.elapsed*2.76)
       position.lerp(this.follow,Math.max(speed,decay(9.8,dt)))
@@ -388,12 +398,13 @@ export class Party {
       else if(depth>-.06)c.root.visible=false
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
-    const yaw=this.fusion.active||flying||this.powers.swinging?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const yaw=this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
+    if(this.powers.climb)this.shadow.visible=false
     this.shadow.scale.setScalar(.74)
     const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
-    c.animate(dt,{speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
+    c.animate(dt,{climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
   }
   animate(dt:number){
     const g=this.g,playing=g.ui.mode==='playing'

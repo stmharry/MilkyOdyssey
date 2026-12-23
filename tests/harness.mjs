@@ -36,7 +36,7 @@ export async function withGame(check,options={}){
     await page.goto(process.env.DEV_URL||'http://localhost:5182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.game?.display)
     if(process.env.LOGIC_ONLY==='1')assert.equal(await page.evaluate(()=>window.__simulationOnly),true)
-    await page.evaluate(()=>{
+    await page.evaluate(capture=>{
       const g=window.game
       g.display.sample=()=>false
       window.renderFrame=dt=>g.draw(dt)
@@ -45,11 +45,12 @@ export async function withGame(check,options={}){
           cb?.(i)
           if(g.ui.mode==='playing')g.simulate(1/60)
           else if(g.ui.mode==='scene')g.director.tick(1/60)
+          if(capture)g.effects.update(g.fight.stopped>0?0:(g.fight.slowTime>0?.56:1)/60,g.display.camera)
           g.elapsed+=1/60
           g.input.end()
         }
       }
-    })
+    },!!process.env.SHOTS)
     await page.waitForSelector('#load',{state:'detached'})
     const shot=async(name,dt=.17)=>{
       if(!process.env.SHOTS)return

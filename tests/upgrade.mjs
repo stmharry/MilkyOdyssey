@@ -51,6 +51,8 @@ try{
       const order=['frog','egg','dog','rooster','fish','sigma','trickster','veil','mouse','little','bean','powder','cat','rabbit','soy','tea','bottle']
       const recruited=[['frog','egg','dog'],['rooster','trickster','little'],['powder','mouse','bean'],
         ['fish','veil','bottle'],['rabbit','cat'],['soy','tea'],['sigma']].slice(0,lastRegion).flat()
+      if(lastRegion===3)recruited.push('fish')
+      if(lastRegion===4)recruited.push('cat','rabbit')
       record.party=order.filter(role=>recruited.includes(role))
       record.visits=Array.from({length:lastRegion+1},(_,i)=>i)
       record.region=lastRegion
@@ -61,6 +63,13 @@ try{
         record.times={race:2950}
         record.flags.push('r2/race','r2/shared','r2/rope')
         record.bonds.powder=12
+        record.bonds.fish=8
+        record.flags.push('r3/rope','r3/net','r3/join-fish','r3/deep1','r3/deep2')
+      }
+      if(lastRegion>3){
+        record.flags.push('r3/deep3','r3/seam','r3/wall1','r3/wall2','r3/wall3','r3/join-veil','r3/ember','r3/lit','r3/join-bottle')
+        record.flags.push('r4/wind','r4/hare1','r4/hare2','r4/hare3','r4/join-rabbit','r4/fly','r4/join-cat','r4/climb','r4/table','r4/post')
+        record.bonds.cat=17
       }
     }
     record.bonds.rooster=7

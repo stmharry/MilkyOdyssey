@@ -47,7 +47,7 @@ function stride(r:Rig, s:number, front:boolean, cat:boolean, coat:number, toes:n
     }
   }
   const diagonal=front?s:-s
-  r.motion(({run,step,action,punch,air,talk,t})=>{
+  r.motion(({run,step,action,punch,air,talk,t,climb})=>{
     const lift=max(0,diagonal*sin(step))*run
     const reach=front ? action*(s*punch<0 ? .23 : 1) : 0
     const beg=front && s>0 && !cat ? talk*.24 : 0
@@ -55,6 +55,11 @@ function stride(r:Rig, s:number, front:boolean, cat:boolean, coat:number, toes:n
       +air*(front ? .325 : .228)+reach*(cat ? .776 : .607)+beg,
       z-diagonal*cos(step)*run*.286+air*(front ? .283 : -.27)+.573*reach+beg)
     paw.rotation.set(.38*lift-.914*reach-beg-.26*air,s*.08,.05*lift*sin(t*4))
+    if(climb!==undefined){
+      paw.position.y=.23+.13*diagonal*cos(climb)
+      paw.position.z=z+diagonal*.25*sin(climb)+(front?.29:0)
+      paw.rotation.x=-.59
+    }
   })
   r.at(r.body)
 }

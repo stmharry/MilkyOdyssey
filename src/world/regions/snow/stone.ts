@@ -1,6 +1,7 @@
 import { cos, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import type { Pass } from './pass.ts'
+import { escarpments } from './crags.ts'
 
 const slate=0x425279,rift=0x253c5a,shale=0x757d9e,blue=0x9fbde1,snow=0xfff7eb
 
@@ -31,6 +32,7 @@ function tooth({body:b,rng:r,solid}:Pass,x:number,z:number,y:number,w:number,h:n
 }
 
 export function skyline(p:Pass){
+  const ridge=escarpments(p)
   for(const [x,z,y,w,h] of [
     [-43,32,4,7,16],[-49,18,4,8,28],[-53,9,5,9,23],[-47,5,4,6,15],
     [-53,-7,8,8,32],[-46,-10,9,7,20],[-41,-26,12,7,26],[-35,-34,12,7,22],
@@ -39,7 +41,8 @@ export function skyline(p:Pass){
     [49,-14,7,8,26],[44,-6,6,6,15],[51,2,4,7,21],[48,17,5,7,17],[42,28,3,7,14],
     [-36,8,5,3,8],[-38,3,5,4,15],[-34,-22,13,3,10],[36,13,5,3,8],[38,9,4,4,12],
     [-12,-30,14,2.7,7],[0,-42,14,3,8],
-  ])tooth(p,x,z,y,w,h)
+  ])ridge.peak(x,z,y,w,h)
+  ridge.finish()
 }
 
 export function icefall(p:Pass,x:number,z:number,w:number,h:number){

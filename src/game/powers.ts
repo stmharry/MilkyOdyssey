@@ -8,7 +8,21 @@ import type { Party } from './party.ts'
 
 /** Abilities that outlive a cast. All timers use simulation time and stop
  * in menus. Their world anchors are discarded on restart and at gates. */
+export interface Ascent {
+  base:T.Vector3
+  phase:number
+  advance:(dt:number)=>boolean
+}
+interface Rush {
+  age:number
+  span:number
+  force:number
+  cat:boolean
+  prey?:Enemy
+}
 export class Powers {
+  climb?:Ascent
+  private rush?:Rush
   private curtain?:ReturnType<typeof screenWall>
   private life=0
   private silk?:Lariat
@@ -33,7 +47,8 @@ export class Powers {
     if(this.curtain)this.curtain.root.visible=false
     this.stopMotion()
   }
-  get moving(){return !!this.pull||this.spin>0}
+  get moving(){return !!this.pull||this.spin>0||!!this.climb||!!this.rush}
+  get darting(){return !!this.rush}
   get swinging(){return !!this.pull}
   get arc(){
     const p=this.pull
@@ -42,7 +57,7 @@ export class Powers {
   get rolling(){return this.spin>0}
   get rotation(){return (this.spinClock*3.36)%1}
   stopMotion(){
-    this.pull=undefined
+    this.pull=this.climb=this.rush=undefined
     this.spin=this.spinClock=0
     this.knocked.clear()
     if(this.silk)this.silk.root.visible=false
@@ -81,8 +96,76 @@ export class Powers {
     this.g.effects.burst('dust',this.g.motor.position,yaw,1.27)
     this.g.audio.play('dash',0,.9,.72)
   }
+  dash(yaw:number,strength:number,cat:boolean,prey?:Enemy){
+    this.stopMotion()
+    const g=this.g,m=g.motor,p=m.position
+    m.roll=0;m.velocity.setScalar(0);m.impulse.setScalar(0)
+    this.from.copy(p)
+    if(cat&&prey){
+      // The cat crosses the opponent and turns to face its back. Scenery
+      // still blocks the sweep, so a missed strike can't pass through stone.
+      this.to.copy(prey.position)
+      const r=prey.radius+1.23
+      this.to.x-=r*Math.sin(prey.yaw)
+      this.to.z-=r*Math.cos(prey.yaw)
+    }else{
+      const r=cat?4.8:prey?Math.min(8.67,2.36+distance(p,prey.position)):8.67
+      this.to.set(p.x+Math.sin(yaw)*r,p.y,p.z+Math.cos(yaw)*r)
+    }
+    this.to.y=Math.max(this.to.y,g.world.land.floor(this.to.x,this.to.z))
+    m.facing=heading(p,this.to)
+    this.rush={age:0,span:cat?.287:.38,force:strength,cat,prey}
+    g.fight.immune=Math.max(g.fight.immune,cat?.87:.53)
+    g.effects.burst(cat?'vanish':'jump',p,yaw,1.13,cat?0xc0acff:0xffc6b0)
+    g.audio.play('dash',0,1,cat?.76:1.31)
+  }
+  private sprint(dt:number,r:Rush){
+    const g=this.g,m=g.motor,p=m.position
+    const tick=Math.floor(r.age*19)
+    r.age+=dt
+    const u=clamp(r.age/r.span)
+    const t=1-(1-u)**1.51
+    const step=this.stepGoal.lerpVectors(this.from,this.to,t)
+    step.y+=(r.cat?.76:.29)*Math.sin(u*Math.PI)
+    step.sub(p).clampLength(0,.98)
+    m.grounded=m.physics.move(p,step,false).onGround
+    m.velocity.copy(step).multiplyScalar(1/dt)
+    if(tick!==Math.floor(r.age*19)){
+      g.effects.burst(r.cat?'slash':'dodge',p,m.facing,.57,r.cat?0xb4abff:0xffc5a5)
+    }
+    if(!r.cat)for(const e of g.fight.foes){
+      if(!e.alive||this.knocked.has(e)||distance(e.position,p)>e.radius+1.63||Math.abs(e.position.y-p.y)>2.56)continue
+      this.party.strike(p,e,32*r.force,52)
+      this.knocked.add(e)
+    }
+    if(u<1)return
+    this.stopMotion()
+    m.velocity.setScalar(0)
+    if(r.cat){
+      const e=r.prey
+      if(e?.alive&&distance(p,e.position)<e.radius+2.65&&Math.abs(e.position.y-p.y)<2.52){
+        m.facing=heading(p,e.position)
+        const behind=Math.cos(heading(e.position,p)-e.yaw)<-.23
+        this.party.strike(p,e,(behind?57:33)*r.force,behind?75:39)
+        if(behind){
+          g.fight.signal('踏影　·　背襲',1.13)
+          if(!e.boss)e.interrupt(1.26)
+        }
+      }
+      g.effects.burst('slash',p,m.facing,1.4,0xb7a2ff)
+      g.audio.play('punch',0,.79,1.24)
+    }else{
+      m.dodgeCooldown=0
+      g.effects.burst('landing',p,m.facing,.88,0xffdaa3)
+    }
+  }
   move(dt:number,x:number,z:number){
     const g=this.g,m=g.motor,f=g.fight
+    if(this.climb){
+      if(!this.climb.advance(dt))this.climb=undefined
+      return true
+    }
+    if(this.rush){this.sprint(dt,this.rush);return true}
     const tether=this.pull
     if(tether){
       tether.time+=dt

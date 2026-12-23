@@ -181,7 +181,7 @@ export class Adventure {
   }
   save(){
     if(this.ui.mode!=='title'&&!this.travel.busy&&this.here===this.saveData.region){
-      const {x,z}=this.motor.position
+      const {x,z}=this.party.powers.climb?.base??this.motor.position
       this.saveData.at={x,z,yaw:this.camera.yaw}
     }
     this.saveData.seconds+=Math.floor(this.played)-Math.floor(this.played-this.elapsedSinceSave)
@@ -379,11 +379,15 @@ export class Adventure {
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
       if(m.gliding||m.diving)pose.stance='glide'
+      if(this.party.powers.climb){
+        pose.climb=this.party.powers.climb.phase;pose.air=1;pose.speed=0
+      }
+      if(this.party.powers.darting){pose.punch=.79;pose.speed=7}
       if(this.party.powers.swinging){pose.punch=.96;pose.air=1;pose.speed=0;pose.stance='proud'}
       if(this.party.powers.rolling){pose.roll=this.party.powers.rotation;pose.speed=0}
     }
     this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
-    this.shadow.visible=this.hero.root.visible&&!m.diving
+    this.shadow.visible=this.hero.root.visible&&!m.diving&&!this.party.powers.climb
     if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)

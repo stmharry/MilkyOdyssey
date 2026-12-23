@@ -15,6 +15,7 @@ export function wash(bottom:number, top:number, floor:number, height:number) {
 }
 
 interface Motion {
+  climb?:number
   t:number
   punch:number
   run:number
@@ -238,7 +239,12 @@ export class Rig extends MeshBuilder {
       model.rotation.x = dart?-.09*dodge:TAU*roll
       model.scale.set(1+.115*dodge,1-(dart?.25:.31)*dodge,1+(dart?.216:-.124)*dodge)
       model.position.y = .95*(1-cos(TAU*roll))*model.scale.y+.07*dodge
-      const motion = {t,punch,run,step,air,action,talk,glide,charge}
+      if(pose.climb!==undefined){
+        body.rotation.z+=.11*sin(pose.climb)
+        body.rotation.x=dart?-.93:-.16
+        if(split)head.rotation.x=-.18
+      }
+      const motion = {climb:pose.climb,t,punch,run,step,air,action,talk,glide,charge}
       for(const move of motions) move(motion)
       if(roll>0&&roll<1)settle((dart?.141:.07)*dodge)
       mat.emissive.set(0xff7836).multiplyScalar(hurt)

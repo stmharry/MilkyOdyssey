@@ -83,3 +83,25 @@ test('merged snow scenery is finite and stays within the mobile geometry budget'
   assert.ok(calls<=55)
   assert.ok(triangles<=85000)
 })
+
+test('the snow-covered crags stay outside the arena, roads and points of interest',()=>{
+  const ridge=props.find(p=>p.root.name==='飛霜山脊')!.root
+  ridge.updateMatrixWorld()
+  const ray=new T.Raycaster(),c=arena.center
+  const origin=new T.Vector3(),dir=new T.Vector3()
+  ray.far=arena.radius+1.8
+  for(let i=0;i<72;i++){
+    const a=i*TAU/72
+    for(const y of [.08,1.1,2.64]){
+      ray.set(origin.set(c.x,land.ground(c.x,c.z)+y,c.z),dir.set(Math.sin(a),0,Math.cos(a)))
+      assert.equal(ray.intersectObject(ridge).length,0,'spoke '+i)
+    }
+  }
+  const clear=(x:number,z:number)=>{
+    ray.far=80-land.floor(x,z)
+    ray.set(origin.set(x,80,z),dir.set(0,-1,0))
+    assert.equal(ray.intersectObject(ridge).length,0,'mountain over '+x+', '+z)
+  }
+  for(const [x,z] of [...Object.values(points),...region.dew,...region.secrets])clear(x,z)
+  for(const [x,z,u,v] of land.roads)for(let k=0;k<=8;k++)clear(mix(x,u,k/8),mix(z,v,k/8))
+})

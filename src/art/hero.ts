@@ -10,6 +10,7 @@ export interface Pose {
   air?: number
   roll?: number
   stance?: Stance
+  climb?: number
   punch?: number
   swing?: number
   charge?: number
@@ -267,6 +268,12 @@ export class Hero {
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
     this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.117*this.glance+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
       +.184*this.think+Math.sin(t*1.18)*.025)
+    if(pose.climb!==undefined){
+      this.hip.rotation.x=-.08
+      this.hip.rotation.z=Math.sin(pose.climb)*.117
+      this.spine.rotation.y=Math.sin(pose.climb)*.188
+      this.head.rotation.x=-.41
+    }
     this.model.rotation.x = roll*TAU
     this.model.scale.set(1+.19*dodge,1-.36*dodge,1+.12*dodge)
     this.model.position.y = 1.07*(1-Math.cos(roll*TAU))*this.model.scale.y+.07*dodge
@@ -291,6 +298,13 @@ export class Hero {
       if(this.pink)target.lerp(V(side*.147,-.132+.13*walk,.417-.226*walk),run*.747)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
       if(stance==='glide') target.set(side*1.025,.05,.1)
+      if(pose.climb!==undefined){
+        const reach=side*Math.sin(pose.climb)
+        target.set(side*.152,.324+.35*reach,.463+side*.11*Math.cos(pose.climb))
+        thigh.rotation.x=-1.04+.41*reach
+        calf.rotation.x=.73-.23*reach
+        foot.rotation.x=.18
+      }
       target.lerp(side===-1?V(.255,.327,.527):V(-.537,-.144,.57),this.think)
       target.lerp(V(.256*side,-.476,-.106),this.proud)
       target.lerp(V(.32*side,.035,-.47),charge)

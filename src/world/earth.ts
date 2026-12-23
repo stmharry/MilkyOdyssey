@@ -47,6 +47,7 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
   }
   geo.setAttribute('layer',new T.BufferAttribute(layers,2))
   const mat=new T.MeshLambertMaterial({vertexColors:true})
+  if(land.id===4)mat.customProgramCacheKey=()=>'snowfield'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       table:{value:noiseAtlas()},soilMap:{value:pigment.loam},leafMap:{value:pigment.grass},cliffMap:{value:pigment.slate},
@@ -103,6 +104,24 @@ export function earth(land:Land,c:Climate,contacts:GroundContacts) {
         #include <normal_fragment_maps>
         normal=emboss(normal,-vViewPosition,facets);
       `)
+    if(land.id===4){
+      shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb=terrain;',`
+        // Soft ripples across fresh powder. Compression brings blue ice to
+        // the surface along the road and around lanterns and rocks.
+        float field=texture2D(table,soil.xz*vec2(.029,.143)+.047*low.rb).b;
+        float crystal=smoothstep(.67,.938,grit.b+.29*sandDetail);
+        float wind=.91+.174*(field-.4)+.13*(grit.a-.38)+sandDetail*.16;
+        float track=smoothstep(-.89,.37,-edge-.18*field);
+        vec3 powder=mix(vec3(.68,.817,1.),vec3(.987,1.,1.),low.g)*wind;
+        vec3 packed=mix(vec3(.357,.457,.579),vec3(.589,.686,.783),grit.g);
+        powder=mix(powder,packed,track*.89);
+        powder+=vec3(.35,.43,.48)*crystal;
+        float crust=(1.-smoothstep(.093,.414,gradient+(.075*(low.g-.5)+.13*(grit.a-.5))))*(1.-.29*(1.-gap));
+        vec3 bare=terrain*vec3(.85,1.07,1.46);
+        diffuseColor.rgb=mix(bare,powder*vec3(gap,gap,.116+.884*gap),crust);
+        facets=mix(facets,(field-.5)*.07+sandDetail*.019+grit.a*.01,crust);
+      `)
+    }
   }
   const mesh=new T.Mesh(geo,mat)
   mesh.name='White River terraces'

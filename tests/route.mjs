@@ -84,7 +84,7 @@ export async function route(region,visit,options={}){
     await visit(page,shot,ctx)
   },{...options,save})
 }
-export async function guardian(page,shot,region){
+export async function guardian(page,shot,region,secondPhase){
   const battle=await page.evaluate(()=>{
     const g=game,f=g.fight
     place('seal')
@@ -102,9 +102,12 @@ export async function guardian(page,shot,region){
     for(let i=0;i<240&&game.fight.boss&&!(game.fight.boss.state==='wind'&&game.fight.boss.part>.49);i++)fightFrames(1,true)
   })
   await shot('threat',.09)
+  if(secondPhase)await secondPhase()
   const result=await page.evaluate(()=>{
     const state=fightFrames(4200)
-    frameLogic(130)
+    // A fusion or finishing blow can put the defeat animation in slow
+    // motion. Wait for the victory transition, with a real-time bound.
+    for(let n=0;n<300&&game.ui.mode==='playing'&&game.fight.boss;n++)frameLogic(1)
     return {...state,after:where()}
   })
   console.log('Duel',result)

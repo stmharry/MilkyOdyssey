@@ -251,6 +251,7 @@ export class Combat {
     g.effects.burst('perfect',g.motor.position,g.motor.facing)
     this.skillTime=Math.max(0,this.skillTime-2)
   }
+  primeCounter(seconds:number){this.counter=Math.max(this.counter,seconds)}
   hurt(foe:Enemy,damage:number){
     const g=this.game,m=g.motor
     if(this.immune>0||this.defeated||m.invulnerable)return
