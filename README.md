@@ -6,6 +6,10 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 奶蛋一直都在 · v0.9.6
+
+帶奶蛋回到村口掛彩旗的樹旁，拖動畫面轉一圈。樹枝讓開，旗子讓開。奶蛋看了你一眼。牠不知道你在找誰。
+
 ## 同一條河，三種說法 · v0.9.5
 
 第一次開啟遊戲時會先看瀏覽器的語言。按標題畫面的地球，或在旅途手札裡選「遊戲設定」→「語言」。這個選擇跟著目前的瀏覽器，不會被其他旅程或匯入的備份蓋掉。

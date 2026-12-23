@@ -8,6 +8,7 @@ interface Travel {
   height:number
   dt:number
   farSide?:number
+  largeActions?:boolean
 }
 
 // Measure angles from the far side of the leader. Interpolating across zero
@@ -40,11 +41,15 @@ export class CompanionPath {
     const eye=this.eye.copy(p)
     eye.y=diving?p.y+.88:(world.land?.floor(p.x,p.z)??p.y)+.54
     const sin=Math.sin(yaw),cos=Math.cos(yaw),span=Math.hypot(width,tail)
-    // Reversing depth keeps both shoulders the same distance from the lead.
-    const depth=travel?.farSide===this.side?-tail:tail
-    const alternate=travel?.farSide===-this.side?-tail:tail
-    let ray=this.ray.set(this.side*cos*width+sin*depth,0,-this.side*sin*width+cos*depth)
-    let other=this.alternate.set(-this.side*cos*width+sin*alternate,0,this.side*sin*width+cos*alternate)
+    // Keep the same walking radius around the lead. An enlarged action
+    // pad reaches further in, so take another small step around the arc.
+    const ahead=travel?.largeActions?span*.68:tail
+    const inset=travel?.largeActions?Math.sqrt(span*span-ahead*ahead):width
+    const first=travel?.farSide===this.side,second=travel?.farSide===-this.side
+    const dx=this.side*(first?inset:width),dz=first?-ahead:tail
+    const sx=-this.side*(second?inset:width),sz=second?-ahead:tail
+    let ray=this.ray.set(cos*dx+sin*dz,0,-sin*dx+cos*dz)
+    let other=this.alternate.set(cos*sx+sin*sz,0,-sin*sx+cos*sz)
     if(travel){
       this.hold=Math.max(0,this.hold-travel.dt)
       const across=(travel.velocity.x*cos-travel.velocity.z*sin)*.25

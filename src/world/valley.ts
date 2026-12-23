@@ -15,6 +15,7 @@ export interface Wall extends XZ {
   depth: number
   yaw?: number
   round?: boolean
+  trunk?: boolean
 }
 export type Route = [number,number,number,number,number]
 export const spawn = {x:1.25,z:26}

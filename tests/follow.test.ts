@@ -43,3 +43,26 @@ test('a shoulder change passes behind the lead from the camera’s perspective',
     assert.ok(pos.distanceTo(goal)<.001)
   }
 })
+
+test('mirrored action pads give a companion the same room at either shoulder',()=>{
+  // Face the bridge. Block the left shoulder only on the right-pad run,
+  // so the traveller must move round to the clear side.
+  for(const farSide of [-1,1]){
+    const open={land:{floor:()=>0},
+      solidLength(_p:Vector3,_d:Vector3,length:number){return length},
+      clearLength(_p:Vector3,d:Vector3,length:number){return d.x*farSide<0?.3:length},
+    } as unknown as Collision
+    const path=new CompanionPath(),lead=new Vector3(),goal=new Vector3()
+    const span=Math.hypot(1.65,.74)
+    let depth=0
+    for(const largeActions of [false,true]){
+      path.target(goal,lead,0,1.65,.74,open,false,true,{
+        lens:new Vector3(0,2.3,7),velocity:new Vector3(),height:.504,dt:1/60,farSide,largeActions,
+      })
+      assert.ok(goal.x*farSide>1.2)
+      assert.ok(Math.abs(goal.length()-span)<.001)
+      assert.ok(goal.z<depth)
+      depth=goal.z
+    }
+  }
+})

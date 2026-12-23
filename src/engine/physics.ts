@@ -13,10 +13,12 @@ export class Collision {
   shape:R.Collider
   controller:R.KinematicCharacterController
   lens=new R.Ball(.22)
+  readonly trunks:Wall[]
   private companion=new R.Ball(.392)
   private start=new T.Vector3()
   private shift=new T.Vector3()
   constructor(readonly land:Land,walls:Wall[]){
+    this.trunks=walls.filter(w=>w.trunk)
     this.world.timestep=1/60
     for(const w of walls)this.add(w)
     this.body=this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
@@ -97,7 +99,10 @@ export class Collision {
       if(gap>1.84&&Math.abs(offset)>.03)along=Math.sign(offset)
       else if(gap<1.33&&Math.abs(offset)>.01)along=-Math.sign(offset)
       const lift=gap>1.84||gap<1.33?.23:.01
-      delta.set(tx*along+x*lift,0,tz*along+z*lift).multiplyScalar((length-moved)/Math.hypot(1,lift))
+      // A long frame may leave more sideways travel than is needed to
+      // separate the pair. Stop pushing away once back at shoulder range.
+      const slide=gap<1.33?Math.min(length-moved,1.65-gap):length-moved
+      delta.set(tx*along+x*lift,0,tz*along+z*lift).multiplyScalar(slide/Math.hypot(1,lift))
     }
     next.x=pos.x;next.z=pos.z
   }

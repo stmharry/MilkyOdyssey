@@ -451,8 +451,10 @@ export class Party {
       }
       const travel=m.diving||g.fight.activeFight?undefined:{
         lens,velocity:m.velocity,height:c.root.scale.y*.8,dt,
-        // Keep the timekeeper's raised finger above the compact action pad.
-        farSide:this.buddyId==='sigma'&&g.input.touch&&innerWidth<=690?(g.input.rightStick?-1:1):0,
+        // On the button side of a small phone, walk half a step ahead.
+        // This keeps the egg's eyes and the timekeeper's raised hand clear.
+        farSide:g.input.touch&&innerWidth<=690?(g.input.rightStick?-1:1):0,
+        largeActions:this.state.settings.largeActions,
       }
       this.path.target(this.follow,p,a,side,tail,g.physics,m.diving,snap,travel)
     }

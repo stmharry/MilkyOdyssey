@@ -26,7 +26,7 @@ try{
   const errors=[]
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
-  await page.addInitScript(counts=>{
+  await page.addInitScript(({counts,capture})=>{
     const pad=window.pair={index:1,connected:true,id:'Joy-Con (L/R) Extended Gamepad',mapping:'standard',axes:[0,0,0,0],
       buttons:Array.from({length:17},()=>({value:0,pressed:false,touched:false}))}
     let frame
@@ -49,7 +49,11 @@ try{
           const m=read('modelViewMatrix'),pr=read('projectionMatrix')
           if(m&&pr&&pr[11]===-1){
             const depth=-m[14]-.8*m[6]
-            frame.egg.push({x:pr[0]*(m[12]+.8*m[4])/depth,y:pr[5]*(m[13]+.8*m[5])/depth,depth})
+            const probe={x:pr[0]*(m[12]+.8*m[4])/depth,y:pr[5]*(m[13]+.8*m[5])/depth,depth}
+            // Preserve the strict probe and save enough to reconstruct the rest mesh offline.
+            if(capture)Object.assign(probe,{count:args[1],offsetBytes:args[3],indexType:args[2],
+              modelView:Array.from(m),projection:Array.from(pr),viewport:Array.from(this.getParameter(this.VIEWPORT))})
+            frame.egg.push(probe)
           }
         }
       }
@@ -58,7 +62,7 @@ try{
     localStorage.setItem('milky-odyssey:journey',JSON.stringify({schema:6,started:true,coins:207,
       at:{x:-2.8,z:25.67,yaw:0},found:['boss0','monster0/0','monster0/1','monster0/2'],
       flags:['met','well','bellStart','mill','echo','boss0'],settings:{sound:false,quality:0,reduced:true}}))
-  },[...eggGeometry])
+  },{counts:[...eggGeometry],capture:!!shots})
   await page.goto(url,{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#load',{state:'detached'})
   assert.ok((await page.locator('.version').innerText()).includes(build.version))

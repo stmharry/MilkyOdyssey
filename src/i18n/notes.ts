@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  attendance:['奶蛋一直都在','Milky Egg was here the whole time','奶蛋一直都在'],
+  attendanceText:[
+    '奶蛋有來。剛才喊「到」的是樹。繞樹轉身時，近處的樹枝和小旗會讓開。小螢幕上，夥伴也會挪開半步，免得站在按鈕底下。',
+    'The camera marked Milky Egg absent. It has since apologized. Turn by a tree and nearby branches and flags make way. On small screens, your partner steps out from under the buttons.',
+    '奶蛋来了。刚才喊“到”的是树。绕树转身时，近处的树枝和小旗会让开。小屏幕上，伙伴也会挪开半步，免得站在按钮底下。',
+  ],
   languages:['同一條河，三種說法','One river, three ways to say it','同一条河，三种说法'],
   languagesText:[
     '在標題畫面或設定切換繁體中文、English、简体中文。手札裡多了六件「順路小事」。奶鼠想退風，氂牛在嚼信，還有一粒飯跑了七年。奶蛋說都不急。',

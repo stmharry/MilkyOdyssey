@@ -1,3 +1,4 @@
+import { foreground } from './foreground.ts'
 import type { CanopyShade } from './canopyShade.ts'
 import { clipPatches, PatchBuilder } from './visibility.ts'
 import * as T from 'three'
@@ -15,6 +16,7 @@ import { bough, broadleafTrunk } from './limbs.ts'
 export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},reflected:MeshBuilder,quality:()=>number,shade:CanopyShade) {
   const root = new T.Group(),r=random(land.seed+444)
   const branches=new MeshBuilder(),canopy=new Sprays(),conifers=new Sprays()
+  const forks:{first:number,last:number,point:Point}[]=[]
   const limbs=new PatchBuilder(branches,5)
   const bark = land.id===4?0x504749:0x614231
   const blossom=new BlossomFall(land)
@@ -52,6 +54,7 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
       const w=width*r(.32,.61)*(1-i*.024)
       const arm:Point=[mix(fork[0],tx,.336)+weight*.14,mix(fork[1],ty,.42),mix(fork[2],tz,.267)]
       const end:Point=[mix(fork[0],tx,.72),mix(fork[1],ty,.65),mix(fork[2],tz,.731)]
+      const first=branches.positions.length/3
       bough(branches,far,fork,arm,end,w,bark)
       for(let k=0;k<4;k++){
         const ray=a+(k-1.6)*1.17
@@ -89,9 +92,14 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
           canopy.card(ex,ey,ez,ray+1.41,s*.89,s*.732,base,s*r(-.333,.25),ray,.88)
         }
       }
+      // The outer half of the curve can reach the lens with the trunk
+      // still several metres away. Include every twig on this fork.
+      if(land.id===0)forks.push({first,last:branches.positions.length/3,point:[
+        mix(arm[0],end[0],.55),mix(arm[1],end[1],.55),mix(arm[2],end[2],.55),
+      ]})
     }
     limbs.add(x,z,far)
-    walls.push({x,z,y:y+h*.29,width:width*2.86,depth:width*2.86,height:h*.84,round:true})
+    walls.push({x,z,y:y+h*.29,width:width*2.86,depth:width*2.86,height:h*.84,round:true,trunk:true})
   }
   function pine(x:number,z:number,h:number,far=false){
     const y=land.ground(x,z), w=h*r(.28,.411)
@@ -221,6 +229,22 @@ export function grove(land:Land,c:Climate,walls:Wall[],clock:{value:number},refl
   }
   if(branches.positions.length){
     const wood=branches.mesh(naturalSurface('bark'))
+    if(forks.length){
+      // Pack centimetres. Zero marks solid trunks, roots and pines.
+      const anchors=new T.BufferAttribute(new Int16Array(branches.positions.length),3)
+      for(const {first,last,point:[x,y,z]} of forks)
+        for(let i=first;i<last;i++)anchors.setXYZ(i,x*100,y*100,z*100)
+      wood.geometry.setAttribute('fork',anchors)
+      foreground(wood.material,'attribute vec3 fork;\n',`
+        coverage=1.;
+        if(fork!=vec3(0.)){
+          vec3 delta=(modelViewMatrix*vec4(fork*.01,1.)).xyz;
+          coverage=smoothstep(6.25,10.24,dot(delta,delta));
+          // All vertices agree. Clip the fully hidden fork before rasterization.
+          if(coverage==0.)gl_Position=vec4(0.,0.,2.,1.);
+        }
+      `)
+    }
     wood.name='Trunks and limbs'
     root.add(limbs.finish(wood,()=>14+quality()*7))
   }

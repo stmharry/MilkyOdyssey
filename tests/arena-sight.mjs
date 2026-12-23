@@ -11,7 +11,7 @@ const ray=new T.Raycaster(),aim=new T.Vector3(),dir=new T.Vector3()
 const viewer=new T.PerspectiveCamera(51,844/390,.1,155)
 const g=new Chase(viewer),eye=viewer.position
 const hero={position:new T.Vector3(),grounded:true,speed:0,roll:0}
-const terrain={clearLength(_a,_b,reach){return reach}}
+const terrain={land:{floor:()=>0},clearLength(_a,_b,reach){return reach}}
 const fps=Number(process.env.RATE||60)
 for(let k=0;k<7;k++){
   const boss=enemyArt('boss',k)

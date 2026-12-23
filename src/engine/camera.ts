@@ -4,6 +4,7 @@ import type { Collision, Motor } from './physics.ts'
 import { StrikeView, type StrikeFrame } from './strike-view.ts'
 
 const homePitch=.139, homeZoom=7.36
+const orbitSamples=[.16,.32,.48,.64,.80,1]
 export class Chase {
   yaw=0
   pitch=homePitch
@@ -123,6 +124,28 @@ export class Chase {
     this.pitch=clamp(this.pitch+dy,-.32,1.155)
     if(Math.abs(dx)+Math.abs(dy)>.002){this.blend=1;this.strike.release()}
   }
+  // The camera can cross a slim trunk in less time than the usual lift
+  // takes. Start the arc as it enters the shoulder of the shot, including
+  // the first frame after a saved journey is resumed beside a tree.
+  private trunkLift(p:T.Vector3,physics:Collision,tilt:number){
+    const sin=Math.sin(this.yaw),cos=Math.cos(this.yaw)
+    const reach=Math.min(this.zoom,5.2)
+    let lift=0
+    for(const t of physics.trunks??[]){
+      const x=t.x-p.x,z=t.z-p.z,radius=t.width/2
+      const d2=x*x+z*z,limit=reach+radius+.33
+      if(d2>=limit*limit||p.y+1.2>=t.y+t.height/2)continue
+      const front=x*sin+z*cos,side=Math.abs(x*cos-z*sin)-radius
+      const weight=smooth(-.53,.59,front)*(1-smooth(.24,2.2,side))
+      if(weight<=0)continue
+      const gap=Math.sqrt(d2)-radius-.33
+      const pitch=Math.acos(clamp(gap/reach))
+      // Blend the extra elevation, keeping a low requested angle intact
+      // when the last tree falls behind the shot.
+      lift=Math.max(lift,(Math.min(pitch,1.539)-tilt)*weight*smooth(0,.2,pitch))
+    }
+    return lift
+  }
   private ray(tilt:number,out=this.direction,yaw=this.yaw){
     const horiz=Math.cos(tilt)
     return out.set(Math.sin(yaw)*horiz,Math.sin(tilt),Math.cos(yaw)*horiz)
@@ -185,8 +208,17 @@ export class Chase {
     // Begin the rise as a corner approaches the view, then check the
     // actual line of sight. Keep this independent of the player's heading.
     const look=Math.abs(ahead)>.018
-    let azimuth=this.yaw+ahead
-    let anticipated=look?physics.clearLength(this.focus,this.ray(tilt,this.foresight,azimuth),ideal):ideal
+    let azimuth=this.yaw,anticipated=ideal,approach=ideal
+    if(look){
+      // A narrow trunk can sit between two clear headings. Use the same
+      // arc for lifting the lens as for drawing it closer to the party.
+      for(const arc of orbitSamples){
+        const heading=this.yaw+arc*ahead
+        const room=physics.clearLength(this.focus,this.ray(tilt,this.foresight,heading),ideal)
+        if(room<anticipated){anticipated=room;azimuth=heading}
+        approach=Math.min(approach,room+arc*3.65)
+      }
+    }
     // A sideways roll can bring a trunk into the shot before the first
     // stick turn. Probe both edges in case the orbit immediately reverses.
     const moving=!lock&&hero.speed>1
@@ -216,12 +248,15 @@ export class Chase {
     // crane up through the forks unless the orbit really turns into it.
     const grazing=flank&&!look&&distance>=minimum
     if(grazing&&tilt+lift>1.4)lift=Math.min(lift,.63)
+    const tree=!lock&&hero.grounded&&(!moving||look)?this.trunkLift(p,physics,tilt):0
+    const riseFloor=Math.min(tree,this.lift+dt*5.65)
+    lift=Math.max(lift,tree)
     const eased=mix(this.lift,lift,decay(lift>this.lift?6.6:4.61,dt))
     const rise=smooth(1.187,1.32,lift)
     // An edge probe can change in a single tick during a sideways dodge.
     const next=grazing?Math.min(eased,this.lift+dt*5.8)
       :lift>this.lift?mix(eased,Math.min(lift,this.lift+dt*4.56),rise):eased
-    this.lift=clamp(this.initialized?next:lift,0,Math.max(0,1.539-tilt))
+    this.lift=clamp(this.initialized?next:lift,Math.max(0,riseFloor),Math.max(0,1.539-tilt))
     if(this.lift>.003) {
       distance=physics.clearLength(this.focus,this.ray(tilt+this.lift),ideal)
     }
@@ -251,13 +286,16 @@ export class Chase {
       }
     }
     const blocked=distance
-    if(look){
-      for(const arc of [.16,.32,.48,.64,.80,1]){
+    if(look&&this.lift>.003){
+      // Only a change of elevation invalidates the first sweep.
+      approach=ideal
+      for(const arc of orbitSamples){
         const ray=this.ray(tilt+this.lift*(1-.23*arc),this.foresight,this.yaw+arc*ahead)
         const clearance=physics.clearLength(this.focus,ray,ideal)
-        distance=Math.min(distance,Math.max(2.2,clearance+arc*3.65))
+        approach=Math.min(approach,clearance+arc*3.65)
       }
     }
+    distance=Math.min(distance,Math.max(2.2,approach))
     if(flank&&anticipated<minimum){
       // Ease inward while rising. Give back the full distance as soon
       // as the elevated ray clears the approaching obstacle.
@@ -279,6 +317,15 @@ export class Chase {
     const goal=wide+close*14+(reduced?0:Math.min(hero.speed*.26,2.3)+Math.sin(hero.roll*Math.PI)*3)
     this.fov=this.initialized?mix(this.fov,goal,decay(7,dt)):goal
     this.view.fov=this.fov
+    // Contact with a trunk can halve the boom length in one tick. Keep a
+    // minimum height in view at the focus plane for the two actors. The
+    // easing on the boom restores the lens as it clears the obstruction.
+    const reach=Math.min(5.5,this.zoom)
+    if(!lock&&this.distance<reach){
+      const half=Math.tan(wide*Math.PI/360)*reach
+      const fov=Math.atan2(half,this.distance)*360/Math.PI
+      this.view.fov=Math.max(this.fov,Math.min(70,fov))
+    }
     if(this.blend<1&&!reduced&&!lock){
       this.blend=clamp(this.blend+dt*(hero.speed>1.6?2.92:.95))
       const a=1-smooth(0,1,this.blend)
