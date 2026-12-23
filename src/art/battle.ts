@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Zone } from '../game/attacks.ts'
+import { coneCore, hitRadius, laneBack, laneEnd, ringHole, type Zone } from '../game/attacks.ts'
 import type { Land } from '../world/valley.ts'
 import { mix, TAU } from '../engine/math.ts'
 import { MeshBuilder,tint } from './mesh.ts'
@@ -11,53 +11,77 @@ export class Warning {
   private sides=48
   private progress={value:0}
   private borders={value:0}
+  private extent={value:new T.Vector3()}
+  private innerEdge={value:false}
+  private crests={value:0}
   constructor(answer=false){
-    const geometry=new T.BufferGeometry(),uv:number[]=[],idx:number[]=[]
+    const geometry=new T.BufferGeometry(),idx:number[]=[]
     const columns=this.sides+1
     for(let j=0;j<=this.rows;j++)for(let i=0;i<columns;i++){
-      uv.push(i/this.sides,j/this.rows)
       if(i&&j){const k=j*columns+i;idx.push(k-1,k,k-columns,k-columns,k-1-columns,k-1)}
     }
     const count=columns*(this.rows+1)
     geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage))
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2),2).setUsage(T.DynamicDrawUsage))
     geometry.setIndex(idx)
     const mat=new T.ShaderMaterial({
-      uniforms:{warn:this.progress,borders:this.borders,answer:{value:answer}},
+      uniforms:{warn:this.progress,borders:this.borders,answer:{value:answer},
+        extent:this.extent,innerEdge:this.innerEdge,crests:this.crests},
       transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
-      vertexShader:`varying vec2 local;
-        void main(){local=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      vertexShader:`
+        uniform vec3 extent;
+        varying vec3 local;
+        void main(){
+          // Convert nominal strike UVs to the full padded footprint.
+          local.xy=vec2(.5+(uv.x-.5)*extent.x,(uv.y-extent.y)/extent.z);
+          // Fold before interpolation so the cone's rear fan (angles
+          // outside the sector) has a continuous lip across the seam.
+          local.z=max(0.,min(local.x,1.-local.x));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
       fragmentShader:`
-        varying vec2 local;
-        uniform float warn,borders;
-        uniform bool answer;
+        varying vec3 local;
+        uniform float warn,borders,crests;
+        uniform bool answer,innerEdge;
         void main(){
           // Measure the inset in screen pixels. A bright lip with a dark
           // inner edge stays distinct on both gold inlay and dark ground.
-          vec2 px=clamp(fwidth(local),vec2(.002),vec2(.04));
-          vec2 edge=min(local,1.-local)/px;
-          float d=borders>.5?min(edge.x,edge.y):edge.y;
+          vec3 px=clamp(fwidth(local),vec3(.0005),vec3(.04));
+          float d=(innerEdge?min(local.y,1.-local.y):1.-local.y)/px.y;
+          if(borders>.5)d=min(d,local.z/px.z);
+          float imminent=smoothstep(.72,.98,warn);
           float rim=1.-smoothstep(1.,2.25,d);
           float keyline=1.-smoothstep(2.5,4.,d);
+          // Echoes carry a second fine gold thread inside the dark band.
+          if(answer){
+            rim=max(rim,1.-smoothstep(.35,1.3,abs(d-4.5)));
+            keyline=1.-smoothstep(5.,6.5,d);
+          }
           // Bend only the moving front into an arrow on lanes. The
           // silhouette and both endpoints of the sweep stay fixed.
           float bend=borders>1.5?.29*warn*(1.-warn)*abs(2.*local.x-1.):0.;
           float front=(local.y+bend-warn)/px.y;
-          float stripe=1.-smoothstep(1.,2.8,abs(front));
+          float stripe=1.-smoothstep(1.,2.8+imminent,abs(front));
           float swept=1.-smoothstep(-1.,1.,front);
-          float imminent=smoothstep(.72,.98,warn);
-          vec3 warm=mix(vec3(.91,.075,.095),vec3(1.,.21,.08),swept);
-          warm=mix(warm,vec3(1.,.71,.22),stripe);
-          warm=mix(warm,vec3(.55,.035,.06),keyline);
-          warm=mix(warm,vec3(1.,.84,.54),rim);
-          if(answer){
-            warm=mix(vec3(.47,.08,.51),vec3(.79,.21,.47),swept);
-            warm=mix(warm,vec3(1.,.79,.38),stripe);
-            warm=mix(warm,vec3(.32,.07,.28),keyline);
-            warm=mix(warm,vec3(1.,.92,.52),rim);
+          vec3 warm=answer?mix(vec3(.47,.08,.51),vec3(.79,.21,.47),swept)
+                          :mix(vec3(.91,.075,.095),vec3(1.,.21,.08),swept);
+          vec3 gold=answer?vec3(1.,.92,.52):vec3(1.,.84,.54);
+          vec3 ink=vec3(.12,.042,.065);
+          warm=mix(warm,mix(vec3(1.,.71,.22),gold,imminent),stripe);
+          float fill=.29+.09*swept+.16*imminent+.38*stripe;
+          // Small outlined chevrons lift together on jumpable waves.
+          if(crests>0.){
+            float x=abs(fract(local.x*crests)-.5)/(crests*px.x);
+            float y=(local.y-.62-.08*imminent)/px.y;
+            float mark=max(abs(y+.65*x)-1.,x-8.);
+            float shadow=1.-smoothstep(.7,2.,mark);
+            float tip=1.-smoothstep(-.5,.6,mark);
+            warm=mix(warm,mix(ink,gold,tip),shadow);
+            fill=max(fill,shadow*(.8+.17*imminent));
           }
-          float fill=.29+.09*swept+.16*imminent;
-          gl_FragColor=vec4(warm,max(fill+.38*stripe,.76*keyline+.21*rim));
+          warm=mix(warm,ink,keyline);
+          warm=mix(warm,gold,rim);
+          gl_FragColor=vec4(warm,max(fill,.82*keyline+.16*rim));
         }`,
     })
     mat.forceSinglePass=true
@@ -68,21 +92,46 @@ export class Warning {
   }
   draw(zone:Zone,land:Land){
     const {strike:s,yaw,origin:o}=zone
-    const position=this.mesh.geometry.attributes.position
-    const lane=s.shape==='lane',cone=s.shape==='cone'
+    const {geometry}=this.mesh
+    const {position,uv}=geometry.attributes
+    const lane=s.shape==='lane',cone=s.shape==='cone',ring=s.shape==='ring'
+    const radius=hitRadius(s),near=lane?-laneBack:ring?ringHole(s):0
+    const far=lane?laneEnd(s):radius
+    // Keep the existing strike-space UV reference, including its tiny
+    // radial inset. The mesh itself reaches all the way to the center.
+    const start=lane?0:ring?s.depth:.016,span=lane?s.depth:s.radius-start
+    this.extent.value.set(lane?s.radius/radius:1,(near-start)/span,(far-near)/span)
+    this.innerEdge.value=lane||ring
+    this.crests.value=s.air?(cone?5:ring?16:10):0
     this.borders.value=lane?2:cone?1:0
     this.progress.value=0
     const a=Math.cos(yaw),b=Math.sin(yaw)
     for(let j=0;j<=this.rows;j++)for(let i=0;i<=this.sides;i++){
-      const u=i/this.sides,v=j/this.rows
-      const r=mix(s.shape==='ring'?s.depth:.016,s.radius,v)
-      const angle=cone?mix(-s.depth,s.depth,u):TAU*u
-      const x=lane?mix(-s.radius,s.radius,u):r*Math.sin(angle)
-      const z=lane?s.depth*v:r*Math.cos(angle)
+      const u=i/this.sides,k=j*(this.sides+1)+i
+      let r=mix(near,far,j/this.rows),angle=TAU*u
+      if(cone){
+        // Two fans meet at row 1 (the origin). The rear arc ends at
+        // the core, while the front continues along the sector sides.
+        r=j===0?coneCore:j===1?0:mix(coneCore,far,(j-2)/(this.rows-2))
+        angle=j===0?mix(s.depth,TAU-s.depth,u):mix(-s.depth,s.depth,u)
+      }
+      const x=lane?mix(-radius,radius,u):r*Math.sin(angle)
+      const z=lane?r:r*Math.cos(angle)
       const wx=o.x+x*a+z*b,wz=o.z-x*b+z*a
-      position.setXYZ(j*(this.sides+1)+i,wx,Math.max(land.floor(wx,wz),land.water)+.113,wz)
+      position.setXYZ(k,wx,Math.max(land.floor(wx,wz),land.water)+.113,wz)
+      let across=lane?.5+.5*x/s.radius:cone&&r===0?.5:u
+      if(cone&&j===0){
+        // Resolve the ±π seam on the same side as the stored vertex.
+        const dx=position.getX(k)-o.x,dz=position.getZ(k)-o.z
+        across=.5+.5*Math.atan2(dx*a-dz*b,dx*b+dz*a)/s.depth
+      }
+      uv.setXY(k,across,(r-start)/span)
     }
-    position.needsUpdate=true;this.mesh.visible=true
+    position.needsUpdate=uv.needsUpdate=true
+    // Three caches these across casts, even when the next strike moves.
+    if(geometry.boundingSphere)geometry.computeBoundingSphere()
+    if(geometry.boundingBox)geometry.computeBoundingBox()
+    this.mesh.visible=true
   }
   update(value:number){this.progress.value=value}
 }

@@ -55,16 +55,23 @@ export interface Zone{
   yaw:number
   strike:Strike
 }
+// Effective ground footprint, including the player allowance. A cone
+// also connects in every direction immediately around its origin.
+export const laneBack=.22,coneCore=.32
+export const hitRadius=(s:Strike)=>s.radius+(s.shape==='lane'?.09:.19)
+export const laneEnd=(s:Strike)=>s.depth+laneBack
+export const ringHole=(s:Strike)=>s.depth-.12
+
 export function inside(zone:Zone,p:XZ,altitude:number) {
   const {origin,yaw,strike:s}=zone
   if(s.air&&altitude>.78)return false
   const dx=p.x-origin.x,dz=p.z-origin.z
   const forward=dx*Math.sin(yaw)+dz*Math.cos(yaw)
-  if(s.shape==='lane')return forward>=-.22&&forward<=s.depth+.22&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<=s.radius+.09
+  if(s.shape==='lane')return forward>=-laneBack&&forward<=laneEnd(s)&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<=hitRadius(s)
   const d=distance(p,origin)
-  if(d>s.radius+.19)return false
-  if(s.shape==='ring')return d>s.depth-.12
-  if(s.shape==='cone'&&d>.32)return forward/d>=Math.cos(s.depth)
+  if(d>hitRadius(s))return false
+  if(s.shape==='ring')return d>ringHole(s)
+  if(s.shape==='cone'&&d>coneCore)return forward/d>=Math.cos(s.depth)
   return true
 }
 
