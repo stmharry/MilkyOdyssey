@@ -1,0 +1,31 @@
+import type * as T from 'three'
+import type { Pose } from './hero.ts'
+import type { Role } from '../game/roster.ts'
+
+export type OtherRole = Exclude<Role,'frog'|'powder'>
+export interface Actor {
+  root: T.Group
+  animate(dt: number, pose: Pose): void
+}
+
+export type EnemyKind = 'scout' | 'brute' | 'caster' | 'boss'
+export interface EnemyPose {
+  speed: number // metres per second
+  windup: number // 0..1 anticipation
+  attack: number // 0..1 through attack. 0 when idle
+  hit: number // 1 flash..0 normal
+  phase: number // 1 or 2
+  stagger: boolean
+  death: number // 0..1
+}
+export interface EnemyArt {
+  root: T.Group
+  animate(dt: number, pose: EnemyPose): void
+}
+export interface Prop {
+  root: T.Group
+  update?: (elapsed: number) => void
+}
+export type Roof = 'rust' | 'teal' | 'gold'
+export type Structure = 'cottage' | 'mill' | 'shop' | 'shrine' | 'well' | 'gate' | 'bridge' | 'lamp' | 'stall'
+export type Landmark = 'monument' | 'ruin' | 'relic' | 'portal' | 'altar'
