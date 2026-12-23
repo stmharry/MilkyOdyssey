@@ -270,15 +270,18 @@ function fist(r:Rig,x:number,y:number,z:number,s:number){
  * the chin carry the fist through a head turn without stretching the cuff,
  * changing the hand socket scale or pulling the other elbow off its brace. */
 function rivalArm(r:Rig,s:number) {
-  const x=s*.545,y=1.386,z=.1, hinge=y-.631, wrist=hinge-.644
+  const x=s*.71,y=1.436,z=.128
+  const pivot=new T.Vector3(x,y,z)
+  const bend=s>0?elbow:new T.Vector3(-.507,.943,.536)
+  const hinge=y-bend.distanceTo(pivot), wrist=hinge-.644
   const arm=r.joint('arm.'+s,[x,y,z],r.body)
   const shoulder=r.positions.length
   r.lathe([
     [hinge-.144,.006,.006,z,x],[hinge-.095,.128,.12,z,x],
-    [hinge+.025,.18,.178,z,x],[hinge+.218,.218,.226,z+.014,x+s*.014],
-    [y-.22,.234,.239,z,x+s*.02],[y-.063,.283,.281,z-.022,x+s*.003],
-    [y+.074,.264,.243,z-.032,x-s*.031],[y+.167,.178,.168,z-.036,x-s*.087],
-    [y+.206,.004,.004,z-.037,x-s*.131],
+    [hinge+.025,.18,.178,z,x],[hinge+.218,.266,.271,z+.014,x+s*.055],
+    [y-.25,.306,.297,z,x+s*.058],[y-.083,.349,.344,z-.054,x+s*.025],
+    [y+.103,.343,.311,z-.074,x-s*.047],[y+.226,.225,.196,z-.071,x-s*.105],
+    [y+.281,.004,.004,z-.064,x-s*.157],
   ],wash(0xe5901d,yolk,hinge,.44),24,2)
   r.coat(shoulder,'shell')
   const fore=r.joint('elbow.'+s,[x,hinge,z],arm)
@@ -311,10 +314,7 @@ function rivalArm(r:Rig,s:number) {
 
   // Work in body coordinates so the root, the hips and all gear can
   // continue to move independently of the two points of contact.
-  const pivot=new T.Vector3(x,y,z)
-  const bend=s>0?elbow:new T.Vector3(-.431,.943,.536)
   const upper=new T.Quaternion().setFromUnitVectors(down,bend.clone().sub(pivot).normalize())
-  const end=bend.clone().sub(pivot).setLength(y-hinge).add(pivot)
   const rest=new T.Quaternion().setFromEuler(s>0?new T.Euler(-.495,0,PI+.36):new T.Euler(0,0,1.66))
   const direction=new T.Vector3(), target=new T.Quaternion(), angles=new T.Euler()
   const lower=new T.Quaternion(), grip=new T.Quaternion(), axis=new T.Vector3()
@@ -336,11 +336,13 @@ function rivalArm(r:Rig,s:number) {
       direction.x-=.133
       grip.copy(rest)
     }
-    direction.sub(end)
+    direction.sub(bend)
     slide.position.y=hand.position.y=-mix(direction.length(),hinge-wrist,release)
     // Sweep forward on release. The guard points nearly straight up,
     // so a shortest-arc blend from it can flip sides during a small nod.
-    target.setFromEuler(angles.set(swing-1.13-.74*reach-.19*charge,-s*.32,lift))
+    // Tuck the longer arm clear of the ground on a low charging stride.
+    const tuck=run*(.16+.24*charge)
+    target.setFromEuler(angles.set(swing-1.13-.74*reach-.19*charge-tuck,-s*.32,lift))
     axis.copy(down).applyQuaternion(target)
     direction.normalize().lerp(axis,release).addScaledVector(forward,2*release*(1-release))
     lower.setFromUnitVectors(forward,direction.normalize()).multiply(extend)
@@ -402,44 +404,125 @@ function astrolabe(r:Rig) {
   r.motion(({t,charge,action})=>{dial.rotation.z=.041*sin(t)-PI*.5*action+.42*charge})
 }
 
+/** Splay the knees and flatten the web against the ground. Equal leg
+ * segments let the hips sink into the verdict without sliding either pad. */
+function plantedLeg(r:Rig,s:number,cue:{commit:number}){
+  const x=s*.235,start=r.positions.length
+  const leg=r.joint('leg.'+s,[x,.648,0],r.body.parent!)
+  const thigh=r.bind!(0,0)[0]
+  const knee=r.joint('knee.'+s,[x,.388,0],leg)
+  const calf=r.bind!(0,0)[0]
+  r.bind=y=>[thigh,calf,smooth(.46,.316,y)]
+  r.lathe([
+    [.086,.01,.01,0,x],[.153,.109,.118,0,x],[.263,.124,.145,-.018,x+.024*s],
+    [.371,.141,.154,.024,x+.046*s],[.475,.153,.158,.016,x+.038*s],
+    [.573,.139,.133,0,x],[.673,.01,.01,0,x-.038*s],
+  ],wash(0xb5592a,apricot,.126,.25),16)
+  const foot=r.joint('boot.'+s,[x,.128,0],knee)
+  const pad=r.positions.length
+  r.lathe([
+    [0,.01,.01,.08,x],[.009,.147,.206,.087,x],[.046,.175,.241,.092,x],
+    [.089,.164,.22,.074,x],[.143,.11,.133,0,x],[.176,.01,.01,0,x],
+  ],wash(0x6d3530,0xb5592a,0,.139),24)
+  for(let i=pad;i<r.positions.length;i+=3){
+    const spread=smooth(.09,.284,r.positions[i+2])
+    const offset=r.positions[i]-x
+    r.positions[i]+=.19*offset*spread
+    r.positions[i+2]+=.024*spread*cos(46*offset)
+  }
+  r.coat(start,'shell')
+  r.motion(({step,run,air,charge})=>{
+    const stride=-s*.73*run*cos(step)-air*(.21+s*.62)
+    const lift=Math.max(0,s*sin(step))*run
+    const bend=.17+.35*cue.commit+.49*lift*(1-charge)+.39*air+.54*charge
+    leg.rotation.set(stride-bend,0,s*.093*air)
+    knee.rotation.x=2*bend
+    foot.rotation.set(-stride-bend+.19*lift+.26*air,s*.31,0)
+    leg.position.y=.128+.52*cos(bend)*cos(stride)+.169*lift+.148*air
+  })
+}
+
+/** The eyes find the mark, the chin follows, then nothing moves until the
+ * shoulders have reached a decision. The summit cue drives the same beats. */
+function deliberate(r:Rig) {
+  const cue={glance:0,lift:0,grin:0,commit:0}
+  r.motion(({t,run,air,climb,action,charge,glance})=>{
+    const still=climb===undefined?1-clamp(run+air+action+charge):0
+    const phase=(t+2.65)%4.8
+    // A directed look already has a target. Settle before the summit
+    // cue even if the free idle was halfway through a turn.
+    const sway=.07*sin(.86*t)
+    const look=r.head.rotation.y-sway
+    const idle=still*(1-smooth(.03,.18,abs(look)+abs(glance)))
+    const release=smooth(2.45,3.1,phase)
+    const dart=(smooth(.12,.21,phase)-smooth(2.13,2.26,phase))*idle+smooth(0,.16,glance)
+    const tip=(smooth(.31,.56,phase)-release)*idle+smooth(.18,.47,glance)
+    const commit=(smooth(1.41,1.67,phase)-release)*idle+still*smooth(.73,1,glance)
+    cue.commit=commit
+    cue.glance=-.013*dart+.008*commit
+    cue.lift=-.008*dart+.003*action
+    // Cancel the free sway on the hold while retaining look, stance and speech.
+    r.body.position.y-=.016*sin(2.68*t)*still+.065*commit
+    r.body.rotation.z-=.029*sin(1.7*t)*still
+    r.body.rotation.y-=.254*commit
+    r.body.rotation.x+=.156*commit
+    r.head.rotation.x+=.168*tip-.09*commit+.043*charge-.04*sin(2.68*t)*still
+    r.head.rotation.y-=.182*tip-.122*commit+sway*still
+    r.head.rotation.z-=.045*sin(2*t)*still
+  })
+  return cue
+}
+
+/** Flat upper lids cut across the pupil. A sliver of olive shows along
+ * the lower edge when the eyes move, with no painted catchlights. */
+function stare(r:Rig,cue:Expression) {
+  for(const s of sides){
+    const x=s*.133,y=1.933,z=.391
+    const lid=r.joint('blink.'+s,[x,y,z])
+    const start=r.positions.length
+    r.oval([x,y,z],[.076,.054,.029],0x66702c,undefined,16)
+    const pupil=r.joint('gaze.'+s,[x,y,z+.018],lid)
+    r.oval([x,y,z+.018],[.064,.05,.024],0x1b1420,undefined,16)
+    for(let i=start+1;i<r.positions.length;i+=3){
+      if(r.positions[i]>y)r.positions[i]=y+(r.positions[i]-y)*.33
+    }
+    r.coat(start,'ink')
+    r.motion(({t,action,charge})=>{
+      const blink=smooth(.103,.018,abs(t%4.8-1.05))
+      lid.rotation.set(-.23,s*.55,s*.057,'YXZ')
+      lid.scale.set(1,(1-.91*blink)*(1-.21*action-.18*charge),1-.43*blink)
+      pupil.position.set(cue.glance,cue.lift,-.04*blink+.018)
+    })
+  }
+  r.at(r.head)
+}
+
 export function sigmaArt():Actor {
   const r=new Rig('sigma',hip,neck)
-  r.feet(.25,.648,yolk,cocoa,.164)
+  const cue=deliberate(r)
+  for(const s of sides)plantedLeg(r,s,cue)
 
   const torso=skin(r,[
     [.356,.008],[.41,.295,.268],[.535,.394,.344],[.684,.389,.344,.013],
-    [.859,.412,.366,.024],[1.003,.472,.386,.026],[1.138,.562,.411,.021],
-    [1.275,.66,.441,.016],[1.403,.709,.438,-.004],[1.5,.632,.403,-.014],
-    [1.584,.493,.364,.019],[1.676,.39,.344,.078],[1.766,.369,.353,.108],
-    [1.899,.366,.352,.115],[2.027,.33,.316,.098],[2.121,.25,.244,.08],
-    [2.184,.134,.139,.064],[2.204,.006,.006,.062],
+    [.859,.43,.366,.024],[1.003,.527,.386,.026],[1.138,.653,.411,.021],
+    [1.275,.761,.441,.016],[1.403,.835,.448,-.004],[1.5,.803,.416,-.014],
+    [1.584,.66,.382,.01],[1.676,.438,.354,.065],[1.766,.297,.307,.149],
+    [1.899,.255,.275,.166],[2.027,.239,.25,.139],[2.121,.178,.199,.11],
+    [2.175,.093,.117,.093],[2.19,.006,.006,.084],
   ],1.465,1.667,[.867,.372,.387])
   // Carve the sternum and sweep both sides up into the deltoids. Keep
   // the spine and shoulder blades part of the same turning surface.
   for(let i=torso;i<r.positions.length;i+=3){
     const x=abs(r.positions[i]),y=r.positions[i+1],z=r.positions[i+2]
     const slope=y-.17*x
-    const width=smooth(0,.17,x)*smooth(.668,.24,x)
+    const width=smooth(0,.17,x)*smooth(.788,.3,x)
     const front=smooth(1.024,1.192,slope)*smooth(1.539,1.276,slope)
     const back=smooth(.82,1.163,slope)*smooth(1.588,1.328,slope)
-    r.positions[i+2]+=width*(.113*front*smooth(.09,.35,z)-.074*back*smooth(-.09,-.32,z))
+    r.positions[i+2]+=width*(.14*front*smooth(.09,.35,z)-.095*back*smooth(-.09,-.32,z))
   }
-  const cue={glance:0,lift:0,grin:0}
-  r.motion(({t,action,charge,run,glance})=>{
-    const phase=(t+2.8)%4.78
-    const study=(smooth(.16,.4,phase)-smooth(1.79,2.1,phase))*(1-run)
-    cue.glance=-.118*study+.046*sin(t*1.59)
-    cue.lift=-.072-.077*study+.07*action-.063*glance
-    r.head.rotation.x+=.065*study+.043*charge+.189*glance
-    r.head.rotation.y-=.078*study+.272*glance
-  })
-  eyes(r,false,cue)
-  lip(r,1.769,.467,.127,-.017,cue)
-  for(const s of sides){
-    r.at(r.head)
-    r.oval([s*.283,1.818,.333],[.054,.018,.021],0xe78220,[0,s*.84,s*.22])
-    rivalArm(r,s)
-  }
+  stare(r,cue)
+  lip(r,1.794,.456,.09,-.023,cue)
+  for(const s of sides)rivalArm(r,s)
   r.at(r.body)
   const belt=r.positions.length
   r.oval([0,.617,.007],[.421,.115,.371],midnight,[0,0,.102],20)
