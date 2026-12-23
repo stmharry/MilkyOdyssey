@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { postBird } from '../art/postbird.ts'
+import { viewPost } from '../art/viewpost.ts'
+import { viewSites } from './viewsites.ts'
+import { marked } from '../photo/marks.ts'
 import { dropShadow } from '../art/mesh.ts'
 import type { Blow } from './attacks.ts'
 import type { MotionEvent } from '../engine/physics.ts'
@@ -43,6 +47,24 @@ export abstract class Locality {
     this.book=game.book;this.ground=game.world.land
     this.setupMarker()
     el('interact').hidden=true
+  }
+  placeCamera(){
+    const g=this.game,i=this.ground.id,site=viewSites[i],stand=viewPost(i)
+    const point=this.point('tripod','風景郵局',stand.root,site.x,site.z,()=>g.photo.open(true),1.34,2.52)
+    const courier=postBird()
+    stand.root.add(courier.root)
+    const [x,,z]=site.target
+    stand.root.rotation.y=Math.atan2(x-site.x,z-site.z)
+    point.enabled=()=>i!==0||g.book.has('met')
+    stand.root.visible=point.enabled()
+    this.local.push({point,animate:()=>{
+      stand.root.visible=point.enabled()&&stand.root.position.distanceToSquared(g.display.camera.position)<55*55
+      if(!stand.root.visible)return
+      const complete=marked(g.saveData,i)
+      stand.update(g.elapsed,complete)
+      courier.update(g.elapsed,complete?0:distance(g.motor.position,stand.root.position),
+        heading(stand.root.position,g.display.camera.position)-stand.root.rotation.y)
+    }})
   }
   arrive(){}
   step(_dt:number){}

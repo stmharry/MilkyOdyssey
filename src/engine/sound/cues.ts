@@ -4,7 +4,7 @@ import type { Note } from './synth.ts'
 
 export type Cue = 'step'|'splash'|'jump'|'land'|'dash'|'punch'|'hit'|'heavy'|'guard'|
   'hurt'|'perfect'|'slam'|'spell'|'chime'|'coin'|'chest'|'quest'|'win'|'defeat'|
-  'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'
+  'boss'|'talk'|'ui'|'back'|'fusion'|'bell'|'roar'|'break'|'charge'|'heal'|'page'|'snap'
 
 // The bright partials die first, leaving a warmer bronze tail.
 function bell(note: Note, hz: number, delay: number, volume: number, length = 1.2) {
@@ -29,6 +29,12 @@ function growl(note: Note, delay: number, hz: number) {
 export function effect(cue: Cue, note: Note) {
   const jitter = .92 + Math.random() * .16
   switch (cue) {
+    case 'snap':
+      note('noise', 5600, .041, .25, { end: 1850, attack: .001 })
+      note('wood', 1100, .038, .18, { end: 390, slide: .022 })
+      note('noise', 3600, .056, .27, { end: 740, attack: .001, delay: .101 })
+      note('wood', 680, .064, .24, { end: 245, slide: .021, delay: .103 })
+      break
     case 'step':
     case 'land': {
       const land = cue === 'land'

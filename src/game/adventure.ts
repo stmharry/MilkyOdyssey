@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Actor } from '../art/contracts.ts'
+import { Photo } from '../photo/photo.ts'
 import { Party } from './party.ts'
 import { journeys,chooseJourney } from './journeys.ts'
 import { Hero, type Pose } from '../art/hero.ts'
@@ -52,6 +53,7 @@ export class Adventure {
   ui:Shell
   book=new Journal()
   workshop=new Workshop(this)
+  photo=new Photo(this)
   village:Locality
   travel=new Travel(this)
   director:Director
@@ -86,6 +88,7 @@ export class Adventure {
     this.input=new Input(el('ui'),()=>this.audio.unlock())
     this.director=new Director(this)
     this.village=new Village(this)
+    this.village.placeCamera()
     scene.add(this.village.root)
     this.fight=new Combat(this)
     this.party=new Party(this)
@@ -161,6 +164,7 @@ export class Adventure {
     f.arena=next?.arena??meadowArena
     f.load()
     this.village=pack?new Expedition(this,pack):new Village(this)
+    this.village.placeCamera()
     d.scene.add(this.village.root)
     this.ui.arrive(0)
     this.accumulator=0;this.last=0
@@ -237,7 +241,7 @@ export class Adventure {
       this.book.stale?option('reconnect','讀取新進度','book'):'',
       option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play'),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
-      option('journal','委託與回憶','scroll'),
+      option('journal','委託與回憶','scroll'),this.photo.menu(),
       this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
       option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
       option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
@@ -246,8 +250,8 @@ export class Adventure {
     ].join(''))
   }
   command(id:string) {
-    this.audio.play('ui',0,.7)
-    if(chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
+    if(id!=='snap')this.audio.play('ui',0,.7)
+    if(this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
       this.draw(0)
@@ -384,6 +388,9 @@ export class Adventure {
     this.last=now
     const h=this.input
     h.frame(dt)
+    if(this.ui.page==='finder'){
+      this.photo.frame(dt);h.end();return
+    }
     if(this.ui.mode==='scene'){
       this.director.tick(dt);h.end();this.draw(dt);return
     }

@@ -79,6 +79,9 @@ export class Party {
     this.wardrobe.equip(s.gear[0],s.gear[1],s.gear[2])
     this.g.display.renderer.shadowMap.needsUpdate=true
   }
+  portraitLayers(){
+    return [this.lead.root,this.buddy?.root,this.shadow,this.bubble,this.tracking.root]
+  }
   story(value:boolean){
     if(this.wardrobe)this.wardrobe.visible=!value
     this.g.hero=value?this.base:this.lead

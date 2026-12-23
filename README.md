@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 輕裝上路 · v0.7.6
+## 風景郵局 · v0.7.7
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -25,6 +25,8 @@
 每過一章，就有家人帶著河燈回村。找到他們，或到同行夥伴的燈座旁談心，聽他們說這趟旅程裡的小事。白河家書會記下每一盞燈的心願。
 
 團圓後點亮三盞燈，到白河橋中央寫自己的心願。等十六位家人都寫過了，再回橋上，收下第十七盞燈的謝禮。夜晚可以自由走訪村子，回橋上就能等天亮。
+
+在旅途手札打開風景郵局，點選已到過的地區讀取尋景提示。找到三腳架後，用手指拖曳或方向鍵轉動，讓星光落進取景框。雙指或滾輪縮放，空白鍵或手把 A 拍照。隨手拍也能定格跳躍與戰鬥，按 Q 或手把 Y 切換人像景深。相片只留在這個瀏覽器，換機前記得下載。
 
 | 操作 | 手機 | 鍵鼠 | 標準手把 |
 |---|---|---|---|
@@ -71,6 +73,8 @@ Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` an
 The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
 
 To check a complete journey in one tab, run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/voyage.mjs` against the development server. Then run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/lanterns.mjs` to follow the returned party on foot through the village. The first run begins with empty storage. Both use movement axes, actions and dialogue choices at a fixed timestep. For conversation framing, `LOGIC_ONLY=1 node tests/home-shots.mjs` measures screen space from accessible positions near each resident. `node tests/invite.mjs` exercises companion shortcuts. `node tests/atlas.mjs` checks the maps, and `node tests/sound.mjs` renders and measures the Web Audio mix. Set `AUDIO_DIR=./test-results/music` and `LENGTH=15` for fifteen-second WAV samples.
+
+The scenic route starts at the village after returning home. Run `CHECKPOINTS=./test-results/journey node tests/mail.mjs` after `voyage.mjs` to reach all seven tripods on foot, frame the landmarks by touch, collect one reward per site and reload the album. `node tests/finder.mjs` freezes a jump midair, rotates and zooms with browser input, downloads the photo and resumes. `node tests/prints.mjs` checks blocked IndexedDB. `node tests/shutter.mjs` uses only the production UI, checking the JPEG, choosing whether to replace a picture and reopening offline. Set `WEBKIT_BIN` for the WebKit run.
 
 Run `node tests/handling.mjs` to drive two simultaneous touch identifiers, hold, drag, cancellation, pause and mouse release through the browser. After the journey test, `CHECKPOINTS=./test-results/journey SHOTS=./test-results/traces node tests/traces.mjs` checks both bare hands and equipped weapons, then crosses wood, snow and sand. `STEPS_ONLY=1 AUDIO_DIR=./test-results/steps node tests/sound.mjs` renders all seven material contacts into one stereo sample. Physical vibration still requires a supported device.
 
