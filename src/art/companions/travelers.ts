@@ -456,23 +456,23 @@ export function catArt():Actor {
   return r.finish(.76)
 }
 
-/** A courier with long paired kicks and two independently folding ear tips. */
+/** A fixed stare above two spring-loaded heels. */
 export function rabbitArt():Actor {
   const r=new Rig('rabbit',.677,1.258)
-  const snow=0xfff9ed, shade=0xe4c6bb, red=0xd52f26
+  const honey=0xffd439, shade=0xf79a26, red=0xd52f26
   // One outline from the seat to the crown. Turn the face above the
   // shoulders without a seam at the neck when the trunk tips into a dash.
   const trunk=r.bind!(0,0)[0]
   r.at(r.head)
   const skull=r.bind!(0,0)[0]
   r.bind=y=>[trunk,skull,smooth(.959,1.403,y)]
-  r.lathe([[.161,.001],[.197,.296,.31,-.021],[.279,.472,.442,-.02],
-    [.447,.568,.515,-.008],[.628,.58,.542,.016],[.856,.528,.49,.014],
-    [1.072,.441,.404,.004],[1.19,.401,.37,.018],[1.303,.446,.411,.05],
-    [1.455,.506,.458,.064],[1.611,.481,.438,.058],[1.771,.39,.359,.04],
-    [1.891,.233,.218,.026],[1.94,.001,.001,.021]],wash(shade,snow,.201,.561),28)
+  r.lathe([[.159,.001],[.19,.323,.319,-.016],[.271,.503,.466,-.012],
+    [.451,.607,.539,.002],[.639,.614,.557,.013],[.859,.565,.509,.016],
+    [1.072,.452,.399,.003],[1.19,.414,.374,.007],[1.303,.441,.408,.036],
+    [1.455,.501,.459,.064],[1.611,.489,.446,.058],[1.771,.4,.367,.04],
+    [1.891,.238,.225,.026],[1.94,.001,.001,.021]],wash(shade,honey,.168,.783),28)
   const puff=r.joint('puff',[0,.472,-.439],r.body)
-  r.oval([0,.511,-.539],[.183,.178,.166],snow,[-.33,0,0],16)
+  r.oval([0,.511,-.539],[.183,.178,.166],honey,[-.33,0,0],16)
   r.coat(0,'fur')
 
   // Gather with both feet under the belly, then throw the heels back
@@ -485,15 +485,18 @@ export function rabbitArt():Actor {
     // two pushes, timed from lift-off even if the player jumped at rest.
     if(air<.15)takeoff=t
     const recoil=1-smooth(.018,.149,Math.abs(t-takeoff-.303))
-    flight=air*(.97-.475*recoil)
-    trail=max(air+run,trail*Math.exp(-6*(t-last)))
+    flight=air*(.97-.566*recoil)
+    // Tip drag follows both pushes, easing off through the landing.
+    const load=.36*run+.64*launch+flight
+    trail+=(load-trail)*(1-Math.exp(-10*(t-last)))
     last=t
     const drive=launch+flight
     const lean=.51*run+.48*launch+1.033*flight+.21*charge
     r.body.position.y+=.086*drive-.116*gather-.058*run*sin(step)**2
     r.body.rotation.x+=lean
     r.body.rotation.y+=.165*run*cos(step)
-    r.head.rotation.x-=lean+.164*air+.182*charge
+    r.head.rotation.x-=lean+.19*air+.27*charge+.04*run
+    r.head.rotation.z*=.33
     r.head.position.z=.189*drive+.052*run
     r.head.position.y=.581+.131*drive-.085*gather
     puff.rotation.x=.56*drive-.31*gather
@@ -501,17 +504,17 @@ export function rabbitArt():Actor {
 
   r.at(r.body)
   const scarf=r.positions.length
-  r.lathe([[1.089,.438,.411,.01],[1.112,.456,.429,.012],
-    [1.188,.44,.408,.019],[1.223,.403,.373,.021]],red,20,1)
+  r.lathe([[1.079,.437,.386,.006],[1.105,.458,.421,.007],
+    [1.19,.436,.401,.008],[1.218,.408,.366,.009]],red,28,1)
   r.coat(scarf,'cloth')
   const bag=r.positions.length
-  r.beam([-.211,1.16,.369],[.012,.868,.513],.036,leather)
-  r.beam([.012,.868,.513],[.124,.518,.536],.036,leather)
-  r.oval([.107,.522,.545],[.198,.146,.079],leather,[0,.32,-.105])
-  r.oval([.123,.568,.604],[.179,.092,.048],0xb56836,[0,.32,-.105])
+  r.beam([-.211,1.16,.352],[.012,.868,.531],.036,leather)
+  r.beam([.012,.868,.531],[.124,.518,.557],.036,leather)
+  r.oval([.107,.522,.566],[.198,.146,.079],leather,[0,.32,-.105])
+  r.oval([.123,.568,.625],[.179,.092,.048],0xb56836,[0,.32,-.105])
   r.coat(bag,'leather')
   const stamp=r.positions.length
-  r.oval([.137,.526,.648],[.051,.053,.019],red,[0,.32,0],10)
+  r.oval([.137,.526,.669],[.051,.053,.019],red,[0,.32,0],10)
   r.coat(stamp,'enamel')
   r.prop(scarf)
   for(const s of sides) {
@@ -534,22 +537,20 @@ export function rabbitArt():Actor {
     courierEye(s)
   }
 
-  // A dry, slightly off-centre smile. The corners stay pinned while
-  // speaking. No change of expression when the feet leave the ground.
-  const twitch=r.joint('twitch',[0,1.439,.522])
-  const jaw=r.joint('mouth',[0,1.439,.522],twitch)
+  // Leave the corners and gaze still. Even dialogue barely parts the lips.
+  const twitch=r.joint('twitch',[0,1.456,.527])
+  const jaw=r.joint('mouth',[0,1.456,.527],twitch)
   const lip=r.bind!(0,0)[0]
   const start=r.positions.length
   r.bind=(_,v)=>[lip,skull,(2*v-1)**2]
   r.rings(12,6,(v,_,a)=>{
-    const x=2*v-1, d=.014*Math.sqrt(1-x**8)
-    return [.139*x,1.439+.021*x*x+.009*x+d*cos(a),.522-.018*x*x+d*sin(a)]
+    const x=2*v-1, d=.013*Math.sqrt(1-x**8)
+    return [.118*x,1.456+.011*x*x+d*cos(a),.527-.013*x*x+d*sin(a)]
   },ink)
   r.coat(start,'ink')
-  r.motion(({t,talk})=>{
-    twitch.position.y=.181+.009*sin(18*t)*max(0,sin(2*t))**8
-    jaw.scale.y=1+2.43*talk
-    jaw.position.y=-.023*talk
+  r.motion(({talk})=>{
+    jaw.scale.y=1+.75*talk
+    jaw.position.y=-.009*talk
   })
   return r.finish(.79)
 
@@ -560,46 +561,46 @@ export function rabbitArt():Actor {
     r.lathe([[.061,.071,.077,-.023,x],[.134,.131,.145,-.056,x],
       [.247,.223,.232,-.063,x*1.08],[.388,.263,.269,-.037,x*1.12],
       [.523,.217,.207,-.044,x*1.08],[.64,.015,.02,-.038,x*.93]],
-      wash(shade,snow,.081,.244),16)
+      wash(shade,honey,.027,.54),16)
     r.at(foot)
     // Paint the pink directly into the underside, inside the rolled edge.
     r.lathe([[.002,.001,.001,.046,x],[.003,.103,.151,.05,x],
       [.014,.145,.203,.05,x],[.026,.162,.224,.049,x],
       [.064,.193,.255,.051,x],[.112,.196,.25,.045,x],
       [.158,.16,.205,.019,x],[.183,.08,.123,-.014,x],[.192,.001,.001,-.022,x]],
-      (_,y)=>y<.02?0xf48682:snow,20,1)
+      (_,y)=>y<.02?0xf48682:honey,20,1)
     r.coat(leg,'fur')
     r.motion(({step,run,air,charge})=>{
       const kick=launch+flight
       const reach=run*max(0,sin(step))
-      foot.position.set(x+s*(.066*charge+.051*air+.054*gather),
-        .092+.48*launch+.556*flight+.083*air+.115*reach,
-        -.023+.342*reach-.872*launch-1.033*flight+.041*charge+s*.051*air)
-      foot.rotation.set(1.511*kick-.299*reach,s*(.252-.18*kick),s*.135*kick)
+      foot.position.set(x+s*(.066*charge+.091*air+.054*gather),
+        .092+.568*launch+.635*flight+.042*air+.115*reach,
+        -.023+.342*reach-.973*launch-1.136*flight+.041*charge)
+      foot.rotation.set(1.72*kick+.29*(air-flight)-.299*reach,s*(.252-.18*kick),s*.135*kick)
     })
   }
 
   function courierPaw(s:number) {
-    const arm=r.joint('arm.'+s,[s*.348,1.069,.166],r.body)
+    const arm=r.joint('arm.'+s,[s*.397,1.051,.183],r.body)
     const upper=r.bind!(0,0)[0]
-    const elbow=r.joint('elbow.'+s,[s*.416,.876,.403],arm)
+    const elbow=r.joint('elbow.'+s,[s*.469,.873,.383],arm)
     const lower=r.bind!(0,0)[0]
-    const hand=r.joint('hand.'+s,[s*.359,.744,.547],elbow)
+    const hand=r.joint('hand.'+s,[s*.405,.749,.517],elbow)
     const palm=r.bind!(0,0)[0]
     const start=r.positions.length
-    r.bind=y=>y>.876 ? [lower,upper,smooth(.876,1.018,y)] : [palm,lower,smooth(.744,.876,y)]
-    r.lathe([[.6,.001,.001,.524,s*.322],[.627,.081,.089,.539,s*.341],
-      [.722,.119,.124,.548,s*.359],[.809,.123,.132,.492,s*.389],
-      [.876,.134,.146,.403,s*.416],[.981,.143,.158,.291,s*.414],
-      [1.071,.108,.138,.197,s*.371],[1.139,.021,.025,.146,s*.33]],
-      wash(0xe7c7bb,snow,.573,.263),14)
+    r.bind=y=>y>.873 ? [lower,upper,smooth(.873,1.018,y)] : [palm,lower,smooth(.749,.873,y)]
+    r.lathe([[.625,.001,.001,.523,s*.388],[.649,.069,.074,.529,s*.395],
+      [.732,.108,.104,.517,s*.405],[.812,.107,.118,.46,s*.443],
+      [.873,.115,.126,.383,s*.469],[.973,.125,.138,.276,s*.45],
+      [1.056,.092,.114,.199,s*.412],[1.114,.018,.022,.146,s*.37]],
+      wash(shade,honey,.58,.312),14)
     r.at(hand)
-    r.oval([s*.286,.714,.613],[.061,.077,.056],snow,[.37,0,-s*.383],10)
+    r.oval([s*.35,.728,.576],[.052,.068,.049],honey,[.37,0,-s*.383],10)
     r.coat(start,'fur')
     r.motion(({t,talk,run,air,action,punch,charge})=>{
       const reach=action*(s*punch<0 ? .19 : 1)
       const stream=(1.086*run+.474*launch+1.666*air)*(1-action)
-      arm.rotation.set(stream-1.15*reach-.46*talk+.21*charge,
+      arm.rotation.set(stream-1.15*reach-.23*talk+.21*charge,
         s*.145*reach,s*(.044+.03*sin(t*2+s)+.464*stream+.24*talk))
       elbow.rotation.x=-.14*talk-.24*reach-.155*gather+.17*stream
       hand.rotation.set(.121-.38*stream+.33*reach,0,-s*(.131+.21*talk))
@@ -607,54 +608,59 @@ export function rabbitArt():Actor {
   }
 
   function courierEar(s:number) {
-    const ear=r.joint('sail.'+s,[s*.157,1.822,0])
+    // Stagger the sockets fore and aft so the two scoops read in profile.
+    const z=s*.068
+    const ear=r.joint('sail.'+s,[s*.196,1.812,z])
     const base=r.bind!(0,0)[0]
-    const fold=r.joint('fold.'+s,[s*.201,2.271,0],ear)
+    const fold=r.joint('fold.'+s,[s*.231,2.39,z],ear)
     const tip=r.bind!(0,0)[0]
     const start=r.positions.length
-    r.bind=(_,v)=>[base,tip,smooth(.334,.696,v)]
+    r.bind=(_,v)=>[base,tip,smooth(.39,.73,v)]
     r.rings(16,20,(v,_,a)=>{
-      const width=.183*sin(Math.PI*v)**.484*(.67+.547*v)
-      const front=cos(a), cup=front>0 ? .46*front**6 : 0
-      return [s*(.148+.109*v)+width*sin(a),1.812+.956*v,
-        .069*v*v+width*(.648*front-cup)]
-    },(_,__,___,v,u)=>v>.162&&v<.969&&(u<.161||u>.839)
-      ? (v>.667 ? 0xf08a83 : 0xffb6a0) : snow)
+      const height=.5-.5*cos(Math.PI*v)
+      const width=.157*sin(Math.PI*v)*(.851+.258*v)
+      const front=cos(a), cup=.44*max(0,front)**5
+      return [s*(.196+.068*height)+width*sin(a),1.812+1.105*height,
+        z+.043*height*height+width*(.654*front-cup)]
+    },(_,__,___,v,u)=>v>.25&&v<.813&&(u<.135||u>.865) ? 0xffa16a : honey)
     r.coat(start,'fur')
     if(s<0){
       r.at(ear)
       const tie=r.positions.length
-      r.oval([-.18,2.079,.005],[.156,.043,.096],red,[0,0,.09])
+      r.oval([-.212,2.079,z],[.152,.043,.101],red,[0,0,.09])
       r.coat(tie,'cloth')
       const stud=r.positions.length
-      r.oval([-.33,2.058,.016],[.047,.051,.047],gold,undefined,10)
+      r.oval([-.353,2.058,z+.018],[.047,.051,.047],gold,undefined,10)
       r.coat(stud,'brass')
       r.prop(tie)
     }
-    r.motion(({t,step,run,air,charge})=>{
-      const low=s<0, wind=run+air
-      const flick=max(0,sin(3.32*t+s))**10
-      const idle=1-wind
-      const sweep=1.201*run+.247*launch+1.431*air+.42*charge
-      ear.rotation.set((low?-.531:.204)*idle-sweep+.172*wind*s+.064*sin(2*t+s),
-        s*.109*sin(2*t+s)-(low?.31*idle:0),-s*((low?.319:.079)+.135*wind+.149*flick))
-      fold.rotation.x=-.148-.209*run*sin(step-.89)-.142*air-.36*charge-1.53*(trail-wind)
-      fold.rotation.z=-s*((low?1.31-.742*flick:.136+.207*flick)*idle+(low?.555:.091)*wind)
+    r.motion(({t,run,air,charge})=>{
+      const wind=run+air
+      const sweep=.24*run+.19*launch+.43*flight+.17*charge
+      ear.rotation.set(s*.112-sweep+.021*sin(2*t+s),s*.103,
+        -s*(.153-.032*s+.093*wind))
+      fold.rotation.x=-.24*trail+.074*gather
+      fold.rotation.z=-s*.044*trail
     })
   }
 
   function courierEye(s:number) {
-    const center:Point=[s*.252,1.562,.449]
+    const center:Point=[s*.251,1.56,.449]
     const lid=r.joint('blink.'+s,center)
-    const eye=r.joint('gaze.'+s,center,lid)
+    r.joint('gaze.'+s,center,lid)
+    // Concentric rows keep the thin iris intact on the compact mesh.
     const start=r.positions.length
-    r.oval(center,[.048,.054,.029],ink,undefined,14)
+    const rows=[[.001,-.026],[.067,-.015],[.078,.006],[.072,.022],
+      [.055,.03],[.05,.032],[.001,.039]]
+    r.rings(6,20,(v,_,a)=>{
+      const [radius,depth]=rows[Math.round(6*v)]
+      return [center[0]+radius*cos(a),center[1]+1.04*radius*sin(a),center[2]+depth]
+    },(_,__,___,v)=>v>.7 ? ink : 0x74a837)
     r.coat(start,'enamel')
+    lid.rotation.set(-.166,s*.51,0,'YXZ')
     r.motion(({t})=>{
       const blink=1-smooth(.022,.101,Math.abs(t%3.98-2.65))
-      lid.rotation.set(-.172,s*.51,0,'YXZ')
       lid.scale.y=1-.918*blink
-      eye.position.x=.007*Math.tanh(5*sin(t*1.54))
     })
   }
 }
