@@ -266,42 +266,44 @@ export function roosterArt():Actor {
   return r.finish(.54)
 }
 
-const copper=0xa04d2d, scale=0x139b9c, fin=0xf4622d, teal=0x123954
+const copper=0xa04d2d, fin=0xff8126, scales=0xffcf15
+const notch:Point=[.842,1.081,-.926]
 
-/** A high, narrow chest drops straight down over the shanks. The back
- * scoops in underneath the dorsal and sweeps off to one side. */
+/** Broad forehead, tucked lower flanks and a full chin. Turn the narrow
+ * end out beside the belly so both tips clear the cheek in front view. */
 function koi(r:Rig) {
   r.at(r.body)
   const body=r.bind!(0,0)[0]
-  const tail=r.joint('fluke',[0,1.076,-.55])
+  const tail=r.joint('fluke',[.138,.984,-.486])
   const stem=r.bind!(0,0)[0]
-  const fork=r.joint('fork',[.214,1.015,-1.06],tail)
+  const fork=r.joint('fork',notch,tail)
   const tip=r.bind!(0,0)[0]
   // z, lateral radius, vertical radius, centre height, lateral offset
   const sections=[
-    [-1.149,.003,.004,1.021,.251],[-1.109,.077,.081,1.017,.236],
-    [-1.06,.098,.101,1.015,.214],[-.941,.109,.113,1.009,.151],
-    [-.814,.152,.162,1.019,.086],[-.696,.211,.24,1.042,.038],
-    [-.581,.287,.357,1.07,.012],[-.461,.362,.47,1.092,0],
-    [-.3,.427,.581,1.104,0],[-.121,.474,.66,1.096,0],
-    [.046,.493,.687,1.087,0],[.199,.482,.668,1.09,0],
-    [.337,.445,.601,1.111,0],[.453,.39,.517,1.132,0],
-    [.537,.329,.426,1.154,0],[.601,.263,.334,1.176,0],
-    [.651,.184,.234,1.193,0],[.681,.103,.131,1.206,0],[.695,.001,.001,1.211,0],
+    [-.977,.003,.004,1.103,.912],[-.952,.086,.072,1.092,.879],
+    [notch[2],.133,.101,notch[1],notch[0]],[-.853,.151,.109,1.048,.72],
+    [-.774,.175,.128,1.004,.584],[-.695,.217,.169,.974,.442],
+    [-.581,.287,.244,.958,.253],[-.461,.356,.361,.986,.105],
+    [-.3,.411,.511,1.045,.028],[-.121,.472,.631,1.09,0],
+    [.046,.519,.695,1.096,0],[.199,.529,.685,1.092,0],
+    [.337,.498,.61,1.112,0],[.453,.438,.51,1.134,0],
+    [.55,.36,.418,1.154,0],[.624,.282,.324,1.173,0],
+    [.68,.201,.228,1.187,0],[.715,.105,.126,1.192,0],[.728,.001,.001,1.193,0],
   ]
   const section=(v:number)=>sections[Math.round(v*(sections.length-1))]
   r.bind=(_,v)=>{
     const z=section(v)[0]
-    return z<-.814?[stem,tip,smooth(-.814,-1.109,z)]:[body,stem,smooth(-.3,-.814,z)]
+    return z<-.774?[stem,tip,smooth(-.774,notch[2],z)]:[body,stem,smooth(-.3,-.774,z)]
   }
-  const back=wash(scale,0x155677,1.18,.59), belly=new Color(0xffefc4), pearl=new Color(0xc5fff0)
+  const back=wash(scales,0xffdf29,1.12,.62), belly=new Color(0xfff9dc), flank=new Color(0xff9c14)
+  const taper=(z:number)=>.28*smooth(-.58,.08,z)*smooth(.62,.23,z)
   r.rings(sections.length-1,40,(v,_,a)=>{
     const [z,w,h,y,x]=section(v)
-    return [x+w*sin(a),y-h*cos(a),z]
+    const under=cos(a)
+    return [x+w*sin(a)*(1-taper(z)*under),y-h*under,z]
   },(x,y,z)=>{
-    const cream=smooth(.081,-.052,y-.946-.172*z+.41*abs(x))*smooth(-.74,-.15,z)
-    const stripe=smooth(.153,.013,abs(y-1.023+.23*z))*smooth(.62,.03,z)
-    return back(x,y).lerp(pearl,.21*smooth(.36,.65,z)+.39*stripe).lerp(belly,cream)
+    const cream=smooth(.064,-.035,y-.952-.157*z+.62*x*x)*smooth(-.7,-.26,z)
+    return back(x,y).lerp(flank,smooth(.3,-.68,z)).lerp(belly,cream)
   })
   // Trace the gill slits on the curved flank between adjacent sections.
   r.at(r.body)
@@ -310,43 +312,46 @@ function koi(r:Rig) {
     r.rings(9,8,(v,_,a)=>{
       const k=.19+.55*(2*v-1)**2, rise=1.078+.327*v
       const u=(rise-y-k*(center-y))/(h+k*(height-h))
-      const x=(w+k*(width-w))*Math.sqrt(1-u*u)
-      return [s*(x+.014*sin(a)*sin(PI*v)),rise,z+k*(next-z)+s*.027*cos(a)*sin(PI*v)]
-    },teal)
+      const depth=z+k*(next-z)
+      const x=(w+k*(width-w))*Math.sqrt(1-u*u)*(1+taper(depth)*u)
+      return [s*(x+.014*sin(a)*sin(PI*v)),rise,depth+s*.024*cos(a)*sin(PI*v)]
+    },0xc76419)
   }
   return {tail,fork}
 }
 
-/** A caudal fan cut into two scythes. The notch stays on the stem while
- * the outer halves fold astern, briefly showing just one thin edge. */
+/** Cut a V into a vertical fan. The two blades sweep away from the notch
+ * and fold back along the local direction of the tail during a kick. */
 function caudal(r:Rig,fork:Rig['body'],s:number) {
   r.at(fork)
   const base=r.bind!(0,0)[0]
-  const lobe=r.joint('lobe.'+s,[.214,1.015,-1.06],fork)
+  const lobe=r.joint('lobe.'+s,notch,fork)
   const end=r.bind!(0,0)[0]
   r.bind=(_,v)=>[base,end,smooth(.14,.89,v)]
-  const red=new Color(0xce4228), amber=new Color(0xffde6c), paint=new Color()
+  const red=new Color(0xf36513), edge=new Color(0xffdb3b), paint=new Color()
+  const dx=.74, dz=-.673
   r.rings(14,16,(v,_,a)=>{
-    const u=.5-.5*cos(PI*v), spread=s*u*(.769+.021*s), arc=sin(PI*v)
-    const width=.099*(1-u)+.157*arc
-    const depth=s*(.079*(1-u)+.064*arc)*sin(a)
-    return [.214+.787*spread-.617*depth,1.015+.617*spread+.787*depth+.103*u*u-.078*sin(PI*u),
-      -1.063-.118*u-.453*u*u-width*cos(a)]
-  },(_x,_y,_z,v,u)=>paint.copy(red).lerp(amber,clamp(.09+.51*v+.4*smooth(.5,1,-cos(TAU*u)))))
-  const axis=new Vector3(-.617,.787,0).normalize()
+    const u=.5-.5*cos(PI*v), arc=sin(PI*v)
+    const width=.183*(1-u)+.114*arc
+    const depth=s*(.081*(1-u)+.019*arc)*sin(a)
+    const sweep=.112+.107*u+.52*u*u-width*cos(a)
+    return [notch[0]+dx*sweep-dz*depth,notch[1]+s*u*(.567+.052*s)+.071*u*u,
+      notch[2]+dz*sweep+dx*depth]
+  },(_x,_y,_z,v,u)=>paint.copy(red).lerp(edge,clamp(.04+.53*v+.43*smooth(.1,.96,cos(TAU*u)))))
+  const axis=new Vector3(dz,0,-dx).normalize()
   r.motion(({t,step,run,glide,action,charge})=>{
     const beat=4.12*t-2.24
-    const fold=.078*sin(beat)+.157*run*sin(step-1.94)+.54*glide*cos(beat)**2+.32*charge-.21*action
+    const fold=.062*sin(beat)+.104*run*sin(step-1.94)+.486*glide*cos(beat)**2+.22*charge-.115*action
     lobe.quaternion.setFromAxisAngle(axis,s*fold)
   })
 }
 
-/** A long, drooping paddle with a blunt end. Keep the grip in the
- * thick part of the blade and let only the trailing web ripple. */
+/** Short rounded sculls. Keep the grip in the thick part of the blade
+ * and let only the trailing web ripple. */
 function paddle(r:Rig,s:number) {
   const arm=r.joint('paddle.'+s,[s*.41,.934,.115])
   const base=r.bind!(0,0)[0]
-  const fringe=r.joint('rays.'+s,[s*.735,.646,.158],arm)
+  const fringe=r.joint('rays.'+s,[s*.703,.673,.205],arm)
   const ends=r.bind!(0,0)[0]
   r.bind=(_,v)=>[base,ends,smooth(.55,.965,v)]
   const edge=new Color(0xffdc76), pigment=new Color(fin), paint=new Color()
@@ -354,17 +359,17 @@ function paddle(r:Rig,s:number) {
     const u=.5-.5*cos(PI*v), k=s*sin(a), w=sin(PI*v)
     const ray=cos(3*PI*k)
     const reach=u-(.073*k+.014*ray)*w*w
-    const depth=(.067+.007*ray)*w*cos(a)
-    return [s*(.377+.757*reach-.274*reach*reach+.74*depth),.988-.611*reach+.042*reach*reach+.65*depth,
-      .117+.116*u+k*w*(.114+.142*u)]
+    const depth=(.087+.008*ray)*w*cos(a)
+    return [s*(.364+.664*reach-.248*reach*reach+.62*depth),1.006-.384*reach-.063*reach*reach+.78*depth,
+      .115+.124*u+k*w*(.126+.1*u)-.41*depth]
   },(_x,_y,_z,v,u)=>paint.copy(pigment).lerp(edge,
     clamp(.084+.065*cos(3*PI*sin(TAU*u))+.79*smooth(.46,.94,v))))
   r.motion(({t,step,air,run,action,talk,charge,glide,punch})=>{
     const swim=max(glide,.56*air), beat=4.12*t
     const stroke=sin(beat+.85*s), reach=action*(s*punch<0?.32:1)
-    arm.rotation.set(.12*stroke+run*.91*s*cos(step)-1.32*reach+swim*.61*cos(beat+.85*s),
+    arm.rotation.set(.12*stroke+run*.62*s*cos(step-.24)-1.32*reach+swim*.61*cos(beat+.85*s),
       s*(.31*swim*cos(beat)+.17*charge),
-      s*(.15*s-.113+.073*stroke+.137*run+swim*(.703+.54*stroke)+.63*talk+.24*reach))
+      s*(.155*s-.034+.162*stroke+run*(.179+.23*s*sin(step-.52))+swim*(.703+.54*stroke)+.63*talk+.24*reach))
     fringe.rotation.z=s*(.084+.242*swim)*sin(beat+.85*s-1.18)
     fringe.rotation.x=.143*swim*cos(beat+s-.99)+.19*run*s*cos(step-1.06)
   })
@@ -382,7 +387,7 @@ function flipper(r:Rig,s:number){
   const sole=r.bind!(0,0)[0]
   r.bind=y=>y<.34?[sole,lower,smooth(h,.34,y)]:[lower,upper,smooth(.34,hip,y)]
   r.lathe([[.096,.068,.062,0,x],[.211,.057,.058,0,x],[.34,.066,.069,0,x],
-    [.531,.082,.088,0,x],[.64,.073,.064,0,x]],wash(teal,0x137a7d,.2,.33),12)
+    [.531,.082,.088,0,x],[.64,.073,.064,0,x]],wash(0xde651a,scales,.17,.36),12)
   r.coat(shin,'shell')
   r.at(boot)
   const web=r.positions.length
@@ -402,13 +407,13 @@ function flipper(r:Rig,s:number){
   r.motion(({run,step,charge,air,glide,climb,t})=>{
     const lift=max(0,-s*sin(step))*run, reach=s*cos(step)*run
     const tuck=climb===undefined?max(glide,.68*air):0
-    const pitch=2.63*tuck-.49*lift*reach
+    const pitch=2.63*tuck-.61*lift*reach
     // The long toe passes directly below the ankle midway through the
     // kick. Lift the heel by the vertical projection of the web.
     const clearance=.534*sin(pitch)+h*max(0,cos(pitch))-h
-    const up=max(clearance,.192*lift+tuck*(.261+.052*s*sin(4.12*t-1)))
-    const stride=.354*reach-tuck*.407-.27*sin(PI*tuck)
-    const bend=.071*lift+.113*charge+.078*tuck
+    const up=max(clearance,.208*lift+tuck*(.261+.052*s*sin(4.12*t-1)))
+    const stride=.368*reach-tuck*.407-.27*sin(PI*tuck)
+    const bend=.104*lift+.113*charge+.078*tuck
     knee.position.set(0,.34-hip+.5*up,.5*stride+bend)
     boot.position.set(0,h-.34+.5*up,.5*stride-bend)
     boot.rotation.set(pitch,s*(.115-.206*tuck),0)
@@ -416,29 +421,29 @@ function flipper(r:Rig,s:number){
 }
 
 function fishEye(r:Rig,s:number){
-  const x=.159*s, y=1.3, z=.653
+  const x=.155*s, y=1.306, z=.691
   const lid=r.joint('blink.'+s,[x,y,z])
   const gaze=r.joint('gaze.'+s,[x,y,z],lid)
   const start=r.positions.length
-  r.oval([x,y,z],[.04,.037,.019],0x171522,undefined,16)
+  r.oval([x,y,z],[.037,.039,.021],0x171522,undefined,16)
   r.coat(start,'ink')
   r.motion(({t,glance,action})=>{
     // Long stare, one abrupt sideways glance, then a delayed blink.
     const phase=t%4.41
     const look=smooth(1.42,1.51,phase)-smooth(2.19,2.27,phase)
     const blink=1-smooth(.037,.134,abs(phase-2.37))
-    lid.rotation.set(-.216,s*.486,0,'YXZ')
+    lid.rotation.set(-.277,s*.412,0,'YXZ')
     lid.scale.y=1-.93*blink
-    gaze.position.set(.021*look+.011*glance,.006*action,0)
+    gaze.position.set(.017*look+.011*glance,.006*action,0)
   })
 }
 
 /** Sweep one continuous profile from the upper lip through the dark
  * seam to the lower lip. Only the centre drops into a gulp. */
 function fishLip(r:Rig) {
-  const lips=r.joint('lips',[0,1.121,.674])
+  const lips=r.joint('lips',[0,1.124,.719])
   const lip=r.bind!(0,0)[0]
-  const mouth=r.joint('mouth',[0,1.121,.674],lips)
+  const mouth=r.joint('mouth',[0,1.124,.719],lips)
   const jaw=r.bind!(0,0)[0]
   const start=r.positions.length
   // height, relief, jaw weight, pigment
@@ -453,7 +458,7 @@ function fishLip(r:Rig) {
     const k=-cos(PI*v), w=sin(PI*v)
     const [y,z,drop]=profile[Math.round(u*profile.length)]
     weight=drop*w*w
-    return [.174*k,1.121+.013*k*k+.006*k+w*y,.698-.046*k*k+w*z]
+    return [.17*k,1.124+.02*k*k+.004*k+w*y,.731-.036*k*k+w*z]
   },(_x,_y,_z,_v,u)=>profile[Math.round(u*profile.length)][3])
   r.coat(start,'enamel')
   r.motion(({t,talk,action,glide})=>{
@@ -461,7 +466,7 @@ function fishLip(r:Rig) {
     const open=max(.101*talk,.062*action,.047*glide*inhale)
     mouth.position.y=-open
     lips.scale.x=1-3.93*open
-    lips.position.z=.674+.29*open
+    lips.position.z=.719+.24*open
   })
 }
 
@@ -472,11 +477,11 @@ function divingKit(r:Rig) {
   r.rings(8,40,(v,_,a)=>{
     const up=cos(a), wire=sin(TAU*v)
     return [(.325+.016*wire)*sin(a),1.234+(.258+.016*wire)*up,
-      .536+.099*up*up-.038*up+.018*up**3+.023*cos(TAU*v)-.013*wire]
+      .591+.064*up*up-.038*up+.018*up**3+.023*cos(TAU*v)-.013*wire]
   },(_x,_y,_z,v)=>v<.15||v>.85?0xdc8c42:copper)
   for(const s of sides) {
-    r.oval([s*.45,1.187,.252],[.048,.073,.079],copper,[0,s*.271,0])
-    r.oval([s*.481,1.19,.272],[.018,.041,.044],teal,[0,s*.32,0],10)
+    r.oval([s*.526,1.187,.252],[.048,.073,.079],copper,[0,s*.271,0])
+    r.oval([s*.557,1.19,.272],[.018,.041,.044],0x123954,[0,s*.32,0],10)
   }
   r.coat(rim,'brass')
   r.prop(rim)
@@ -501,7 +506,7 @@ export function fishArt():Actor {
   r.coat(skin,'shell')
   const fins=r.positions.length
   r.at(r.body)
-  plume(r,[0,1.699,.061],[0,2.024,-.287],[0,1.398,-.621],[1,0,0],.108,.043,fin,gold,12)
+  plume(r,[0,1.687,.118],[.184,2.049,-.293],[.079,1.21,-.491],[1,0,0],.154,.062,fin,gold,12)
   for(const s of sides) {
     paddle(r,s)
     caudal(r,fork,s)
@@ -517,14 +522,14 @@ export function fishArt():Actor {
     const beat=4.12*t
     r.body.rotation.z+=(.028+.281*swim)*sin(beat)+.083*talk
     r.body.rotation.y+=.171*swim*sin(beat)+.117*run*cos(step)
-    r.body.rotation.x+=swim*(.244+.074*cos(beat))-.139*run
+    r.body.rotation.x+=swim*(.482+.091*cos(beat))-.139*run
     r.body.position.y+=.062*swim*sin(beat-.48)-.084*run*sin(step)**2
-    tail.rotation.set(.064*sin(beat-.51)-.136*swim+.157*run,
-      (.163+.382*swim)*sin(beat-.88)+.24*run*sin(step-.71)+.37*action,
+    tail.rotation.set(.064*sin(beat-.51)-.393*swim+.036*run,
+      .77*swim+(.094*(1-run)+.427*swim)*sin(beat-.88)+run*(.53-.105*sin(step+.53))+.134*action,
       .166*swim*sin(beat-.88))
     fork.rotation.set(.112*swim*cos(beat-1.71),
-      (.195+.382*swim)*sin(beat-1.81)+.21*run*sin(step-1.54),
-      .11*sin(beat-1.81)+.248*talk+.23*swim*sin(beat-1.81)-.143*run)
+      (.153*(1-run)+.365*swim)*sin(beat-1.81)+run*(-.077-.092*sin(step-.16)),
+      (.076+.192*swim)*sin(beat-1.81)+.164*talk-.021*run)
   })
   return r.finish(.39)
 }

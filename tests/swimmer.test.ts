@@ -31,8 +31,46 @@ function swimmer(compact:boolean) {
     actor.root.updateMatrixWorld(true)
   }
   pose({},26)
-  return {joint,points,pose,dispose:()=>disposeTree(actor.root)}
+  return {joint,mesh,points,pose,dispose:()=>disposeTree(actor.root)}
 }
+
+test('gold cheeks taper to a pale belly, with both blades clear of the folded paddles',()=>{
+  for(const compact of [false,true]){
+    const {joint,mesh,points,pose,dispose}=swimmer(compact)
+    const body=joint('body'), id=mesh.skeleton.bones.indexOf(body)
+    const g=mesh.geometry
+    const props:[number,number][]=g.userData.carry
+    // Stop at the hip plane so the swept tail cannot fill in the waist.
+    const ray=new T.Raycaster(undefined,undefined,0,3)
+    const front=new T.Vector3(0,0,-1).transformDirection(body.matrixWorld)
+    function skin(x:number,y:number){
+      ray.set(body.localToWorld(new T.Vector3(x,y-.54,3)),front)
+      return ray.intersectObject(mesh).find(hit=>{
+        const i=hit.face!.a
+        return g.attributes.skinIndex.getX(i)===id&&
+          !props.some(([lo,hi])=>lo<=i&&i<hi)
+      })
+    }
+    const color=(x:number,y:number)=>new T.Color().fromBufferAttribute(
+      mesh.geometry.attributes.color,skin(x,y)!.face!.a)
+    const cheek=color(.38,1.35), belly=color(0,.77)
+    assert.ok(cheek.r>.9&&cheek.g>.5&&cheek.b<.08)
+    assert.ok(belly.r>.9&&belly.g>.85&&belly.b>.6)
+    assert.ok(skin(.46,1.35)&&!skin(.46,.72))
+    const blades=[points('lobe.1',1),points('lobe.-1',1)]
+    const paddles=[points('rays.-1',1),points('rays.1',1)]
+    for(let i=0;i<96;i++){
+      pose()
+      const [top,bottom]=blades.map(f=>f())
+      const [left,right]=paddles.map(f=>f())
+      assert.ok(top.min.y>bottom.max.y+.24)
+      assert.ok(Math.min(top.max.x,bottom.max.x)>right.max.x+.19)
+      assert.ok(left.min.x<-.54&&right.max.x>.54)
+      assert.ok(left.min.y>.38&&right.min.y>.38)
+    }
+    dispose()
+  }
+})
 
 test('a held stare and level seam give way to a narrow open gulp',()=>{
   for(const compact of [false,true]){
@@ -65,7 +103,8 @@ test('the upright march lifts each web clear while the other sole stays planted'
   for(const compact of [false,true]){
     const {joint,points,pose,dispose}=swimmer(compact)
     const soles=[points('boot.-1'),points('boot.1')]
-    const lift=[0,0]
+    const blades=[points('rays.-1',1),points('rays.1',1)]
+    const lift=[0,0],stroke=[0,0]
     let stride=0
     const walk={speed:6}
     pose(walk,30)
@@ -76,14 +115,18 @@ test('the upright march lifts each web clear while the other sole stays planted'
       assert.ok(Math.abs(ground)<.005,'sole at '+ground)
       for(const [s,box] of feet.entries())lift[s]=Math.max(lift[s],box.min.y)
       stride=Math.max(stride,feet[0].max.z-feet[1].max.z)
+      const [left,right]=blades.map(f=>f(joint('body')).max.z)
+      stroke[0]=Math.max(stroke[0],left-right)
+      stroke[1]=Math.max(stroke[1],right-left)
       assert.ok(Math.abs(joint('body').rotation.x)<.08)
     }
-    assert.ok(stride>.66&&lift.every(y=>y>.16))
+    assert.ok(stride>.7&&lift.every(y=>y>.19))
+    assert.ok(stroke.every(z=>z>.21),'paddle strokes '+stroke)
     dispose()
   }
 })
 
-test('the lobes sweep aft and spread again independently of the trunk bank',()=>{
+test('the vertical lobes sweep aft and spread again independently of the trunk bank',()=>{
   for(const compact of [false,true]){
     const {joint,points,pose,dispose}=swimmer(compact)
     const fork=joint('fork'), upper=points('lobe.1',1), lower=points('lobe.-1',1)
@@ -93,8 +136,10 @@ test('the lobes sweep aft and spread again independently of the trunk bank',()=>
     for(let i=0;i<94;i++){
       pose(swim)
       const a=upper(fork), b=lower(fork)
-      const spread=a.max.x-b.min.x
+      const spread=a.max.y-b.min.y
       assert.ok(a.max.y>0&&b.min.y<0)
+      assert.ok(joint('body').rotation.x>.45)
+      assert.ok(a.min.z<-.35&&b.min.z<-.35)
       wide=Math.max(wide,spread)
       narrow=Math.min(narrow,spread)
     }
