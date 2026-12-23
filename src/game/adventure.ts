@@ -32,7 +32,10 @@ import { disposeTree } from '../art/mesh.ts'
 import { Chimes } from '../ui/chimes.ts'
 import { Workshop } from '../ui/workshop.ts'
 import { reward,unclaimed } from './economy.ts'
-import { Journal, SAVE_KEY } from './save.ts'
+import { Journal } from './save.ts'
+import { shortName } from './parcel.ts'
+import { selectionKey } from './library.ts'
+import { Backups } from '../ui/backups.ts'
 
 const DT=1/60
 export class Adventure {
@@ -56,6 +59,7 @@ export class Adventure {
   chimes=new Chimes(this)
   workshop=new Workshop(this)
   photo=new Photo(this)
+  backups=new Backups(this)
   village:Locality
   travel=new Travel(this)
   director:Director
@@ -85,7 +89,7 @@ export class Adventure {
     this.hero.root.rotation.y=-.977
     this.hero.animate(1,{stance:'ponder'})
     scene.add(this.hero.root,this.shadow,this.effects.root,this.trail.root,this.tracks.root,this.life.root,this.dew.root)
-    shell(this.book.data.started)
+    shell(this.book.data.started,this.book.profile?shortName(this.book.profile):'')
     this.ui=new Shell(el('ui'),id=>this.command(id))
     this.input=new Input(el('ui'),()=>this.audio.unlock())
     this.director=new Director(this)
@@ -113,7 +117,7 @@ export class Adventure {
       this.storageWarning()
     }
     addEventListener('storage',event=>{
-      if(event.key===SAVE_KEY||event.key===null)checkSave()
+      if(event.key===this.book.key||event.key===selectionKey||event.key===null)checkSave()
     })
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
@@ -254,7 +258,7 @@ export class Adventure {
   command(id:string) {
     if(this.chimes.command(id))return
     if(id!=='snap')this.audio.play('ui',0,.7)
-    if(this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
+    if(this.backups.command(id)||this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
       this.display.renderer.shadowMap.needsUpdate=true
       this.draw(0)

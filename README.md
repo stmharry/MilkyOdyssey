@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 眉眼之間 · v0.7.9
+## 帶著家走 · v0.8.0
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -52,6 +52,10 @@
 
 遊戲以瀏覽器的本機儲存空間自動存檔，無需註冊。首次載入請保持連線。開啟「遊戲設定」可查看已儲存的離線區域，或選「備妥全部區域」一次下載七地。離線前請先確認顯示「全境可離線遊玩」。
 
+換手機或重新安裝前，打開「遊戲設定」→「旅程備份與轉移」→「製作備份」，下載 JSON 檔。每份備份含目前存檔裡的各趟旅程，可選擇是否帶走相片。將檔案帶到新裝置後，按「從檔案匯入」，核對預覽，再開啟副本。區域的離線檔案要在新裝置重新下載。
+
+匯入不會取代這台裝置的原始旅程。要切換存檔，回到「旅程備份」底下的「其他存檔」。副本各有自己的相簿與新旅程＋進度。備份只存到你選擇的地方，遊戲不會自動上傳。
+
 同一份進度請在一個分頁裡遊玩。若在較舊的分頁看到過期提醒，選「讀取新進度」就會重開遊戲。清除網站資料、使用無痕瀏覽或更換瀏覽器會影響存檔。
 
 ## Development
@@ -67,6 +71,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
+
+Run `node tests/portable.mjs` against the production preview to check two separate browser profiles. The test installs an offline copy, downloads JSON files, previews a transfer, checks seven postcard images, opens a second run, restores the original and deletes only the imported test copy. Use `LOGIC_ONLY=1 node tests/parcel-failure.mjs` on the development port to exercise blocked storage and a late quota failure.
 
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
 

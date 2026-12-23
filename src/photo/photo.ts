@@ -42,7 +42,7 @@ function expose(source:HTMLCanvasElement){
 }
 
 export class Photo{
-  private prints=new Prints()
+  readonly prints:Prints
   private rig?:Finder
   private roll=0
   private reading=0
@@ -50,7 +50,7 @@ export class Photo{
   private current=''
   private negative?:Blob
   private busy=false
-  constructor(private g:Adventure){}
+  constructor(private g:Adventure){this.prints=new Prints(g.book.profile)}
   menu(){return option('postbox','風景郵局','letter',stamps(this.g.saveData)+' / 7')}
   private url(blob:Blob){
     const url=URL.createObjectURL(blob)
@@ -81,7 +81,7 @@ export class Photo{
       <div class="postalDesk">${option('freelens','隨手拍','camera')}
       <p class="mailIntro">${count===7?'七枚郵戳都收齊了。家人寄來的明信片，隨時都能再讀。':'沿途找架在三腳架上的相機。把金星對準取景框，拍下地標，收一張家人的明信片。'}</p></div>
       <div class="mailGrid">${cards}</div>
-      <p class="fineprint">每個地區在此瀏覽器共用一張相片。請下載喜歡的相片留念。清除網站資料會一併移除相片。</p>`,'menu')
+      <p class="fineprint">同一份存檔的各趟旅程，每地共用一張相片。清除網站資料前，記得在遊戲設定裡下載備份。</p>`,'menu')
     for(let i=0;i<viewSites.length;i++)if(marked(s,i))void this.prints.read(i).then(blob=>{
       if(!blob||this.roll!==roll)return
       const img=new Image()

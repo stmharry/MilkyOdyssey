@@ -17,7 +17,7 @@ const stamp=`<svg viewBox="0 0 46 54" aria-hidden="true" class="stamp">
 <g fill="none" stroke="#ffecc2" stroke-width="2"><path d="M6 7L39 5L40 46L5 48Z M9 30Q16 17 22 26Q30 17 37 28M9 36Q24 44 37 34 M11 13l3-1 2 5-5 1zM28 13l4-2 2 5-5 1z"/></g>
 </svg>`
 
-export function shell(started:boolean) {
+export function shell(started:boolean,profile='') {
   el('ui').innerHTML=`
     <div class="shade"></div>
     <section id="cover">
@@ -32,6 +32,7 @@ export function shell(started:boolean) {
         <button class="begin" data-do="begin"><span>${started?'繼續旅程':'啟程'}</span>${icon('arrow')}</button>
       </div>
       <div class="toolbar">${round('sound','切換聲音','sound')}${round('settings','設定','settings')}${round('fullscreen','全螢幕','expand')}</div>
+      ${profile?`<small class="activeCopy">${profile}</small>`:''}
       <button class="version" data-do="changes">${icon('scroll')} 旅途紀錄　v${__VERSION__}</button>
       <div id="portrait">橫放手機，視野更開闊</div>
     </section>
@@ -122,6 +123,7 @@ export class Shell {
       ${toggle('haptics','戰鬥震動（支援的裝置）')}
       ${toggle('sound','開啟音效與音樂')}
       ${range('music','音樂音量')}${range('effects','音效音量')}
+      ${option('backups','旅程備份與轉移','save')}
       ${offline}
       ${option('controls','操作說明','compass')}
       ${option('changes','版本紀錄','scroll')}

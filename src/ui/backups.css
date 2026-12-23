@@ -1,0 +1,16 @@
+.activeCopy{position:absolute;right:var(--right);bottom:var(--bottom);color:#fff6dc;font-size:12px;letter-spacing:.1em;line-height:36px;text-shadow:var(--shadow)}
+.travelStamp{
+  position:relative;display:flex;align-items:center;gap:15px;padding:11px 15px;overflow:hidden;
+  background:linear-gradient(103deg,#ffda931a,#7ad6c411);border:1px solid #ecc88761;border-radius:8px;margin-bottom:5px;
+}
+.travelStamp .seal{width:37px;height:37px;flex-shrink:0;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;color:#f6d292;outline:1px dashed #dfbf7961;outline-offset:3px}
+.travelStamp .seal svg{width:77%;height:77%}
+.travelStamp b{display:block;font-family:Song,serif;font-weight:500;color:#ffdfa3;letter-spacing:.08em;line-height:1.4}
+.travelStamp small{display:block;margin-top:3px;color:#d8e7d6;line-height:1.5}
+.backupHint,.backupNote{margin:.6em .45em;color:#c6dcda;line-height:1.65;font-size:.9em}
+.backupNote{color:#ffe3a6;border-left:2px solid;padding-left:.65em}
+.parcelPrints{display:flex;gap:5px;margin:.58em 0}
+.parcelPrints img{min-width:0;max-width:25%;flex:1;aspect-ratio:1.65;object-fit:cover;border-radius:4px;border:1px solid #ffdba759}
+.discard .option,.discard .option svg{color:#ffb29b}
+[data-page="backups"] h3{color:#f0ce97;font-size:.91em;font-weight:500;margin:1em .7em .19em}
+@media(max-height:360px){.travelStamp{padding:7px 11px;gap:11px}.travelStamp .seal{width:27px;height:27px}}

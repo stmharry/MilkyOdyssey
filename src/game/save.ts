@@ -2,8 +2,8 @@ import { clamp } from '../engine/math.ts'
 import { roles, type Role } from './roster.ts'
 import { piece } from './economy.ts'
 import { spawn } from '../world/valley.ts'
-
-export const SAVE_KEY='milky-odyssey:journey'
+import {archiveKey,profileKey,selected,selectionKey,uniqueId} from './library.ts'
+export {SAVE_KEY} from './library.ts'
 export const SCHEMA=6
 const timedTrials=['race','ledge','clock',
   ...Array.from({length:6},(_,i)=>'echo'+(i+1)),
@@ -100,14 +100,30 @@ export function anotherMorning(old:Save,now=Date.now()):Save {
     lastIncome:pass.lastIncome,fastest:pass.fastest,trials:pass.trials,times:pass.times,
     settings:pass.settings}
 }
-const slot=(run:number)=>SAVE_KEY+':run:'+run
 export type Store=Pick<Storage,'setItem'|'getItem'>
+/** Preview a saved profile with the same previous-save fallback used
+ * on launch. An incompatible newer revision must never be hidden. */
+export function readable(storage:Store,id:string,active=storage.getItem(profileKey(id))){
+  const backup=storage.getItem(profileKey(id)+':backup')
+  for(const raw of [active,backup]){
+    if(!raw)continue
+    try{return {raw,save:migrate(JSON.parse(raw))}}
+    catch(error){if(error instanceof NewerSave)throw error}
+  }
+  if(id||active||backup)throw new Error('找不到可以讀取的存檔')
+  return {raw:null,save:undefined}
+}
+
 export class Journal {
   data=fresh()
   error=''
   protected=false
   stale=false
   private leaving=false
+  private unsaved=false
+  private marker:string|null=null
+  readonly profile:string=''
+  get key(){return profileKey(this.profile)}
   // Compare the active key verbatim, even when data came from a migrated backup.
   private expected:string|null=null
   private recovered=false
@@ -115,26 +131,26 @@ export class Journal {
   constructor(private storage?:Store) {
     try {
       this.storage??=window.localStorage
-      const backup=this.storage.getItem(SAVE_KEY+':backup')
-      const current=this.storage.getItem(SAVE_KEY)
-      this.expected=current
-      for(const raw of [current,backup]){
-        if(!raw)continue
-        try{
-          this.data=migrate(JSON.parse(raw))
-          if(raw!==current){this.recovered=true;this.error='已從上一份存檔復原'}
-          return
-        }catch(e){
-          if(e instanceof NewerSave){this.protected=true;this.error='存檔版本較新，請連線更新遊戲。原存檔已保留。';return}
-        }
-      }
-      if(current||backup){
+      this.marker=this.storage.getItem(selectionKey)
+      this.profile=selected(this.marker)
+      this.expected=this.storage.getItem(this.key)
+      try{
+        const {raw,save}=readable(this.storage,this.profile,this.expected)
+        if(save)this.data=save
+        if(raw!==this.expected){this.recovered=true;this.error='已從上一份存檔復原'}
+      }catch(e){
         this.protected=true
-        this.error='存檔讀取失敗。已保留原檔，本次進度暫存於記憶體。'
+        this.error=e instanceof NewerSave?'存檔版本較新，請連線更新遊戲。原存檔已保留。':
+          '存檔讀取失敗。已保留原檔，本次進度暫存於記憶體。'
       }
-    }catch{this.error='儲存空間無法使用，本次進度只保留到離開。'}
+    }catch{this.protected=true;this.error='儲存空間無法使用，本次進度只保留到離開。'}
   }
   private changed(live:string|null){
+    if(this.storage?.getItem(selectionKey)!==this.marker){
+      this.protected=this.stale=true
+      this.error='另一個分頁已切換存檔。請重新開啟遊戲。'
+      return true
+    }
     if(live===this.expected)return false
     this.protected=this.stale=true
     this.error='這個分頁的進度已過期，請重新開啟遊戲。'
@@ -150,18 +166,33 @@ export class Journal {
   /** Report a newly detected conflict once, even if storage events arrive late. */
   checkForChanges():boolean{
     if(this.protected||this.leaving||!this.storage)return false
-    try{return this.changed(this.storage.getItem(SAVE_KEY))}
+    try{return this.changed(this.storage.getItem(this.key))}
     catch{return false}
   }
   private commit(db:Store,data:Save){
     const raw=JSON.stringify(data)
-    db.setItem(SAVE_KEY,raw)
+    db.setItem(this.key,raw)
     this.expected=raw
-    this.recovered=false
+    this.recovered=this.unsaved=false
+  }
+  /** The save preview belongs to a particular revision. A stale preview
+   * cannot activate a removed or more recently played copy. */
+  select(id:string,preview:string|null) {
+    if(this.stale||this.leaving||!this.storage||this.profile===id)return false
+    // A failed pause save must be retried before leaving the in-memory run.
+    if(this.protected&&this.data.started||this.unsaved&&!this.write())return false
+    try{
+      const db=this.storage
+      if(this.changed(db.getItem(this.key)))return false
+      if(readable(db,id).raw!==preview)return false
+      db.setItem(selectionKey,id+':'+uniqueId())
+      this.leaving=true
+      return true
+    }catch{return false}
   }
   archived(run:number){
     if(run<1||run>999||!Number.isInteger(run))return
-    const saved=this.storage?.getItem(slot(run))
+    const saved=this.storage?.getItem(archiveKey(this.profile,run))
     if(saved==null)return
     const data=migrate(JSON.parse(saved))
     if(data.run!==run)throw new Error('存檔編號不符')
@@ -174,7 +205,7 @@ export class Journal {
     const db=this.storage,current=this.data
     if(!Number.isInteger(run)||Math.abs(run-current.run)!==1||run<1||run>999)return false
     try{
-      const live=db.getItem(SAVE_KEY)
+      const live=db.getItem(this.key)
       if(this.changed(live)||(!live&&!this.recovered))return false
       const archived=this.archived(run)
       if(create&&(!this.canBegin||archived||run!==current.run+1))return false
@@ -184,8 +215,8 @@ export class Journal {
       const before=JSON.stringify(current)
       next.settings={...current.settings}
       next.updatedAt=Date.now()
-      db.setItem(slot(current.run),before)
-      db.setItem(SAVE_KEY+':backup',before)
+      db.setItem(archiveKey(this.profile,current.run),before)
+      db.setItem(this.key+':backup',before)
       this.commit(db,next)
       // A pagehide autosave on the way to the title must not undo the switch.
       this.leaving=true
@@ -199,16 +230,17 @@ export class Journal {
     if(this.leaving)return true
     if(this.protected||!this.storage)return false
     try{
-      const old=this.storage.getItem(SAVE_KEY)
+      const old=this.storage.getItem(this.key)
       if(this.changed(old))return false
       if(old&&!this.recovered){
-        try{this.storage.setItem(SAVE_KEY+':backup',old)}catch{} // best effort under quota
+        try{this.storage.setItem(this.key+':backup',old)}catch{} // best effort under quota
       }
       this.data.updatedAt=Date.now()
       this.commit(this.storage,this.data)
       this.error=''
       return true
     }catch{
+      this.unsaved=true
       this.error='無法存檔，請確認裝置的可用空間。'
       return false
     }
