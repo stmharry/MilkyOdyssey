@@ -39,7 +39,7 @@ export class Wake {
 export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts,wake:Wake) {
   const material=new ScenicMaterial({
     uniforms:{
-      table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,wader:wake.contact,
+      clearRiver:{value:0},table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,wader:wake.contact,
       milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},
       contact:{value:contacts.map},bank:mirror.image,bankView:mirror.vp,shimmer:mirror.visibility,
     },
@@ -64,7 +64,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
       uniform sampler2D table,bank,contact;
       uniform vec3 milk,sky,sunDir,wader;
       uniform vec4 ripples[4];
-      uniform float time,wake,shimmer;
+      uniform float time,wake,shimmer,clearRiver;
       void main(){
         vec3 view=normalize(cameraPosition-wp);
         float up=clamp(abs(view.y),.001,1.);
@@ -116,6 +116,20 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         float milky=smoothstep(.277,.623,current+.134*channel);
         vec3 pool=mix(vec3(.446,.729,.658),vec3(.134,.536,.566),channel);
         vec3 under=mix(pool,vec3(.919,.962,.903),milky*.9);
+        // At the family breakfast the held morning finally dissolves.
+        // Distort a stationary bed beneath the current, never the shoreline.
+        if(clearRiver>.5){
+          vec2 bed=wp.xz+(slopes*.79-view.xz*.184)*min(1.2,max(0.,edge));
+          vec4 stones=texture2D(table,bed*.121);
+          vec4 gravel=texture2D(table,bed*.395);
+          float pebbles=smoothstep(.421,.477,gravel.r*.74+stones.g*.26);
+          float vein=1.-smoothstep(.0,.044,abs(silk.g*.38+a.r*.32+b.g*.3-.518));
+          vec3 sand=mix(vec3(.201,.355,.245),vec3(.687,.714,.459),stones.g);
+          sand*=.545+.391*pebbles+.18*gravel.g;
+          vec3 green=mix(vec3(.121,.589,.468),vec3(.021,.256,.285),channel);
+          under=mix(sand,green,.25+.719*channel);
+          under+=vec3(.191,.33,.208)*vein*(1.-.72*channel)*(.24+.88*stones.r);
+        }
         vec3 color=mix(under,mirror,.154+.431*fresnel+.21*scene.a);
         color*=mix(vec3(.332,.496,.55),vec3(1.),shadow);
         float shore=1.-smoothstep(.026,.243,edge+(swells.r-.5)*.186);
@@ -131,7 +145,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         float lace=max(max(shore*.574,tide*(.41+.51*grain)),froth*(.36+shore*.69))+.396*net;
         float boil=1.-smoothstep(.01,1.,length((wp.xz+vec2(47.74,7.1))*vec2(.154,.2))+.28*curl.y);
         float foam=boil*smoothstep(.197,.612,swells.b*.577+a.g*.53);
-        float light=clamp(lace+ribbons+rings*.61+foam+.236*boil+hull*.678,0.,.98);
+        float light=clamp(lace+(ribbons+foam+.236*boil)*(1.-.887*clearRiver)+rings*.61+hull*.678,0.,.98);
         color=mix(color,milk,light*(.29+.71*shadow));
         float glitter=smoothstep(.661,.82,a.b*.78+b.b*.22)*smoothstep(.515,.638,a.r);
         color+=vec3(1.,.881,.606)*(gleam+glitter*(.31+.74*pow(sun,5.)))*shadow;

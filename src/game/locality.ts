@@ -56,7 +56,7 @@ export abstract class Locality {
     const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
     root.position.set(x,this.ground.floor(x,z),z)
     this.root.add(root);this.points.push(point)
-    if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59)
+    if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59,id.startsWith('home/'))
     return point
   }
   protected guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {

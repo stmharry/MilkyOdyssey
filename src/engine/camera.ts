@@ -24,7 +24,7 @@ export class Chase {
   private blend=1
   private lead=0
   private clearance=0
-  private sightlines=new Map<T.Object3D,{height:number,radius:number}>()
+  private sightlines=new Map<T.Object3D,{height:number,radius:number,host:boolean}>()
   constructor(readonly view:T.PerspectiveCamera){}
   get opening(){return this.blend}
   cover(pos:T.Vector3,t:number) {
@@ -47,18 +47,26 @@ export class Chase {
   reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=this.turning=0}
   /** Short props need a line of sight to the waist as well as the focus.
    * Ease over the prop without changing the player's chosen orbit. */
-  lookPast(node:T.Object3D,height:number,radius:number) {
-    this.sightlines.set(node,{height,radius})
+  lookPast(node:T.Object3D,height:number,radius:number,host=false) {
+    this.sightlines.set(node,{height,radius,host})
   }
   forget(node:T.Object3D){this.sightlines.delete(node)}
   private foreground(p:T.Vector3,tilt:number,yaw=this.yaw) {
     let offset=0
     const sx=Math.sin(yaw),sz=Math.cos(yaw)
     const limit=this.zoom*Math.cos(tilt)
-    for(const [obj,{height,radius}] of this.sightlines){
+    for(const [obj,{height,radius,host}] of this.sightlines){
       if(!obj.visible)continue
       const dx=obj.position.x-p.x,dz=obj.position.z-p.z
       const depth=dx*sx+dz*sz
+      if(host&&depth<-.6&&depth>-4.72&&tilt>-.02){
+        // Let a visitor's face come into view above the leader's shoulder
+        // on a straight approach. Preserve deliberate high and low orbits.
+        const side=Math.abs(dx*sz-dz*sx)
+        const ease=smooth(.6,1.32,-depth)*(1-smooth(2.24,4.72,-depth))*(1-smooth(.39,1.59,side))
+        const lift=Math.atan2(p.y-obj.position.y+2.37-height,Math.max(1.49,-depth))
+        offset=Math.max(offset,(clamp(lift,.265,.373)-tilt)*ease)
+      }
       if(depth<.18||depth>limit+radius)continue
       const side=Math.abs(dx*sz-dz*sx)
       if(side>radius+1.07)continue

@@ -3,6 +3,10 @@ import { Locality,type PointOfInterest } from './locality.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
 import { dogArt } from '../art/companions/travelers.ts'
+import { addresses,doorstep,familyNotes,lights,unlit,wishes } from './households.ts'
+import { Neighbour } from './neighbours.ts'
+import { names } from './roster.ts'
+import { taller } from './souls.ts'
 import { ready } from './travel.ts'
 import { eggArt } from '../art/companions/egg.ts'
 import { placard } from '../art/placard.ts'
@@ -42,6 +46,7 @@ export class Village extends Locality {
   private tone=0
   private echo=new T.Group()
   private sign=glow(0xffde74,2.6)
+  private homes:Neighbour[]=[]
   private plaques:PointOfInterest[]=[]
   constructor(game:Adventure) {
     super(game)
@@ -107,7 +112,34 @@ export class Village extends Locality {
       p.enabled=()=>this.book.has(type==='town'?'chapter0':'met')
       this.plaques.push(p)
     }
+    for(const address of addresses){
+      const {x,z,role}=address
+      const point=this.point('home/'+role,'',new T.Group(),x,z,()=>this.visit(home),taller(role),2.67)
+      const home=new Neighbour(address,point)
+      point.enabled=()=>point.root.visible
+      this.homes.push(home)
+    }
     this.refresh()
+  }
+  private visit(home:Neighbour){
+    const {role,color}=home.home
+    const {x,y,z}=home.lamp!.root.position
+    const [a,b,c]=doorstep(this.book.data,role)
+    this.talk(home.point.id,[
+      line(role,a),line('frog',b,'hero'),line(role,c),
+      {...prose(names[role]+'的河燈','「'+wishes[role]+'」','prop'),
+        insert:[x+Math.sign(x)*.49,y+1.69,z+1.69,x,y+1.003,z,38]},
+    ],()=>{
+      if(!this.book.find('wish/'+role))return
+      const g=this.game
+      const gain=Math.min(3,100-(this.book.data.bonds[role]??0))
+      g.party.gain(gain,role)
+      const tip=home.point.root.position.clone().add(new T.Vector3(x,y+1.24,z))
+      g.effects.burst('bell',tip,0,.79,color)
+      const n=lights(this.book.data).length
+      g.audio.play('bell',0,1,.8+n*.045)
+      g.ui.toast('點亮河燈　'+n+' / 16　·　'+names[role]+(gain?' 羈絆 ＋'+gain:' 心願已收錄'))
+    })
   }
   meetEgg() {
     if(this.book.has('met')){
@@ -193,6 +225,11 @@ export class Village extends Locality {
     })
   }
   well(){
+    if(this.book.has('rescued0')){
+      this.talk('well',[prose('陶伯',this.book.has('r6/meal')?
+        '井水清了。昨天掉下去的茶杯，今天早上連茶都還在。':
+        '那隻狗每天把頭探進來叫一聲。說是怕我想牠。')]);return
+    }
     if(!this.book.has('met')){
       this.talk('well',[prose('陶伯','我聽見一顆蛋在坡下叫你。沒有耳朵的好處，是不必假裝沒聽見。')]);return
     }
@@ -231,6 +268,11 @@ export class Village extends Locality {
     }
   }
   mill(){
+    if(this.book.has('rescued0')){
+      this.talk('mill',[prose('阿轉',this.book.has('r6/meal')?
+        '山上那個人，終於下來了。上面空了一小塊。我還是會往那裡看。':
+        '風帶回來一張紙條。上面說，點一盞燈，河就多記起一個人。')]);return
+    }
     if(!this.book.has('well')){
       this.talk('mill',[prose('阿轉','我轉不動了。這是個比喻。我其實還在轉。'),prose('阿轉','井邊的陶伯正找人幫忙。')]);return
     }
@@ -283,6 +325,8 @@ export class Village extends Locality {
   }
   refresh(){
     const b=this.book
+    const player=this.game.motor.position
+    const waiting=unlit(b.data).sort((a,b)=>distance(player,a)-distance(player,b))
     const goal=(label:string,id?:string)=>{this.objective={label,point:id?this.get(id):undefined}}
     if(!b.has('met'))goal('到坡下找奶蛋','egg')
     else if(!b.has('bellStart'))goal('過橋拜訪守井人陶伯','well')
@@ -295,10 +339,19 @@ export class Village extends Locality {
     }else if(!b.has('rescued0'))goal('去鐘野中央接奶狗回家','dog')
     else if(!b.has('chapter0'))goal('回日照祠吃早飯','table')
     else if(!b.has('chapter1')&&ready(1))goal('穿過北方山門，前往迷霧森林','gate')
-    else if(!b.has('post'))goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
+    else if(b.has('r6/meal')&&waiting.length){
+      const next=waiting[0]
+      goal('到'+next.place+'找'+names[next.role]+'　'+lights(b.data).length+'/16','home/'+next.role)
+    }else if(!b.has('post')){
+      goal('和奶狗嗅跡找出三封信　'+this.posts+'/3')
+      if(!this.game.party?.has('dog'))this.objective.invite='dog'
+    }else if(waiting.length)goal('點亮家人的河燈　'+lights(b.data).length+'/16','home/'+waiting[0].role)
     else goal('探索白河流域，收集晨露與木匣')
     this.get('gate').label=b.has('chapter0')&&ready(1)?'前往迷霧森林':'查看山門'
-    this.get('egg').root.visible=(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
+    this.get('egg').root.visible=!b.has('chapter0')&&(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
+    this.watcher.root.visible=!b.has('r6/join-sigma')&&!b.has('r6/meal')
+    this.game.world.water.material.uniforms.clearRiver.value=b.has('r6/meal')?1:0
+    for(const resident of this.homes)resident.refresh(this.game)
     this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')
     const table=this.get('table').root
     table.visible=b.has('rescued0')
@@ -326,6 +379,7 @@ export class Village extends Locality {
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
       ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　最快 '+seconds(this.book.data.fastest):''}</p></div>`:''}
+      ${familyNotes(this.book.data)}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
         `<div class="record"><h3>${s.title}</h3><p>${s.say}</p></div>`:
         `<div class="record"><h3>未拆的木匣</h3><p class="dim">${['竹窗後院的草叢','日照祠後方，朝向河岸','西邊河岸，一棵紅樹以西'][i]}</p></div>`).join('')}
@@ -347,7 +401,9 @@ export class Village extends Locality {
       root.scale.setScalar(.04+.96*scale)
       root.quaternion.copy(g.display.camera.quaternion)
     }
-    this.watcher.animate(dt,{stance:'proud',look:.22})
+    if(this.watcher.root.visible)this.watcher.animate(dt,{stance:'proud',look:.22})
+    let build=true
+    for(const resident of this.homes)if(resident.animate(g,t,dt,build))build=false
     this.people(t,dt)
   }
 }

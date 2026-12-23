@@ -1,0 +1,44 @@
+import {withGame} from './harness.mjs'
+import {strict as assert} from 'node:assert'
+
+// Project the crown and eyes from several valid standing positions on
+// either side. Keep the speaker between the matte and the two subtitle rows.
+const save={schema:6,region:0,started:true,party:'frog egg dog rooster trickster little mouse powder bean fish veil bottle rabbit cat soy tea sigma'.split(' '),
+  partner:'sigma',lead:'frog',flags:['met','well','bellStart','mill','echo','rescued0','r6/meal',
+    ...Array.from({length:7},(_,i)=>['boss'+i,'chapter'+i]).flat()],
+  found:['boss0','monster0/0','monster0/1','monster0/2'],houses:[3,3,3],
+}
+await withGame(async page=>{
+  const {results,failed}=await page.evaluate(()=>{
+    const g=game,w=g.village
+    g.command('begin')
+    const camera=g.display.camera
+    const failed=[],results=[]
+    for(const {point,home:{role}} of w.homes){
+      const center=point.root.position,eyes=point.height
+      const crown=({egg:.51,dog:.60,rooster:.66,fish:.61,sigma:.68,trickster:.61,veil:.59,mouse:.67,little:.53,bean:.57,powder:.67,cat:.67,rabbit:.9,soy:.65,tea:.67,bottle:.64})[role]
+      let shots=0,top=-9,bottom=9,nearest=20
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,d=i%2?1.39:2.38
+        const pos={x:center.x+d*Math.sin(a),z:center.z+d*Math.cos(a)}
+        if(g.physics.resume(pos)!==pos)continue
+        g.motor.reset(pos)
+        frameLogic(5)
+        if(w.active!==point)continue
+        g.command('interact')
+        frameLogic(205)
+        g.director.frame(.1)
+        const screen=y=>center.clone().setY(center.y+y).project(camera).y
+        const t=screen(eyes+crown),b=screen(eyes-.18),n=camera.position.distanceTo(center.clone().setY(center.y+eyes))
+        if(t>.87||b<-.29)failed.push([role,i,+t.toFixed(2),+b.toFixed(2),+n.toFixed(2)])
+        shots++;top=Math.max(t,top);bottom=Math.min(b,bottom);nearest=Math.min(n,nearest)
+        g.director.skip()
+      }
+      results.push([role,shots,+top.toFixed(2),+bottom.toFixed(2),+nearest.toFixed(2)])
+    }
+    return {results,failed}
+  })
+  console.log(JSON.stringify({results,failed}))
+  assert.ok(results.every(a=>a[1]>=5))
+  assert.equal(failed.length,0)
+},{save})

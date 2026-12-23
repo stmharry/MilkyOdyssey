@@ -13,7 +13,7 @@ const first={
   visits:[0,1,2,3,4,5,6],coins:1580,inventory:['reed','scarf'],gear:['reed','','scarf'],
   skills:[2,2,4],talents:[2,1,1],reserve:130000,houses:[2,1,3],trials:4,fastest:19303,times:{race:3323,clock:1802},
   flags:['met','well','bellStart','mill','echo','rescued0','r4/table','r6/meal','r6/five',...Array.from({length:7},(_,i)=>['boss'+i,'chapter'+i]).flat()],
-  found:['boss0','dew0/2','memory5/1'],settings:{quality:0,reduced:true,sound:false},
+  found:['boss0','dew0/2','memory5/1','wish/egg','wish/sigma'],settings:{quality:0,reduced:true,sound:false},
 }
 const browser=process.env.WEBKIT_BIN?await webkit.launch({headless:true,executablePath:process.env.WEBKIT_BIN}):
   await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_BIN||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})

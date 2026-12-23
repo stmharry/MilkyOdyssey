@@ -1,0 +1,97 @@
+import {withGame} from './harness.mjs'
+import {controls} from './overland.mjs'
+import {strict as assert} from 'node:assert'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+
+const folder=process.env.CHECKPOINTS
+const key='milky-odyssey:journey'
+const save=folder?JSON.parse(readFileSync(join(folder,'after-home.json'),'utf8')):{
+  schema:6,region:0,started:true,party:'frog egg dog rooster trickster little mouse powder bean fish veil bottle rabbit cat soy tea sigma'.split(' '),
+  partner:'sigma',lead:'frog',flags:['met','well','bellStart','mill','echo','rescued0','r6/five','r6/meal',
+    ...Array.from({length:7},(_,i)=>['boss'+i,'chapter'+i]).flat()],
+  found:['boss0','monster0/0','monster0/1','monster0/2'],houses:[0,1,0],
+}
+assert.ok(save.flags.includes('r6/meal')&&save.party.length===17)
+const route=[
+  ['sigma'],['bottle'],['fish',[10,18]],['egg'],['dog'],['little'],['bean'],['rooster'],
+  ['tea',[0,-4]],['cat',[1,-12]],
+  ['rabbit',[9,-16],[10,-24],[11,-30]],
+  ['mouse',[10,-24],[9,-16],[1,-13]],['veil'],['trickster',[-15,-12],[-16,-8]],
+  ['soy',[-22,-11],[-26,-11]],['powder',[-27.3,-12],[-27.22,-17],[-28.2,-22],[-29.3,-25.32]],
+]
+await withGame(async(page,shot)=>{
+  await page.evaluate(controls)
+  await page.locator('.begin').tap()
+  await page.evaluate(()=>{
+    const g=game,r=g.village
+    v.tick(30)
+    v.check(!r.watcher.root.visible,'Two brothers on summit')
+    v.check(g.world.water.material.uniforms.clearRiver.value===1,'Still milky')
+    v.check(!r.homes.some(n=>n.actor),'Instantiated every guest on load')
+    v.check(!r.get('egg').root.visible&&!r.get('dog').root.visible,'Unfinished rescue')
+    v.check(r.homes.filter(n=>n.point.root.visible).length===16,'Households')
+  })
+  await shot('home')
+  for(const [role,...path] of route){
+    const first=role==='sigma',focus=first||role==='powder'||role==='egg'||role==='mouse'
+    await page.evaluate(({role,path})=>{
+      const id='home/'+role
+      v.path(...path)
+      v.walk(id)
+      v.check(game.village.active?.id===id,'Approach '+id)
+      v.check(game.ui.mode==='playing','Arriving '+role)
+      const g=game,p=g.motor.position,a=v.point(id)
+      g.camera.reset(Math.atan2(p.x-a.x,p.z-a.z))
+      g.village.animate(g.elapsed,.1)
+      const home=g.village.homes.find(r=>r.home.role===role)
+      v.check(!!home.actor?.root.visible===!g.party.has(role),'Duplicate resident '+role)
+      window.bond=g.saveData.bonds[role]||0
+    },{role,path})
+    if(focus)await shot('at-'+role,.57)
+    if(first)await page.locator('#interact button').tap()
+    else await page.evaluate(()=>v.press('interact'))
+    await page.evaluate(role=>{
+      v.tick(16)
+      const g=game
+      g.village.animate(g.elapsed,.1)
+      v.check(g.director.current?.actor===role,'Speaker '+role)
+      v.check(g.village.homes.find(r=>r.home.role===role).actor?.root.visible,'At lamp '+role)
+      if(role==='sigma')v.check(g.director.current.say.includes('五分鐘'),'Missing promise')
+    },role)
+    if(focus)await shot('talk-'+role)
+    const text=await page.evaluate(()=>{
+      for(let n=0;n<3;n++){game.director.next();v.tick(20)}
+      return game.director.current.say
+    })
+    if(focus)await shot('wish-'+role)
+    const count=await page.evaluate(({role,key})=>{
+      const g=game
+      v.talk()
+      v.tick(4)
+      v.check(g.saveData.bonds[role]===Math.min(100,bond+3),'Bond '+role)
+      const expected=g.saveData.bonds[role]
+      v.use('home/'+role)
+      v.check(g.saveData.bonds[role]===expected,'Repeat reward '+role)
+      const s=JSON.parse(localStorage.getItem(key))
+      v.check(s.found.includes('wish/'+role),'Persistent light')
+      return s.found.filter(k=>k.startsWith('wish/')).length
+    },{role,key})
+    console.log(count,role,text)
+    if(role==='rooster'){
+      await page.evaluate(()=>{v.path([.1,19],[0,10]);game.camera.reset(0);v.tick(57)})
+      await shot('jade')
+      await page.evaluate(()=>{v.walk([0,5],.35);game.camera.reset(Math.PI*.39);game.camera.pitch=.41})
+      await shot('river')
+    }
+  }
+  const result=await page.evaluate(key=>{
+    const g=game,r=g.village
+    v.check(!r.objective.point?.id.startsWith('home/'),'Objective stuck')
+    v.check(r.journal().includes('16/16')&&r.journal().includes('明天，換我去敲你的門。'),'Missing wish in journal')
+    g.command('menu')
+    return JSON.parse(localStorage.getItem(key))
+  },key)
+  assert.equal(result.found.filter(k=>k.startsWith('wish/')).length,16)
+  if(folder)writeFileSync(join(folder,'after-lamps.json'),JSON.stringify(result))
+},{save})

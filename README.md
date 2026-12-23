@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 你慢了一聲 · v0.6.5
+## 白河家書 · v0.7.0
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -22,6 +22,8 @@
 
 第七章先到三世鐘樓附近敲碑。在子時盤留下腳步，跑到午時盤站穩，等待倒影走回起點。觀星石旁聽到鐘聲再跳躍、閃避和出拳。打倒守衛後，到東邊曙光花庭和大家吃早飯。想再走一次，可以在旅途手札打開明日之書。每趟旅程都保存在原裝置、原瀏覽器。
 
+每過一章，就有家人帶著河燈回村。找到他們，或到同行夥伴的燈座旁談心，聽他們說這趟旅程裡的小事。白河家書會記下每一盞燈的心願。
+
 | 操作 | 手機 | 鍵鼠 | 標準手把 |
 |---|---|---|---|
 | 移動 | 左側滑動 | WASD | 左搖桿 |
@@ -32,6 +34,7 @@
 | 伸縮拳 | 拳頭 | 點擊或 J | X |
 | 領隊技能 | 星芒 | Q | Y |
 | 同伴支援 | 盾牌 | R | LB |
+| 邀請任務需要的夥伴 | 點左上角的邀請 | T | 十字鍵右 |
 | 合鳴技 | 默契滿時亮起的星形 | G | LT |
 | 鎖定目標 | 準星 | F 或滑鼠中鍵 | 按右搖桿 |
 | 交談、調查 | 靠近時出現 | E | RB |
@@ -56,9 +59,11 @@ Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatab
 
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
 
-Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`.
+Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`. Run `node tests/porch.mjs` for the lantern interaction and journal after an offline reload.
 
 The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
+
+To check a complete journey in one tab, run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/voyage.mjs` against the development server. Then run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/lanterns.mjs` to follow the returned party on foot through the village. The first run begins with empty storage. Both use movement axes, actions and dialogue choices at a fixed timestep. For conversation framing, `LOGIC_ONLY=1 node tests/home-shots.mjs` measures screen space from accessible positions near each resident. `node tests/invite.mjs` exercises companion shortcuts. `node tests/atlas.mjs` checks the maps, and `node tests/sound.mjs` renders and measures the Web Audio mix. Set `AUDIO_DIR=./test-results/music` and `LENGTH=15` for fifteen-second WAV samples.
 
 For production checks, `ZONE=6 node tests/crossing.mjs` exercises the last region's stream, cache, map and offline return trip. Substitute 1 through 5 for the other destinations. `node tests/plus.mjs` starts with a completed save in a temporary browser profile, goes offline, declines the first confirmation and switches between two journeys. Both tests accept the site URL as an optional argument. Set `WEBKIT_BIN` to use a compatible Playwright WebKit launch script.
 
