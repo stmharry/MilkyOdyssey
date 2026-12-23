@@ -87,7 +87,7 @@ export class Landscape {
   update(t:number,player:T.Vector3,camera:T.PerspectiveCamera,quality:number,dt:number,focus=player) {
     this.wildlife.update(t,dt,player,quality)
     this.air.update(t,focus,camera)
-    this.air.shafts.visible=quality>0
+    this.air.shafts.visible=quality>0&&this.air.evening.value<.4
     this.meadow.update(t,player,quality,camera.position)
     const u=this.water.material.uniforms
     u.time.value=t

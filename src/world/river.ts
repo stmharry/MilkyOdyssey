@@ -1,5 +1,6 @@
 import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
+import { darkRiver } from './nocturne.ts'
 import { noiseAtlas, rgb, type Climate } from './sky.ts'
 import { sunward } from './skyline.ts'
 import type { BankReflection } from './reflection.ts'
@@ -39,7 +40,7 @@ export class Wake {
 export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundContacts,wake:Wake) {
   const material=new ScenicMaterial({
     uniforms:{
-      clearRiver:{value:0},table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,wader:wake.contact,
+      evening:{value:0},clearRiver:{value:0},table:{value:noiseAtlas()},time:{value:0},ripples:{value:wake.rings},wake:wake.active,wader:wake.contact,
       milk:{value:rgb(c.foam)},sky:{value:rgb(c.sky)},sunDir:{value:sunward},
       contact:{value:contacts.map},bank:mirror.image,bankView:mirror.vp,shimmer:mirror.visibility,
     },
@@ -64,7 +65,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
       uniform sampler2D table,bank,contact;
       uniform vec3 milk,sky,sunDir,wader;
       uniform vec4 ripples[4];
-      uniform float time,wake,shimmer,clearRiver;
+      uniform float time,wake,shimmer,clearRiver,evening;
       void main(){
         vec3 view=normalize(cameraPosition-wp);
         float up=clamp(abs(view.y),.001,1.);
@@ -150,6 +151,7 @@ export function water(land:Land,c:Climate,mirror:BankReflection,contacts:GroundC
         float glitter=smoothstep(.661,.82,a.b*.78+b.b*.22)*smoothstep(.515,.638,a.r);
         color+=vec3(1.,.881,.606)*(gleam+glitter*(.31+.74*pow(sun,5.)))*shadow;
         color=mix(color,vec3(.626,.786,.813),smoothstep(23.,78.,distance(cameraPosition,wp))*.76);
+        ${darkRiver}
         gl_FragColor=vec4(color,1.);
       }`,
   })

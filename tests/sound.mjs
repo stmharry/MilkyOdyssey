@@ -118,7 +118,7 @@ try{
   console.log('Touch unlock, chamber change, suspension, rapid pause/resume and disposal passed')
   const clips=[
     ...Array.from({length:7},(_,i)=>[i,'explore']),
-    [0,'title'],[2,'story'],[3,'battle'],[6,'boss'],[6,'fury'],[6,'ending'],[0,'home'],
+    [0,'title'],[2,'story'],[3,'battle'],[6,'boss'],[6,'fury'],[6,'ending'],[0,'home'],[0,'night'],
     [6,'fury',true],[0,'title',false,true],
   ]
   for(const [region,mood,effects=false,mute=false] of clips){

@@ -76,7 +76,8 @@ export class Combat {
     const g=this.game
     if(this.boss?.alive)return this.boss.phase>1?'fury':'boss'
     if(this.danger>0)return 'battle'
-    return !g.here&&g.book.has('r6/meal')?'home':'explore'
+    if(!g.here&&g.book.has('r6/meal'))return g.book.has('nightfall')?'night':'home'
+    return 'explore'
   }
   private defeated=false
   private winAt=0
@@ -243,6 +244,7 @@ export class Combat {
     const g=this.game
     this.slowTime=.78;this.counter=1.51;this.immune=.52
     g.party.fusion.earn(31)
+    if(g.saveData.gear[1]==='wick')g.party.cooldown=Math.max(0,g.party.cooldown-3)
     if(active(g.saveData,1,1)){
       const n=Math.min(Math.round(.08*this.maxHP),this.maxHP-this.health)
       if(n>0){

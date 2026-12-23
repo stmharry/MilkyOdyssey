@@ -19,7 +19,7 @@ export interface Line {
   who:string
   say:string
   actor?:Role
-  shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'
+  shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'|'release'
   choices?:Choice[]
   // World-space establishing shot, eye, target and vertical field of view.
   view?:[number,number,number,number,number,number,number]

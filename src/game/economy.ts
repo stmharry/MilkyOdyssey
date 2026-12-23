@@ -33,6 +33,7 @@ export const items:Piece[]=[
   {id:'shell',slot:1,name:'白河貝',price:38,desc:'降低 14% 受到的傷害。貼近耳朵會聽見雨聲。'},
   {id:'bell',slot:1,name:'信差鈴',price:63,desc:'收集晨露、打破木箱或擊退守衛，多得 3 蛙幣。',project:2,rank:1},
   {id:'star',slot:1,name:'遲到的星',price:105,desc:'合鳴技額外造成 30% 傷害。星光遲到了七年。',needs:'post',reason:'送完奶狗的三封信'},
+  {id:'wick',slot:1,name:'長明燈',price:0,desc:'完美閃避時，同行支援的冷卻縮短 3 秒。兩個人在燈下，點一次名。',needs:'allLights',reason:'在白河橋放完十七盞河燈'},
   {id:'scarf',slot:2,name:'碧波圍巾',price:24,desc:'圍上奶蛋織的春天。僅改變外觀。'},
   {id:'straw',slot:2,name:'風穗笠',price:52,desc:'磨坊曬乾的第一束麥穗。僅改變外觀。',project:0,rank:1},
   {id:'chef',slot:2,name:'白河主廚',price:0,desc:'食堂重新開張的謝禮。僅改變外觀。',project:1,rank:3},

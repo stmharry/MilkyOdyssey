@@ -9,7 +9,7 @@ import { roles, type Role } from '../src/game/roster.ts'
 
 const make=(role:Role)=>role==='frog'||role==='powder'?new Hero(role==='powder'):companionArt(role)
 const kits:[string,string,string][]=[
-  ['reed','star','straw'],['blade','bell','scarf'],['ladle','shell','chef'],
+  ['reed','star','straw'],['blade','bell','scarf'],['ladle','shell','chef'],['reed','wick','scarf'],
 ]
 const poses:Pose[]=[
   {},{speed:6},{speed:6},{speed:6,air:1,stance:'glide'},{charge:1},
@@ -106,7 +106,7 @@ test('hero faces, egg shield and dog ears stay clear, with charms visible from b
         for(const eye of centers) {
           ray.set(v.copy(eye).addScaledVector(forward,5),forward.clone().negate())
           const hit=ray.intersectObjects(pieces(root))[0]
-          assert.ok(!hit||hit.distance>5,label+' gear across eye')
+          assert.ok(!hit||hit.distance>5,label+' gear across eye '+(hit?.object.name||hit?.object.parent?.name)+' '+hit?.distance)
         }
         let distance=Infinity
         for(const mesh of [...meshes(prop),...(hat?meshes(hat):[])]) {

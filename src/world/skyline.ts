@@ -26,9 +26,9 @@ function crown(a:number) {
   const x=sin(a)*33,z=cos(a)*33
   return top+.048*fbm(x,z,5)+.016*fbm(4*x,4*z,4)
 }
-export function ranges(seed:number,map:T.Texture) {
+export function ranges(seed:number,map:T.Texture,evening={value:0}) {
   const stone=new ScenicMaterial({
-    uniforms:{atlas:{value:map},granite:{value:pigment.slate},sunward:{value:sunward},clock:{value:0}},
+    uniforms:{evening,atlas:{value:map},granite:{value:pigment.slate},sunward:{value:sunward},clock:{value:0}},
     vertexShader:`
       varying vec3 p,face,env;
       attribute vec3 color;
@@ -41,7 +41,7 @@ export function ranges(seed:number,map:T.Texture) {
       varying vec3 p,face,env;
       uniform vec3 sunward;
       uniform sampler2D atlas,granite;
-      uniform float clock;
+      uniform float clock,evening;
       void main(){
         vec3 d=normalize(p-cameraPosition);
         vec3 normal=normalize(mix(face,normalize(cross(dFdx(p),dFdy(p))),.44));
@@ -71,6 +71,7 @@ export function ranges(seed:number,map:T.Texture) {
         vec3 col=mix(rock,haze,aerial);
         col=mix(col,mist,veil*.74);
         col+=vec3(.267,.154,.056)*pow(warmth,34.);
+        col=mix(col,col*vec3(.28,.334,.577)+vec3(.031,.037,.095),evening);
         gl_FragColor=vec4(col,1.);
       }`,
   })
@@ -114,7 +115,7 @@ export function ranges(seed:number,map:T.Texture) {
 }
 
 /** Broken wisps lower than the ridges catch the morning light. */
-export function mists(seed:number,table:T.Texture){
+export function mists(seed:number,table:T.Texture,evening={value:0}){
   const r=random(seed)
   const geo=new T.BufferGeometry(),p:number[]=[],uv:number[]=[],indices:number[]=[],colors:number[]=[]
   for(let i=0;i<44;i++){
@@ -132,7 +133,7 @@ export function mists(seed:number,table:T.Texture){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices)
   const mat=new ScenicMaterial({
-    uniforms:{atlas:{value:table},clock:{value:0}},
+    uniforms:{evening,atlas:{value:table},clock:{value:0}},
     vertexShader:`
       attribute vec3 color;
       uniform float clock;
@@ -146,14 +147,15 @@ export function mists(seed:number,table:T.Texture){
       }`,
     fragmentShader:`
       uniform sampler2D atlas;
-      uniform float clock;
+      uniform float clock,evening;
       varying vec3 shade;
       varying vec2 co;
       void main(){
         float n=texture2D(atlas,co*vec2(.387,.274)+shade.x-vec2(clock*.00118,0.)).r;
         float coverage=clamp(1.-dot(co,co)*1.06,0.,1.);
         float power=.49*smoothstep(.18,.7,n)*pow(coverage,2.)*shade.y;
-        gl_FragColor=vec4(mix(vec3(.813,.923,1.),vec3(1.,.932,.777),shade.z),power);
+        vec3 bank=mix(vec3(.813,.923,1.),vec3(1.,.932,.777),shade.z);
+        gl_FragColor=vec4(mix(bank,vec3(.298,.351,.585),evening),power);
       }`,
     transparent:true,depthWrite:false,forceSinglePass:true,
   })

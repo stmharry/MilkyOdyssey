@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Locality,type PointOfInterest } from './locality.ts'
+import { Festival } from './festival.ts'
+import { festivalNotes,readyToLaunch } from './wishes.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
 import { dogArt } from '../art/companions/travelers.ts'
@@ -41,6 +43,7 @@ export class Village extends Locality {
   watcher=sigmaArt()
   private highland:ReturnType<typeof spire>
   egg=eggArt()
+  private festival:Festival
   private served=false
   private steam={value:0}
   private tone=0
@@ -51,6 +54,8 @@ export class Village extends Locality {
   constructor(game:Adventure) {
     super(game)
     this.view=new Sites(game)
+    const light=this.point('float','放河燈',new T.Group(),1.53,3.06,()=>this.festival.choose(),1.21,2.72)
+    this.festival=new Festival(game,light)
     this.highland=spire(game.world.meadow.time)
     game.world.root.add(this.highland.root)
     this.root.add(this.watcher.root)
@@ -339,6 +344,7 @@ export class Village extends Locality {
     }else if(!b.has('rescued0'))goal('去鐘野中央接奶狗回家','dog')
     else if(!b.has('chapter0'))goal('回日照祠吃早飯','table')
     else if(!b.has('chapter1')&&ready(1))goal('穿過北方山門，前往迷霧森林','gate')
+    else if(readyToLaunch(b.data))goal(waiting.length?'到白河橋上放河燈':'把十七盞河燈送進白河','float')
     else if(b.has('r6/meal')&&waiting.length){
       const next=waiting[0]
       goal('到'+next.place+'找'+names[next.role]+'　'+lights(b.data).length+'/16','home/'+next.role)
@@ -351,6 +357,7 @@ export class Village extends Locality {
     this.get('egg').root.visible=!b.has('chapter0')&&(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
     this.watcher.root.visible=!b.has('r6/join-sigma')&&!b.has('r6/meal')
     this.game.world.water.material.uniforms.clearRiver.value=b.has('r6/meal')?1:0
+    this.festival.refresh()
     for(const resident of this.homes)resident.refresh(this.game)
     this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')
     const table=this.get('table').root
@@ -379,6 +386,7 @@ export class Village extends Locality {
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
       ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　最快 '+seconds(this.book.data.fastest):''}</p></div>`:''}
+      ${festivalNotes(this.book.data)}
       ${familyNotes(this.book.data)}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
         `<div class="record"><h3>${s.title}</h3><p>${s.say}</p></div>`:
@@ -389,7 +397,8 @@ export class Village extends Locality {
     const g=this.game,player=g.motor.position
     this.highland.detailed.visible=g.display.camera.position.distanceToSquared(this.watcher.root.position)<24*24
     this.root.visible=g.ui.mode!=='title'
-    if(!this.root.visible)return
+    if(!this.root.visible){this.festival.cover();return}
+    this.festival.update(t,dt)
     this.steam.value=t
     for(const p of this.plaques){
       const {root}=p

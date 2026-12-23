@@ -169,7 +169,11 @@ export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,sc
     if(strike>0) {
       // Keep the thrust on the free side even at full torso twist.
       aim.set(-.29-.24*swing-.16*punch,.27-.08*slam,1)
-      if(planted) aim.set(-.77-1.12*swing,.27-.25*smooth(.28,.67,root.position.y),1)
+      if(planted) {
+        // A planted paw reaches up as the muzzle turns into the sweep.
+        // Cut in a lower arc so the projecting tip clears both eyes.
+        aim.set(-.77-1.37*swing,.27-(.25+.23*swing)*smooth(.28,.67,root.position.y),1)
+      }
       else {
         aim.applyQuaternion(torso)
         aim.x=Math.min(aim.x,-.4)

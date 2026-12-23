@@ -418,7 +418,7 @@ export class Adventure {
     this.fight.animate(dt)
     this.party.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
-    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.diving?.04:m.gliding?.92:.38,this.here===1?.7:0,m.diving)
+    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.diving?.04:m.gliding?.92:.38,this.here===1?.7:this.world.air.evening.value,m.diving)
     if(!m.diving)this.world.mirror.render(d.renderer,d.camera,d.quality,t)
     if(this.ui.mode==='scene')d.draw(this.director.distance,this.director.aperture)
     else d.draw()

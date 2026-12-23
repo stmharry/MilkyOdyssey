@@ -1,7 +1,7 @@
 import type { Note } from './synth.ts'
-import { feast, home, regions } from './score/themes.ts'
+import { feast, home, festival, regions } from './score/themes.ts'
 
-export type Mood = 'explore' | 'battle' | 'boss' | 'fury' | 'story' | 'title' | 'ending' | 'home'
+export type Mood = 'explore' | 'battle' | 'boss' | 'fury' | 'story' | 'title' | 'ending' | 'home' | 'night'
 
 const pitch = Array.from({ length: 100 }, (_, midi) => 440 * 2 ** ((midi - 69) / 12))
 const pick = { pan: -.36, delay: .012 }
@@ -92,14 +92,15 @@ function fight(note: Note, region: number, step: number, bass: number, boss: boo
 }
 
 export function score(region: number, mood: Mood) {
-  const ending = mood === 'ending'
+  const night = mood === 'night'
+  const ending = mood === 'ending' || night
   const story = mood === 'story'
   const fury = mood === 'fury'
   const boss = mood === 'boss' || fury
   const combat = boss || mood === 'battle'
   const atHome = mood === 'home'
   const land = mood === 'title' || atHome || ending ? 0 : region
-  const theme = ending ? feast : atHome ? home : regions[land]
+  const theme = night ? festival : ending ? feast : atHome ? home : regions[land]
   const bpm = fury ? 152 : boss ? 138 : combat ? 110 + land * 2 : story ? 60 : theme.bpm
   const eighth = 30 / bpm
   const strength = story ? .048 : ending ? .065 : combat ? .115 : .096
@@ -157,7 +158,11 @@ export function score(region: number, mood: Mood) {
         pluck(note, midi, .076 * swell, Math.min(1.42, eighth * span * 1.9), rightStrings)
       }
     }
-    if (ending) {
+    if (night) {
+      if (at % 8 === 0 && at < 120) pluck(note, bass + 12, .043 * swell, 1.65)
+      if (at % 16 === 6) pluck(note, bass + 19, .031 * swell, 1.1, rightStrings)
+      if (at % 16 === 10) pluck(note, bass + 24, .027 * swell, 1.73, snowStrings)
+    } else if (ending) {
       // The clock's missing fourth tick becomes the low voice's entrance.
       // Two pairs of quiet wooden taps remain after the ticking stops.
       if (at === 0 || at === 2 || at === 4 || at === 32 || at === 33 || at === 64 || at === 65) {

@@ -60,7 +60,9 @@ test('only three ranks per site and five per discipline, mutually exclusive free
 test('shop honours recipe, project, party and coin checks without duplicating a purchase',()=>{
   const s=household()
   assert.ok(!buy(s,'blade')&&!buy(s,'ladle')&&!buy(s,'chef')&&!wear(s,'shell'))
-  s.flags.push('rematch','post')
+  assert.equal(locked(s,items.find(it=>it.id==='wick')!),'在白河橋放完十七盞河燈')
+  assert.equal(buy(s,'wick'),false)
+  s.flags.push('rematch','post','allLights')
   s.houses=[3,3,3]
   for(const it of items){
     const n=s.coins

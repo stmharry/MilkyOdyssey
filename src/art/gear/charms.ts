@@ -30,6 +30,16 @@ function moon(b:Craft) {
   b.rock([-.179,-.333,-.056],[.032,.058,.019],jade)
 }
 
+function lantern(b:Craft){
+  b.lathe([[-.478,.039],[-.449,.119],[-.403,.151],[-.351,.167],[-.25,.154],
+    [-.187,.12],[-.158,.084],[-.15,.039]],
+    (_,y,__,v,u)=>y<-.44||y>-.19?bronze:(Math.round(u*16)%2?0xf44720:0xffac35),16,1)
+  for(const y of [-.18,-.452])b.pillar([0,y,0],.126,.126,.031,gold,16)
+  b.star([0,-.306,-.162],.094,.017,pale,4)
+  b.beam([0,-.463,0],[0,-.54,0],.015,bronze,.034)
+  b.oval([0,-.532,0],[.047,.049,.047],jade)
+}
+
 function bell(b:Craft) {
   b.lathe([[-.466,.182],[-.451,.205],[-.412,.186],[-.37,.15],
     [-.25,.133],[-.182,.089],[-.155,.014]],(_,y)=>y<-.41?gold:0xd77822,20)
@@ -46,6 +56,7 @@ export function charm(id:string,body:T.Object3D,anchor:Point,scale:number) {
   if(id==='shell') scallop(b)
   else if(id==='star') moon(b)
   else if(id==='bell') bell(b)
+  else if(id==='wick') lantern(b)
   else return
   b.beam([0,0,.32],[0,0,0],.033,dark)
   b.ring([0,-.086,0],.071,.021,gold,[0,0,0],12)
@@ -61,6 +72,7 @@ export function charm(id:string,body:T.Object3D,anchor:Point,scale:number) {
     // Yaw first so the pin points into the back (or the saddle flank).
     root.rotation.set(.24+.09*sin(t*3.6)+.34*wind+.21*abs(pose.punch??0),
       yaw+.09*sin(t*3),side*.17+.11*sin(3.88*t)+wind*.19*sin(12*t)+.27*(pose.swing??0),'YXZ')
+    if(id==='wick') root.material.emissive.set(0xff752b).multiplyScalar(.356+.071*sin(6.6*t)+.029*sin(15.14*t))
     if(id==='star') root.material.emissive.set(0xffb746).multiplyScalar(.49+.21*sin(4*t))
   }
   return {root,animate}

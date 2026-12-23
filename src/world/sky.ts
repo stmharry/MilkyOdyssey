@@ -1,5 +1,6 @@
 import { ScenicMaterial } from '../engine/lens.ts'
 import * as T from 'three'
+import { nightSky } from './nocturne.ts'
 import { mix, random, smooth } from '../engine/math.ts'
 import { sunShafts } from './shafts.ts'
 import { sunward,ranges,mists } from './skyline.ts'
@@ -59,11 +60,11 @@ export function noiseAtlas() {
   return atlas
 }
 
-function dome(c:Climate){
+function dome(c:Climate,evening:T.IUniform<number>){
   const shader=new ScenicMaterial({
     side:T.BackSide,depthWrite:false,fog:false,
     uniforms:{
-      sky:{value:rgb(c.sky)},top:{value:rgb(c.top)},haze:{value:rgb(c.haze)},
+      evening,sky:{value:rgb(c.sky)},top:{value:rgb(c.top)},haze:{value:rgb(c.haze)},
       cloud:{value:rgb(c.cloud)},table:{value:noiseAtlas()},clockTime:{value:0},
       sunDir:{value:sunward},
     },
@@ -73,7 +74,7 @@ function dome(c:Climate){
       varying vec3 ray;
       uniform sampler2D table;
       uniform vec3 sky,top,haze,cloud,sunDir;
-      uniform float clockTime;
+      uniform float clockTime,evening;
       float cloudNoise(vec2 p){
         vec4 first=texture2D(table,p);
         vec2 puff=vec2(first.g,first.r)*.075;
@@ -110,6 +111,7 @@ function dome(c:Climate){
         float disc=smoothstep(.99938,.99964,sun);
         col+=vec3(.28,.23,.116)*pow(sun,827.)*(1.-mist*.81);
         col=mix(col,vec3(1.,1.,.936),disc*(1.-mist*.44));
+        ${nightSky}
         gl_FragColor=vec4(col,1.);
       }`,
   })
@@ -121,6 +123,8 @@ function dome(c:Climate){
 export class Atmosphere {
   root=new T.Group()
   light:T.DirectionalLight
+  evening={value:0}
+  fill=new T.DirectionalLight(0xfff6de,.91)
   hemisphere:T.HemisphereLight
   sky:ReturnType<typeof dome>
   shafts:ReturnType<typeof sunShafts>
@@ -137,12 +141,12 @@ export class Atmosphere {
     shadow.camera.updateProjectionMatrix()
     shadow.mapSize.setScalar(small?1024:2048)
     shadow.radius=1.68;shadow.bias=-.00014;shadow.normalBias=.029;shadow.intensity=.92
-    this.sky=dome(c)
+    this.sky=dome(c,this.evening)
     this.shafts=sunShafts(this.light)
     this.root.add(this.shafts)
-    const relief=ranges(seed,noiseAtlas()),clouds=mists(seed,noiseAtlas())
+    const relief=ranges(seed,noiseAtlas(),this.evening),clouds=mists(seed,noiseAtlas(),this.evening)
     this.clocks=[relief.clock,clouds.clock]
-    const fill=new T.DirectionalLight(0xfff6de,.91)
+    const fill=this.fill
     fill.position.set(-10,6,11)
     this.root.add(fill,this.light,this.light.target,this.hemisphere,this.sky,relief.model,clouds.model)
     scene.fog=new T.FogExp2(c.fog,.0146)

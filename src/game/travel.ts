@@ -108,7 +108,9 @@ export class Travel {
     this.busy=true
     g.display.pace.pause()
     g.ui.screen('paused',g.input)
-    g.ui.panel('crossing',regions[i],subtitles[i],`<div class="passage">${icon('hill')}<span>正在翻過山嶺</span></div>`)
+    const caption=i===0&&g.book.has('r6/meal')?
+      g.book.has('nightfall')?'河上有一條銀河':'白河又見了底':subtitles[i]
+    g.ui.panel('crossing',regions[i],caption,`<div class="passage">${icon('hill')}<span>正在翻過山嶺</span></div>`)
     let pack:Passage|undefined
     try{
       // Paint the intertitle before parsing or building the next world.
@@ -132,7 +134,8 @@ export class Travel {
         // Arrive just inside the gate used to leave the previous region.
         if(prev===i+1){
           const next=pack?.region.points.next??[11,-35.7]
-          x=next[0];z=next[1]+3.7;yaw=Math.PI
+          // Step past the village gate's dew so the arrival caption survives the first frame.
+          x=next[0];z=next[1]+(i===0?4.21:3.7);yaw=Math.PI
         }
         s.at={x,z,yaw}
       }
@@ -146,6 +149,6 @@ export class Travel {
     this.busy=false
     g.start()
     if(first)g.village.arrive()
-    else if(!resume)g.ui.toast(regions[i]+'　·　'+subtitles[i],3000)
+    else if(!resume)g.ui.toast(regions[i]+'　·　'+caption,3000)
   }
 }

@@ -4,7 +4,7 @@ import { score, type Mood } from '../src/engine/sound/score.ts'
 import type { Color, Shape } from '../src/engine/sound/synth.ts'
 
 const lands = [0, 1, 2, 3, 4, 5, 6]
-const moods: Mood[] = ['explore', 'story', 'battle', 'boss', 'fury', 'title', 'ending', 'home']
+const moods: Mood[] = ['explore', 'story', 'battle', 'boss', 'fury', 'title', 'ending', 'home', 'night']
 
 interface Event {
   at: number
@@ -95,6 +95,16 @@ test('story clears space for dialogue and phase two changes the counterpoint and
       assert.ok(!events.some(e => e.color === 'skin' && e.at % 64 >= 60))
     }
   }
+})
+
+test('the lantern procession passes the call between the two banks, then rests', () => {
+  const night = record(0, 'night')
+  assert.equal(night.eighth, 30 / 64)
+  assert.deepEqual(night, record(6, 'night'))
+  assert.deepEqual(night.events.filter(melody).slice(0, 3).map(midi), [71, 69, 66])
+  assert.ok(night.events.some(e => e.at === 6 && e.color === 'bow' && midi(e) === 59))
+  assert.ok(night.events.some(e => e.at === 68 && e.color === 'bow' && midi(e) === 59))
+  assert.ok(night.events.every(e => e.at < 125 && e.gain <= .065))
 })
 
 test('all loops restart deterministically and stay inside the music pool including queued tails', () => {
