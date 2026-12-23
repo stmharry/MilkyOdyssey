@@ -6,18 +6,17 @@ import { contour } from './contour.ts'
 export const shoulder=.358, shoulderY=1.508, shoulderZ=-.006
 export const upper=.409, lower=.387, legWidth=.247, rest=1.202
 const sine=Math.sin(rest),cosine=Math.cos(rest)
-export const mouthLine=(pink:boolean)=>pink?2.009:2.018
+export const mouthLine=(pink:boolean)=>pink?2.009:2.01
 
 // The fourth coordinate shifts a section towards the toes. In profile the
 // crown leads the shoulders, while the centre of the back sits low and wide.
 type Row = [number,number,number,number]
 const yellow:Row[]=[
-  [.58,.001,.001,-.024],[.626,.22,.24,-.013],[.70,.348,.349,.003],
-  [.817,.451,.461,.009],[1.015,.531,.524,.04],[1.187,.521,.501,.045],
-  [1.37,.469,.443,.044],[1.518,.408,.373,.058],[1.68,.348,.304,.069],
-  [1.785,.294,.254,.125],[1.907,.267,.244,.176],[2.026,.263,.255,.214],
-  [2.12,.24,.232,.234],[2.185,.201,.204,.228],[2.236,.148,.153,.226],
-  [2.267,.085,.091,.221],[2.282,.002,.002,.22],
+  [.58,.001,.001,-.024],[.626,.245,.265,-.013],[.70,.377,.374,.003],
+  [.817,.479,.477,.009],[.988,.551,.541,.032],[1.16,.548,.526,.035],
+  [1.37,.491,.456,.039],[1.518,.436,.383,.05],[1.68,.369,.316,.072],
+  [1.785,.326,.278,.104],[1.907,.288,.254,.16],[2.026,.265,.254,.216],
+  [2.12,.243,.231,.239],[2.185,.21,.204,.235],[2.236,.155,.15,.23],
 ]
 const rose:Row[]=[
   [.583,.001,.001,-.042],[.628,.228,.245,-.032],[.69,.365,.358,-.019],
@@ -49,8 +48,8 @@ export function bodySkin(pink:boolean,compact=false){
   const known=forms.get(key)
   if(known)return known
   const rows=pink?rose:yellow
-  const m=new MeshBuilder(),skin=new T.Color(pink?0xf994b8:0xffcf47)
-  const tips=new T.Color(pink?0x493b41:0x716337)
+  const m=new MeshBuilder(),skin=new T.Color(pink?0xf994b8:0xffcf39)
+  const tips=new T.Color(pink?0x493b41:0x726139)
   const color=skin.clone(),paints=new T.Color()
   let prevY=-3,rx=0,rz=0,cz=0,along=0,sideward=0,arm=0,foot=0
   // Signed distances to the torso and tapered limbs in the bind pose.
@@ -63,9 +62,14 @@ export function bodySkin(pink:boolean,compact=false){
     // Shape a short, broad muzzle under the eyes. Its crest and the
     // lip mark use the same vertical coordinate at both mesh densities.
     const lip=z>.3&&y>1.92&&y<2.095
-      ?(pink?.033:.019)*(1-smooth(.018,.168,ox))*(1-smooth(.002,.072,Math.abs(y-mouthLine(pink)))):0
+      ?(pink?.033:.017)*(1-smooth(.018,.168,ox))*(1-smooth(.002,.072,Math.abs(y-mouthLine(pink)))):0
     const core=(Math.sqrt((x/rx)**2+((z-cz-lip)/rz)**2)-1)*Math.min(rx,rz)
     let distance=y<rows[0][0]||y>rows[rows.length-1][0]?1:core
+    // Keep a signed distance above the crown. A hard cutoff would leave
+    // the top of the head flat at the last sampled height on the coarse grid.
+    if(!pink&&y>2.185){
+      distance=.237*(Math.hypot(x/.26,(y-2.045)/.237,(z-.235)/.253)-1)
+    }
     if(weights){arm=0;foot=0}
     if(y<.967){
       const thigh=.054+.09*smooth(.115,.565,y)+.027*smooth(.299,.643,y)
@@ -90,14 +94,15 @@ export function bodySkin(pink:boolean,compact=false){
     if(y>.55&&y<1.876&&ox>.155){
       const u=(ox-shoulder)*sine+(shoulderY-y)*cosine
       const v=(ox-shoulder)*cosine-(shoulderY-y)*sine
-      const axis=Math.max(-.01,Math.min(upper+lower+.038,u))
-      const radius=(pink?.115:.131)-.015*smooth(.025,.36,u)+
-        (pink?-.006:.005)*smooth(.395,.55,u)-(pink?.033:.049)*smooth(.548,.81,u)
+      const axis=Math.max(-.01,Math.min(upper+lower+(pink?.038:.007),u))
+      const radius=pink
+        ?.115-.015*smooth(.025,.36,u)-.006*smooth(.395,.55,u)-.033*smooth(.548,.81,u)
+        :.142-.009*smooth(.14,.41,u)+.009*smooth(.41,.539,u)-.068*smooth(.554,.827,u)
       const limb=Math.sqrt(v*v+((z-shoulderZ)/1.075)**2+(u-axis)**2)-radius
       const round=.056+.124*(1-smooth(-.05,.284,u))
       if(weights){
         along=u;sideward=v
-        arm=smooth(-round-.051,round+.051,distance-limb)*smooth(-.132,.226,u)
+        arm=smooth(-round-.051,round+.051,distance-limb)*smooth(-.132,pink?.226:.306,u)
       }
       distance=blend(distance,limb,round)
     }
@@ -114,14 +119,15 @@ export function bodySkin(pink:boolean,compact=false){
     if(arm>0){
       reach=arm
       // A bisecting joint maintains the volume of a folded elbow.
-      const hinge=x<0?15:16
-      if(along<upper){b=hinge;v=smooth(.266,upper,along)}
-      else if(along<.546){a=hinge;v=smooth(upper,.546,along)}
-      else {a++;b++;v=smooth(pink?.628:.546,.807,along)}
+      const hinge=x<0?15:16,fore=pink?.546:.535
+      if(along<upper){b=hinge;v=smooth(pink?.266:.255,upper,along)}
+      else if(along<fore){a=hinge;v=smooth(upper,fore,along)}
+      else {a++;b++;v=smooth(pink?.628:fore,.807,along)}
       const inside=1-smooth(-.093,.025,sideward)
-      const cuff=pink?smooth(.706,.86,along):smooth(.65,.855,along)
+      const cuff=pink?smooth(.706,.86,along):smooth(.624,.796,along)
       paints.copy(skin).lerp(tips,cuff).multiplyScalar(1-.174*inside)
       color.lerp(paints,arm)
+      if(!pink)color.multiplyScalar(1-.42*arm*inside*(1-smooth(.06,.28,along)))
     }else if(foot>0){
       a+=3;b+=3;reach=foot
       v=1-smooth(.287,.557,y)
@@ -156,16 +162,16 @@ export function bodySkin(pink:boolean,compact=false){
     grips.push(fingers)
     for(let j=0;j<5;j++){
       const thumb=j===4
-      const end=[.952,.979,.991,.99,.913][j]
-      const spread=[-.071,-.03,.013,.055,.116][j]
+      const end=(pink?[.952,.979,.991,.99,.913]:[.947,.971,.983,.997,.881])[j]
+      const spread=[-.071,-.03,.013,.055,pink?.116:.119][j]
       const base=thumb?.039:(j-1.7)*.027
       const width=[.023,.025,.026,.026,.032][j]
       m.rings(compact?6:9,sides,(v,_,a)=>{
         const t=.5+.5*Math.cos(v*Math.PI)
         const radius=width*Math.min(1,(thumb?1.68:1.38)*Math.sin(v*Math.PI))*(1.16-.21*t)
         const run=mix(thumb?.824:.851,end,t)
-        const curl=(pink?.052:.028)*t*t
-        const x=thumb?.012+.013*t:.012-curl
+        const curl=(pink?.052:.03-.004*j)*t*t
+        const x=thumb?.012+(pink?.013:.024)*t:.012-curl
         const z=mix(base,spread,t*(2-t))
         // Roll each tip around its last joint. As the grip closes the
         // thumb crosses the index finger and holds it against the palm.

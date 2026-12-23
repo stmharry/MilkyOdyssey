@@ -47,17 +47,17 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
         vec3 p=restPoint;
         // Paint the bib on the undeformed surface so its edge remains
         // smooth when the spine bends and follows the soft abdomen.
-        float dy=(p.y-${pink?'1.338':'1.3'})/${pink?'.347':'.363'};
-        vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.517':'.483'},dy);
+        float dy=(p.y-${pink?'1.338':'1.266'})/${pink?'.347':'.339'};
+        vec2 ellipse=vec2(p.x*(1.+.215*dy)/${pink?'.517':'.472'},dy);
         float flank=max(0.,.38-p.z);
         float edge=dot(ellipse,ellipse)+5.33*flank*flank;
         float paper=(1.-smoothstep(.91,1.04,edge))*smoothstep(.12,.245,p.z);
         vec3 cream=${pink?'vec3(1.,.852,.803)':'vec3(1.,.823,.516)'};
         diffuseColor.rgb=mix(diffuseColor.rgb,cream,paper);
-        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(${pink?'.117,2.111,.394':'.147,2.12,.403'});
+        vec3 eye=vec3(abs(p.x),p.y,p.z)-vec3(${pink?'.117,2.111,.394':'.155,2.131,.409'});
         float socket=1.-smoothstep(.049,.092,length(eye));
         float chin=smoothstep(.15,.325,p.z)*(1.-smoothstep(.015,.144,abs(p.y-1.946)));
-        diffuseColor.rgb*=1.-.22*socket-.196*chin;
+        diffuseColor.rgb*=1.-.22*socket-${pink?'.196':'vec3(.115,.284,.342)'}*chin;
       `)
       // Read the primary light after Three has applied its depth test.
       // A bent wrist should not glow through the shadow of the torso.
@@ -89,7 +89,7 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
           lightWrap=min(source*.318,vec3(1.14))*transmit*(.143+.395*behind);
         #endif
         outgoingLight*=mix(${pink?'vec3(.832,.735,.771)':'vec3(.805,.676,.568)'},vec3(1.043,1.044,1.03),sky);
-        outgoingLight+=diffuseColor.rgb*(.113+.21*sky*sky)*glaze;
+        outgoingLight+=diffuseColor.rgb*(${pink?'.113':'.218'}+.21*sky*sky)*glaze;
         outgoingLight+=edgeLight*((.022+.045*sky)*glaze+lightWrap*(.54+.46*glaze));
         float shade=occlusion(contact[0]+vViewPosition,normal,.177)
           +occlusion(contact[1]+vViewPosition,normal,.153)
@@ -124,7 +124,7 @@ const skinShader = (pink:boolean, contacts:T.Vector3[],gape:{value:number}) => {
 // hemisphere, so the black disc curls around the rim in profile and blinks
 // with it. No white sclera and no separate highlight or floating iris.
 function cornea(pink:boolean,pupil:T.Vector2) {
-  const mat=new T.MeshStandardMaterial({color:pink?0x8bdbab:0x8bce69,roughness:.58})
+  const mat=new T.MeshStandardMaterial({color:pink?0x8bdbab:0x8dda79,roughness:.58})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.gaze={value:pupil}
     shader.vertexShader='varying vec3 cornea;\n'+shader.vertexShader
@@ -135,7 +135,7 @@ function cornea(pink:boolean,pupil:T.Vector2) {
         vec3 axis=vec3(gaze,sqrt(max(0.,1.-dot(gaze,gaze))));
         float d=dot(axis,normalize(cornea));
         float aa=clamp(.498*fwidth(d),.004,.21);
-        float pupil=smoothstep(${pink?'.899':'.846'}-aa,${pink?'.899':'.846'}+aa,d);
+        float pupil=smoothstep(${pink?'.899':'.855'}-aa,${pink?'.899':'.855'}+aa,d);
         diffuseColor.rgb*=.79+.21*smoothstep(.02,.78,cornea.z);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0011,.0022,.0018),pupil);
       `)
@@ -194,13 +194,13 @@ export class Hero {
     for(const side of [-1,1]){
       const eye=new T.Group()
       this.head.add(eye);this.eyes.push(eye)
-      eye.position.set(side*(pink?.117:.147),pink?.386:.395,pink?.289:.298)
-      eye.rotation.y=side*(pink?.609:.372)
+      eye.position.set(side*(pink?.117:.155),pink?.386:.406,pink?.289:.304)
+      eye.rotation.y=side*(pink?.609:.491)
       const pupil=new T.Vector2()
       this.pupils.push(pupil)
       const dome=new T.Mesh(new T.SphereGeometry(1,28,14),cornea(pink,pupil))
       if(pink)dome.scale.set(.056,.059,.036)
-      else dome.scale.set(.068,.069,.037)
+      else dome.scale.set(.069,.071,.048)
       eye.add(dome)
       const arm = bone('shoulder.'+side,this.spine,side*shoulders,armHeight-1.205,armDepth)
       const fore = bone('elbow.'+side,arm,0,-a,0)
@@ -267,11 +267,12 @@ export class Hero {
   private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number, hold:number,crouch:number) {
     const {arm,fore,hand,side} = this.limbs[index]
     const len = Math.max(.001,target.length())
-    // Only the forearm extends. The upper arm keeps its shoulder volume
-    // intact even when the striking hand reaches beyond its natural arc.
-    const length=a-(this.pink?.021:.029)*this.proud
+    // The folded arms reach around the belly. For strikes, extend only
+    // the forearm so the shoulder keeps its resting volume.
+    const length=a-(this.pink?.021:.029)*this.proud+(this.pink?0:(side===1?.051:.082)*this.think)
     fore.position.y=this.bones[15+index].position.y=-length
-    const span=Math.max(b+(side===1?.24:.021)*this.think+.008*this.proud, len-length+.001)
+    const reach=this.pink?(side===1?.24:.021):(side===1?.4:.184)
+    const span=Math.max(b+reach*this.think+.008*this.proud, len-length+.001)
     const direction=target.clone().divideScalar(len)
     const center=(length*length-span*span+len*len)/(2*len)
     const elbow = pole.addScaledVector(direction,-pole.dot(direction)).normalize()
@@ -299,14 +300,22 @@ export class Hero {
       q.premultiply(toLocal)
       hand.quaternion.slerp(q,amount)
     }
-    direct(V(-side,-.19,.401),hold)
+    direct(V(-side,-.107,.332),hold)
     if(side===1)direct(V(-.291,.498,1),crouch)
-    direct(side===-1?V(.739,.449,-.163):V(-.881,.161,-.389),this.think)
+    if(this.pink)direct(side===-1?V(.739,.449,-.163):V(-.881,.161,-.389),this.think)
+    else direct(side===-1?V(.817,.316,-.208):V(-.881,.161,-.501),this.think)
     direct(this.pink?V(-side*.235,-1.12,-1):V(side*.446,-.485,-1.),this.proud,true)
+    if(!this.pink&&this.think>.001){
+      // Share pronation with the forearm without moving the palm target.
+      const twist=new T.Quaternion().slerp(
+        new T.Quaternion(0,hand.quaternion.y,0,hand.quaternion.w).normalize(),.68*this.think)
+      fore.quaternion.multiply(twist)
+      hand.quaternion.premultiply(twist.invert())
+    }
     // Fold each striking hand early so its silhouette reads before impact.
     hand.scale.set(1.045+fist*.89,1.04+fist*.49,1.04+fist*.78)
     this.mesh.morphTargetInfluences![index]=clamp(Math.max(1.65*fist,
-      this.run*.33,this.proud*(this.pink?.94:.81),this.think*(side===1?.49:.238)))
+      this.run*.33,this.proud*(this.pink?.94:.81),this.think*(side===1?.49:this.pink?.238:.161)))
   }
 
   animate(dt:number, pose:Pose) {
@@ -333,6 +342,13 @@ export class Hero {
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
     this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.117*this.glance+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
       +.184*this.think+Math.sin(t*1.18)*.025-(this.pink?.042*this.proud:0))
+    if(!this.pink){
+      // Let the hand arrive first. The head settles into it, then holds.
+      const dip=4*this.think*(1-this.think)
+      this.head.rotation.x+=.036*(1-this.think)+.065*dip
+      this.head.rotation.z-=.122*dip
+      this.head.rotation.y-=.045*this.think*Math.sin(t*.82)
+    }
     if(crouch){
       this.hip.rotation.x+=.177*crouch
       this.spine.rotation.x+=.113*crouch
@@ -349,12 +365,15 @@ export class Hero {
     this.model.position.y = 1.07*(1-Math.cos(roll*TAU))*this.model.scale.y+.07*dodge
     const blink = (t+this.blinkSeed)%4.22
     const closed=Math.max(0,1-Math.abs(blink-1.78)/.095)
-    const gaze=.166*Math.sin(t*1.6)+clamp(pose.look??0,-.6,.6)*.395-.129*this.think
+    const wander=Math.sin(t*1.6)
+    const gaze=this.pink
+      ?.166*wander+clamp(pose.look??0,-.6,.6)*.395-.129*this.think
+      :mix(.035*wander,.081,this.think)+clamp(pose.look??0,-.6,.6)*.395
     for(let k=0;k<2;k++) {
-      const {side,thigh,calf,foot} = this.limbs[k]
+      const {side,arm,thigh,calf,foot} = this.limbs[k]
       this.eyes[k].scale.y=(.98-.22*stunned)*(1-.94*closed)
-      this.pupils[k].set(side*(this.pink?-.34:.116)+gaze*(this.pink?1-.69*this.proud:1),
-        -.047+.083*this.think-(this.pink?.521:.369)*this.proud-.258*this.glance)
+      this.pupils[k].set(side*(this.pink?-.34:.022)+gaze*(this.pink?1-.69*this.proud:1),
+        -.047+(this.pink?.083:.003)*this.think-(this.pink?.521:.369)*this.proud-.258*this.glance)
         .clampLength(0,.74)
       calf.position.y=foot.position.y=-leg
       foot.rotation.z=0
@@ -368,8 +387,8 @@ export class Hero {
       foot.rotation.y=side*(.397-.301*run)
       const strike = side*punch>0 ? Math.abs(punch) : 0
       const target=V(side*(.175+.058*run),-.766+.009*breath+run*(.23+.251*Math.abs(walk)),.112+run*(.111-.514*walk))
-      const hold=this.pink?0:clamp(1-crouch-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.think-this.proud-stunned)
-      target.lerp(V(-side*.11,-.295+.006*breath,.509),hold)
+      const hold=this.pink?0:clamp(1-crouch-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.proud-stunned)
+      target.lerp(V(-side*.079,-.28+.006*breath,.553),hold)
       if(this.pink)target.lerp(V(side*.147,-.132+.13*walk,.417-.226*walk),run*.747)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
       if(stance==='glide') target.set(side*1.025,.05,.1)
@@ -380,7 +399,19 @@ export class Hero {
         calf.rotation.x=.73-.23*reach
         foot.rotation.x=.18
       }
-      target.lerp(side===-1?V(.272,.303,.508):V(-.573,-.218,.543),this.think)
+      if(this.pink)target.lerp(side===-1?V(.272,.303,.508):V(-.573,-.218,.543),this.think)
+      else if(this.think>.001){
+        if(side===-1){
+          // Follow the moving chin as the head tips down and the mouth opens.
+          const chin=V(0,mouthLine(false)-1.725,.376).applyQuaternion(this.head.quaternion)
+            .add(this.head.position).sub(arm.position)
+          target.lerp(chin.add(V(-.049,-.173-.043*(pose.mouth??0),-.002)),this.think)
+        }else{
+          // Travel around the belly to cup the opposite elbow.
+          target.lerp(V(-.617,-.384,.608),this.think)
+          target.z+=.255*this.think*(1-this.think)
+        }
+      }
       // Keep the pink wrist outside the hip. The curled fingers turn
       // back and in to make contact while the elbow stays clear.
       target.lerp(this.pink?V(.244*side,-.454,-.056):V(.226*side,-.451,-.027),this.proud)
@@ -390,9 +421,10 @@ export class Hero {
       target.lerp(V(side*-.32,.031,1.65+strike*.75),strike)
       target.lerp(V(side*.69,.085,.69),Math.abs(swing))
       const pole=V(side*(.62+.12*run),-.54,-.42+.68*strike)
-      pole.lerp(V(side*.183,-.232,.312),hold)
+      pole.lerp(this.pink?V(side*.183,-.232,.312):V(side*.118,-.3,.37),hold)
       pole.lerp(this.pink?V(side,-.42,-.172):V(side,-.425,-.206),this.proud)
-      pole.lerp(side===-1?V(-.595,-1,.831):V(.751,-.821,1.222),this.think)
+      if(this.pink)pole.lerp(side===-1?V(-.595,-1,.831):V(.751,-.821,1.222),this.think)
+      else pole.lerp(side===-1?V(-.024,-.184,.432):V(.156,-.313,.385),this.think)
       if(crouch){
         // Heel down. Fold the thigh and shin around the knee before
         // leaning in to offer a hand, with the other resting on one knee.
@@ -405,7 +437,7 @@ export class Hero {
       }
       this.reach(k,target,pole,Math.max(strike,charge,slam),hold,crouch)
     }
-    this.gape.value=.0054+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
+    this.gape.value=(this.pink?.0054:.0043)+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
     // Contacts alternate with a short flight at speed. The motor owns
     // takeoff, gravity and landing, so never pin an airborne skeleton.
     if(roll>0&&roll<1)this.settle(.063*dodge)
