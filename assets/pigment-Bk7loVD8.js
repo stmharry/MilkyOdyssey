@@ -1,4 +1,4 @@
-import{B as e,M as t,P as n,V as r,X as i,Y as a,at as o,h as s}from"./three-DZgq7AGU.js";import{m as c,o as l}from"./mesh-CxlqibTi.js";var u=`
+import{F as e,H as t,N as n,V as r,X as i,Z as a,h as o,ot as s}from"./three-CoiVzlic.js";import{m as c,o as l}from"./mesh-xCA-Y0Rm.js";var u=`
   windowUV=paper.xy;
   windowInk=paper.z;
   roomSlope=vec2(0.);
@@ -46,7 +46,7 @@ import{B as e,M as t,P as n,V as r,X as i,Y as a,at as o,h as s}from"./three-DZg
     diffuseColor.rgb=mix(vec3(.065,.099,.102),vec3(.212,.135,.061),lit)*(.67+.33*shade);
     smallRelief=chalk*.00055;
   }
-`,p={loam:new URL(`/MilkyOdyssey/assets/grass_path_3_diff_1k-B8ds0KqN.jpg`,``+import.meta.url).href,grass:new URL(`/MilkyOdyssey/assets/leafy_grass_diff_1k-vig3bC4b.jpg`,``+import.meta.url).href,slate:new URL(`/MilkyOdyssey/assets/rock_face_03_diff_1k-Clx6WbHJ.jpg`,``+import.meta.url).href,bark:new URL(`/MilkyOdyssey/assets/sakura_bark_diff_1k-DVR2ktcH.jpg`,``+import.meta.url).href,wood:new URL(`/MilkyOdyssey/assets/wood_table_001_diff_1k-CPC0paOh.jpg`,``+import.meta.url).href},m={loam:.406,grass:.518,slate:.431,bark:.425,wood:.135},h={},g;function _(e){let t=new o;return g??=Promise.all(Object.keys(p).map(async n=>{let r;try{r=await t.loadAsync(p[n]),r.anisotropy=n===`loam`||n===`wood`?4:2}catch{let e=Math.round(m[n]*255);r=new s(Uint8Array.of(e,e,e,255),1,1)}r.wrapS=r.wrapT=i,r.needsUpdate=!0,h[n]=r,e?.()})).then(()=>void 0)}var v=1024,y=112,b=class{data=new Uint8Array(v*v).fill(255);map=new s(this.data,v,v,a);constructor(){this.map.magFilter=t,this.map.minFilter=n,this.map.generateMipmaps=!0,this.map.needsUpdate=!0}stamp(e,t,n,r,i,a,o,s=!1){if(n<.065)return;let u=y/v,d=Math.sqrt(n*n+r*r)*.5+a,f=l(Math.floor((e-d)/u+v*.5),0,1023),p=l(Math.ceil((e+d)/u+v*.5),0,1023),m=l(Math.floor((t-d)/u+v*.5),0,1023),h=l(Math.ceil((t+d)/u+v*.5),0,1023),g=Math.cos(i),_=Math.sin(i);for(let i=m;i<=h;i++)for(let l=f;l<=p;l++){let d=(l+.5-v*.5)*u-e,f=(i+.5-v*.5)*u-t,p=d*g-f*_,m=d*_+f*g,h=Math.abs(p)-n*.5,y=Math.abs(m)-r*.5,b=s?(Math.sqrt((2*p/n)**2+(2*m/r)**2)-1)*Math.min(n,r)*.5:Math.sqrt(Math.max(0,h)**2+Math.max(0,y)**2)+Math.min(0,Math.max(h,y));if(b>=a)continue;let x=l+i*v,S=1-o*(1-c(-a*.33,a,b));this.data[x]=Math.max(39,Math.round(this.data[x]*S))}}wall(e){if(e.width>7||e.depth>7||e.height<.8)return;let t=Math.min(e.width,e.depth)>1.85,n=!e.round&&e.width>=5.4&&e.depth>=4.5,r=n?4.42:e.width,i=n?3.576:e.depth;this.stamp(e.x,e.z,r,i,e.yaw??0,n?.594:t?1.14:.63,t?.73:.65,e.round),this.stamp(e.x,e.z,r*1.23,i*1.23,e.yaw??0,t?2.23:1.26,n?.223:.275,!0)}},x=`
+`,p={loam:new URL(`/MilkyOdyssey/assets/grass_path_3_diff_1k-B8ds0KqN.jpg`,``+import.meta.url).href,grass:new URL(`/MilkyOdyssey/assets/leafy_grass_diff_1k-vig3bC4b.jpg`,``+import.meta.url).href,slate:new URL(`/MilkyOdyssey/assets/rock_face_03_diff_1k-Clx6WbHJ.jpg`,``+import.meta.url).href,bark:new URL(`/MilkyOdyssey/assets/sakura_bark_diff_1k-DVR2ktcH.jpg`,``+import.meta.url).href,wood:new URL(`/MilkyOdyssey/assets/wood_table_001_diff_1k-CPC0paOh.jpg`,``+import.meta.url).href},m={loam:.406,grass:.518,slate:.431,bark:.425,wood:.135},h={},g;function _(e){let t=new s;return g??=Promise.all(Object.keys(p).map(async n=>{let r;try{r=await t.loadAsync(p[n]),r.anisotropy=n===`loam`||n===`wood`?4:2}catch{let e=Math.round(m[n]*255);r=new o(Uint8Array.of(e,e,e,255),1,1)}r.wrapS=r.wrapT=a,r.needsUpdate=!0,h[n]=r,e?.()})).then(()=>void 0)}var v=1024,y=112,b=class{data=new Uint8Array(v*v).fill(255);map=new o(this.data,v,v,i);constructor(){this.map.magFilter=n,this.map.minFilter=e,this.map.generateMipmaps=!0,this.map.needsUpdate=!0}stamp(e,t,n,r,i,a,o,s=!1){if(n<.065)return;let u=y/v,d=Math.sqrt(n*n+r*r)*.5+a,f=l(Math.floor((e-d)/u+v*.5),0,1023),p=l(Math.ceil((e+d)/u+v*.5),0,1023),m=l(Math.floor((t-d)/u+v*.5),0,1023),h=l(Math.ceil((t+d)/u+v*.5),0,1023),g=Math.cos(i),_=Math.sin(i);for(let i=m;i<=h;i++)for(let l=f;l<=p;l++){let d=(l+.5-v*.5)*u-e,f=(i+.5-v*.5)*u-t,p=d*g-f*_,m=d*_+f*g,h=Math.abs(p)-n*.5,y=Math.abs(m)-r*.5,b=s?(Math.sqrt((2*p/n)**2+(2*m/r)**2)-1)*Math.min(n,r)*.5:Math.sqrt(Math.max(0,h)**2+Math.max(0,y)**2)+Math.min(0,Math.max(h,y));if(b>=a)continue;let x=l+i*v,S=1-o*(1-c(-a*.33,a,b));this.data[x]=Math.max(39,Math.round(this.data[x]*S))}}wall(e){if(e.width>7||e.depth>7||e.height<.8)return;let t=Math.min(e.width,e.depth)>1.85,n=!e.round&&e.width>=5.4&&e.depth>=4.5,r=n?4.42:e.width,i=n?3.576:e.depth;this.stamp(e.x,e.z,r,i,e.yaw??0,n?.594:t?1.14:.63,t?.73:.65,e.round),this.stamp(e.x,e.z,r*1.23,i*1.23,e.yaw??0,t?2.23:1.26,n?.223:.275,!0)}},x=`
   float tone(vec3 col) {return dot(col,vec3(.30,.58,.12));}
   vec3 emboss(vec3 n, vec3 pos, float h) {
     vec3 sx=dFdx(pos),sy=dFdy(pos);
@@ -97,13 +97,13 @@ varying vec3 localP;varying vec3 localN;
     roughnessFactor=.94;
     smallRelief=fibre*.00073;
   }
-`;function w(e=`plain`,t=!1){let n=new r({vertexColors:!0,roughness:.85,side:2});return n.onBeforeCompile=n=>{if(S(n),e===`paper`&&(n.vertexShader=`attribute vec4 paper;
-`+d+n.vertexShader.replace(`#include <project_vertex>`,`#include <project_vertex>
-`+u),n.fragmentShader=d+n.fragmentShader),t){let e=`varying vec2 vLantern;
-`;n.vertexShader=`attribute vec2 lantern;
-`+e+n.vertexShader.replace(`#include <begin_vertex>`,`#include <begin_vertex>
- vLantern=lantern;`),n.fragmentShader=e+n.fragmentShader}n.uniforms.timber={value:h.wood},n.uniforms.slate={value:h.slate},n.fragmentShader=`uniform sampler2D timber,slate;
-`+n.fragmentShader.replace(`#include <color_fragment>`,`
+`;function w(e=`plain`,n=!1){let r=new t({vertexColors:!0,roughness:.85,side:2});return r.onBeforeCompile=t=>{if(S(t),e===`paper`&&(t.vertexShader=`attribute vec4 paper;
+`+d+t.vertexShader.replace(`#include <project_vertex>`,`#include <project_vertex>
+`+u),t.fragmentShader=d+t.fragmentShader),n){let e=`varying vec2 vLantern;
+`;t.vertexShader=`attribute vec2 lantern;
+`+e+t.vertexShader.replace(`#include <begin_vertex>`,`#include <begin_vertex>
+ vLantern=lantern;`),t.fragmentShader=e+t.fragmentShader}t.uniforms.timber={value:h.wood},t.uniforms.slate={value:h.slate},t.fragmentShader=`uniform sampler2D timber,slate;
+`+t.fragmentShader.replace(`#include <color_fragment>`,`
         #include <color_fragment>
         vec3 c=diffuseColor.rgb;
         vec3 axis=abs(localN);
@@ -137,7 +137,7 @@ varying vec3 localP;varying vec3 localN;
         `:`vec3 paperLight=vec3(0.);`}
       `).replace(`#include <normal_fragment_maps>`,`
         #include <normal_fragment_maps>
-        ${t?C:``}
+        ${n?C:``}
         normal=emboss(normal,-vViewPosition,smallRelief);
       `).replace(`#include <roughnessmap_fragment>`,`
         #include <roughnessmap_fragment>
@@ -145,23 +145,23 @@ varying vec3 localP;varying vec3 localN;
       `).replace(`#include <emissivemap_fragment>`,`
         #include <emissivemap_fragment>
         totalEmissiveRadiance+=vec3(.45,.23,.061)*lamp+paperLight;
-      `)},n.customProgramCacheKey=()=>`village-grain-`+e+(t?`-lantern`:``),n}function T(t){let n=new e({vertexColors:!0}),r=t===`bark`;return n.onBeforeCompile=e=>{S(e),e.uniforms.atlas={value:h[r?`bark`:`slate`]},e.fragmentShader=`uniform sampler2D atlas;
-`+e.fragmentShader.replace(`#include <color_fragment>`,`
+      `)},r.customProgramCacheKey=()=>`village-grain-`+e+(n?`-lantern`:``),r}function T(e){let t=new r({vertexColors:!0}),n=e===`bark`;return t.onBeforeCompile=t=>{S(t),t.uniforms.atlas={value:h[n?`bark`:`slate`]},t.fragmentShader=`uniform sampler2D atlas;
+`+t.fragmentShader.replace(`#include <color_fragment>`,`
         #include <color_fragment>
         vec3 weights=abs(normalize(localN));
         weights*=weights;weights/=max(.0001,weights.x+weights.y+weights.z);
-        vec3 texturePos=localP*${r?`vec3(.58,.38,.58)`:`vec3(.254,.297,.264)`};
+        vec3 texturePos=localP*${n?`vec3(.58,.38,.58)`:`vec3(.254,.297,.264)`};
         float surface=dot(vec3(
           tone(texture2D(atlas,texturePos.zy).rgb),
           tone(texture2D(atlas,texturePos.xz).rgb),
           tone(texture2D(atlas,texturePos.xy).rgb)
-        ),weights)-${r?`.425`:`.431`};
-        float pigment=clamp(1.+surface*${r?`4.21`:`3.24`},.46,1.66);
+        ),weights)-${n?`.425`:`.431`};
+        float pigment=clamp(1.+surface*${n?`4.21`:`3.24`},.46,1.66);
         vec3 rockTint=diffuseColor.rgb;
         diffuseColor.rgb*=pigment;
-        ${r?``:`float moss=smoothstep(.684,.989,localN.y-surface*1.12);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.169,.246,.046)*pigment,${t===`paving`?`.126`:`.607`}*moss*smoothstep(.04,.117,rockTint.b));`}
+        ${n?``:`float moss=smoothstep(.684,.989,localN.y-surface*1.12);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.169,.246,.046)*pigment,${e===`paving`?`.126`:`.607`}*moss*smoothstep(.04,.117,rockTint.b));`}
       `).replace(`#include <normal_fragment_maps>`,`
         #include <normal_fragment_maps>
-        normal=emboss(normal,-vViewPosition,surface*${r?`.053`:`.087`});
-      `)},n.customProgramCacheKey=()=>`natural-`+t,n}export{x as a,h as i,_ as n,w as o,T as r,b as t};
+        normal=emboss(normal,-vViewPosition,surface*${n?`.053`:`.087`});
+      `)},t.customProgramCacheKey=()=>`natural-`+e,t}export{x as a,h as i,_ as n,w as o,T as r,b as t};
