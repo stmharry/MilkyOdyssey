@@ -23,79 +23,113 @@ function paintLeafAtlas(evergreen:boolean){
     g.fillStyle=ink(val,tip,r(.18,.93))
     g.fill()
   }
-  function spray(x:number,y:number,a:number,len:number,t:number){
-    const tx=x+cos(a)*len,ty=y+sin(a)*len
-    line(x,y,tx,ty,1.77,.35)
-    const count=Math.round(len/r(4.6,6.7))
-    const spin=r(-1,1)
-    for(let j=0;j<count;j++){
-      const k=(j+.5)/count
-      for(const sign of [-1,1]){
-        const u=x+(tx-x)*k+cos(a+1.57)*r(-2.8,2.8)
-        const v=y+(ty-y)*k+sin(a+1.57)*r(-2.8,2.8)
-        const bearing=a+sign*(.73-.28*k+r(-.3,.46))+spin*.22
-        leaf(u,v,bearing,r(9,24),r(4.3,14),.31+t*.14+.31*k+r(-.095,.19),k)
-      }
+  // Group the strokes by shoot. A shared plane of light survives downsampling
+  // even when the little crease along each folded blade has disappeared.
+  function shoot(x:number,y:number,a:number,len:number,t:number,flowers:boolean){
+    const dx=cos(a),dy=sin(a),u=x+dx*len,v=y+dy*len
+    line(x,y,u,v,2.6,.34+t*.1)
+    const count=Math.ceil(len/4.8)
+    const face=r(.24,.81),value=.36+.13*t+r(-.076,.097)
+    const tilt=r(-.27,.27)
+    for(let j=0;j<=count;j++){
+      const k=j/count,sign=j%2?1:-1
+      const b=a+sign*(1.17-.56*k+r(-.23,.24))+tilt
+      const l=r(15,31)*(1.18-.26*k),w=r(.35,.66)*l
+      const light=value+.245*k+r(-.08,.082)
+      const sx=x+dx*len*k,sy=y+dy*len*k
+      const vx=cos(b),vy=sin(b)
+      const ex=sx+l*vx,ey=sy+l*vy
+      const cx=sx+l*.45*vx,cy=sy+l*.45*vy
+      g.beginPath()
+      g.moveTo(sx,sy)
+      g.quadraticCurveTo(cx-w*vy,cy+w*vx,ex,ey)
+      g.quadraticCurveTo(cx+w*vy*.91,cy-w*vx*.91,sx,sy)
+      g.fillStyle=ink(light,k,face)
+      g.fill()
+      g.beginPath()
+      g.moveTo(sx,sy)
+      g.quadraticCurveTo(cx-w*vy,cy+w*vx,ex,ey)
+      g.quadraticCurveTo(cx-w*vy*.19,cy+w*vx*.19,sx,sy)
+      g.fillStyle=ink(light+.092,k,face+.11)
+      g.fill()
     }
+    if(!flowers||r()<.28)return
+    // Five rounded petals and a darker eye at the end of a plum twig.
+    const radius=r(10,17),phase=r(0,TAU)
+    for(let j=0;j<5;j++){
+      const b=phase+TAU*j/5
+      const dx=cos(b)*radius,dy=sin(b)*radius
+      g.beginPath()
+      g.moveTo(u,v)
+      g.bezierCurveTo(u+dx-dy*.92,v+dy+dx*.92,u+dx*1.42+dy*.62,v+dy*1.42-dx*.62,u,v)
+      g.fillStyle=ink(value+r(.2,.41),r(.62,1),face+.12)
+      g.fill()
+    }
+    leaf(u-3,v,0,7,7,.43,.3)
   }
-  function branch(a:number,start:number,w:number,mode:number) {
-    const x0=255+cos(a)*start,y0=270+sin(a)*start
-    const len=r(83,175),bend=r(-.5,.5)
-    let x=x0,y=y0
+  function bough(a:number,len:number,flowers:boolean){
+    const bend=r(-.52,.52)
+    let x=256,y=264
     for(let j=1;j<=6;j++){
       const t=j/6,angle=a+bend*t
-      const u=x0+cos(angle)*len*t,v=y0+sin(angle)*len*t
-      line(x,y,u,v,w*(1.2-t),.3+t*.12)
-      if(j>1)for(const sign of [-1,1]) {
-        const lean=sign*(.96-t*.39+r(-.3,.31))
-        const d=(j===6?32:r(43,81))*(1.03-.33*t)
-        spray(u,v,angle+lean,d,t)
+      const u=256+cos(angle)*len*t,v=264+sin(angle)*len*t
+      line(x,y,u,v,6.4-4*t,.3+t*.12)
+      if(j>1)for(const sign of [-1,1]){
+        const lean=sign*(1.17-t*.39+r(-.26,.26))
+        const d=j===6?r(23,36):r(38,65)*(1.08-.24*t)
+        shoot(u,v,angle+lean,d,t,flowers)
       }
-      if(j===4&&mode%2===0)spray(u,v,angle+.39,85,.94)
       x=u;y=v
     }
   }
 
   function pine(){
-    // Open fans break the contour of each cedar. The apex carries the newest shoots.
-    const turn=r(-23,23),axis=(y:number)=>252+turn*Math.sin(y*.0057)
+    // A leaning leader with staggered shelves. Short foreshortened boughs
+    // cross the stem, breaking the straight dark stripe on intersecting cards.
+    const turn=r(-16,16),axis=(y:number)=>256+turn*sin(y*.0061)
     for(let j=0;j<15;j++){
       const y=503-j*32
-      line(axis(y),y,axis(y-32),y-32,2.4+12*y/500,.255)
+      line(axis(y),y,axis(y-32),y-32,2.7+10*y/500,.295)
     }
-    const taper=r(.78,1.085)
-    for(let j=0;j<24;j++){
-      const t=1-j/24
-      const base=11+398*t
-      for(const sign of [-1,1]){
+    const taper=r(.77,1.07)
+    for(let j=0;j<18;j++){
+      const t=1-j/18
+      const base=29+360*t
+      for(let side=0;side<3;side++){
+        const front=side===2
+        const sign=front?(j%2?1:-1):side*2-1
         const h=base+r(-10,10)
-        const x=axis(h)
-        const len=(15+204*pow(t,taper))*r(.48,1.12)
-        const droop=r(.19,.39)
-        const d=(k:number)=>len*(Math.sin(k*1.52)*droop-.094*k*k)
+        const x=axis(h)-(front?sign*6:0)
+        const len=(16+205*pow(t,taper))*(front?r(.16,.48):r(.58,1.02))
+        const droop=front?r(.61,.81):r(.2,.46)
+        const lift=r(.12,.28)
         let u=x,v=h
-        const count=2+Math.round(len/9)
-        const shade=r(.35,.65)+.16*(1-t)
+        const count=2+Math.round(len/8)
+        const shade=r(.38,.63)+.125*(1-t)
         for(let k=1;k<=count;k++){
-          const s=k/count,px=x+sign*len*s,py=h+d(s)
-          line(u,v,px,py,1.19+(1-s)*3.22,.24)
+          const s=k/count,px=x+sign*len*s,py=h+len*(sin(s*1.57)*droop-lift*s*s)
+          line(u,v,px,py,1.64+(1-s)*3.31,.28)
+          const fan=r(-.82,-.18)-s*.28
           for(let i=0;i<3;i++){
-            const a=r(-1.13,.65)+droop-.29*s
-            const l=r(11,48)*(1-.47*s)*(.58+.51*t)
-            const val=shade+r(-.18,.116)+Math.max(0,-a)*.18+s*.21
+            const a=fan+i*.55+r(-.26,.25)
+            const l=r(17,47)*(1-.49*s)*(.57+.55*t)
+            const val=shade+r(-.1,.084)-a*.112+s*.18
             const dx=sign*l*cos(a),dy=l*sin(a)
-            line(px,py,px+dx,py+dy,1.51,val)
+            line(px,py,px+dx,py+dy,2.14,val)
             for(let n=0;n<7;n++){
               const amount=(n+.85)/7
-              const angle=(sign>0?a:Math.PI-a)+(n%2?1:-1)*r(.26,1.17)
-              leaf(px+dx*amount,py+dy*amount,angle,r(4.1,14),r(2.4,6.1),val+r(-.094,.081),s)
+              const angle=(sign>0?a:Math.PI-a)+(n%2?1:-1)*r(.29,1.14)
+              leaf(px+dx*amount,py+dy*amount,angle,r(5,15),r(3.4,7.9),val+r(-.083,.073),s)
             }
           }
           u=px;v=py
         }
       }
     }
-    for(let j=0;j<32;j++)leaf(axis(23),r(26,61),r(-2.26,-.63),r(8,19),r(2,5),r(.54,.96),.74)
+    for(let j=0;j<32;j++){
+      const y=r(27,59)
+      leaf(axis(y),y,r(-2.26,-.63),r(9,19),r(3,6),r(.54,.96),.74)
+    }
   }
   for(let j=0;j<4;j++){
     g.save()
@@ -103,14 +137,31 @@ function paintLeafAtlas(evergreen:boolean){
     g.beginPath();g.rect(4,4,side-8,side-8);g.clip()
     if(evergreen)pine()
     else {
-      for(let i=0;i<17;i++)branch(i*2.399+.4*j,r(4,24),r(2.3,5),i)
-      for(let k=0;k<21;k++)spray(r(182,324),r(206,331),r(0,TAU),r(44,84),r())
+      for(let i=0;i<13;i++)bough(i*2.399+.46*j,r(102,180),j<2)
+      for(let k=0;k<24;k++)shoot(r(190,319),r(201,324),r(0,TAU),r(42,78),r(),j<2)
     }
     g.restore()
   }
   const tex=new T.CanvasTexture(image)
   tex.colorSpace=T.NoColorSpace
+  // Let empty texels contribute only to coverage in the mip chain.
+  tex.premultiplyAlpha=true
   return tex
+}
+
+// Phase belongs to the bough, flutter to the individual tips. Use the same
+// deformation in the light's view, independently of the camera dissolve.
+function bend(shader:Parameters<T.Material['onBeforeCompile']>[0],clock:{value:number}){
+  shader.uniforms.clock=clock
+  shader.vertexShader=`
+    uniform float clock;
+    attribute vec2 sway;
+  `+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float wave=sin(sway.x+clock*1.24);
+    float flutter=cos(dot(position,vec3(2.13,.97,1.26))+clock*3.47)*(.24+.13*wave);
+    transformed+=sway.y*(wave*vec3(.87,0.,.32)+flutter*vec3(.46,.89,-.38));
+  `)
 }
 
 let needle:T.CanvasTexture,leaf:T.CanvasTexture
@@ -120,17 +171,23 @@ export class Sprays {
   color:number[]=[]
   normals:number[]=[]
   uv:number[]=[]
-  private variant=0
+  private sway:number[]=[]
   card(x:number,y:number,z:number,angle:number,w:number,h:number,c:T.Color,lean:number,out=0,arbor=0){
     const dx=Math.cos(angle),dz=Math.sin(angle)
     const first=this.vertices.length/3
-    const index=this.variant++%4
+    const index=first/4
+    // CanvasTexture flips Y. Select the upper blossom row by linear hue so
+    // shading preserves coral and pink while the red maple uses blades.
+    const flowering=c.r>c.g&&c.b>c.g*.76
+    const row=flowering?.5:0,mirror=index%4<2?1:-1
+    const phase=.34*x+.19*y+.23*z,flex=Math.min(.082,h*.049)
     for(const i of [0,1,2,3]){
       const a=i===1||i===2?1:-1,b=i>=2?1:-1
       this.vertices.push(x+dx*w*a-dz*lean*b,y+h*b,z+dz*w*a+dx*lean*b)
       this.normals.push(a*.78*dx+Math.sin(out)*arbor,.36+b*.89,a*.78*dz+Math.cos(out)*arbor)
       this.color.push(c.r*(1+b*.22),c.g*(1+b*.16),c.b*(1+b*.055))
-      this.uv.push((a>0?.497:.003)+.5*(index%2),(b>0?.497:.003)+.5*(index>>1))
+      this.uv.push((a*mirror>0?.497:.003)+.5*(index%2),(b>0?.497:.003)+row)
+      this.sway.push(phase,b>0?flex:0)
     }
     this.indices.push(first,first+1,first+2,first+2,first+3,first)
   }
@@ -138,29 +195,33 @@ export class Sprays {
     const geo=new T.BufferGeometry()
     for(const [key,attr]of Object.entries({position:this.vertices,color:this.color,normal:this.normals,uv:this.uv}))
       geo.setAttribute(key,new T.Float32BufferAttribute(attr,key==='uv'?2:3))
+    geo.setAttribute('sway',new T.Float32BufferAttribute(this.sway,2))
+    // All four evergreen tiles are interchangeable, including snowy pines.
+    if(pine){
+      const uv=geo.getAttribute('uv')
+      for(let i=0;i<uv.count;i+=4){
+        const row=(i/4)%4<2?0:.5
+        for(let j=0;j<4;j++)uv.setY(i+j,row+(j<2?.003:.497))
+      }
+    }
     geo.setIndex(this.indices)
     const map=pine?needle??=paintLeafAtlas(true):leaf??=paintLeafAtlas(false)
     // Spherical normals are continuous over the leaf clusters. Lighting both
     // sides equally avoids dark cards when orbiting a tree against the light.
     const mat=new T.MeshBasicMaterial({side:T.DoubleSide,map,alphaTest:pine?.483:.42,vertexColors:true})
     mat.onBeforeCompile=shader=>{
-      shader.uniforms.clock=clock;shader.uniforms.sunward={value:sunward}
+      shader.uniforms.sunward={value:sunward}
       shader.vertexShader=`
-        uniform float clock;
         uniform vec3 sunward;
         varying vec3 vein;
       `+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        float tip=fract(uv.y*2.);
-        vec2 breeze=vec2(.827,.326);
-        float wave=sin(position.x*.71+clock*1.35+position.y*.822+position.z*.467);
-        float tremor=cos(position.x*2.3+clock*2.9+position.z);
-        transformed.xz+=breeze*(tip*.076*wave+tip*.021*tremor);
-        transformed.y+=tip*.025*tremor;
-        vec3 n=normalize(normal);
+        // Keep projection affine across the diagonal shared by both triangles.
+        vec3 n=normal*.76;
         float transmitted=max(0.,dot(normalize(position-cameraPosition),sunward));
         vein=vec3(dot(n,sunward),transmitted*transmitted,n.y);
       `)
+      bend(shader,clock)
       shader.fragmentShader='varying vec3 vein;\n'+shader.fragmentShader
         .replace('#include <map_fragment>',`
           vec4 cutout=texture2D(map,vMapUv);
@@ -174,12 +235,13 @@ export class Sprays {
         `)
         .replace('#include <alphatest_fragment>',`
           #include <alphatest_fragment>
-          float pigment=clamp((cutout.r-.62)*1.45+.91,.296,1.33);
-          float lit=smoothstep(-.31,.79,vein.x+(cutout.b-.5)*.44);
-          float glow=vein.y*(.37+.63*lit)*smoothstep(.34,.97,cutout.g);
-          vec3 dusk=vec3(.328,.53,.628),noon=vec3(1.63,1.255,.765);
-          vec3 shade=mix(dusk,noon,lit)*(.856+.221*vein.z);
-          vec3 translucent=vec3(1.88,1.244,.55)*glow;
+          vec3 dye=cutout.rgb/cutout.a;
+          float pigment=clamp((dye.r-.62)*1.57+.89,.31,1.34);
+          float lit=smoothstep(-.29,.82,vein.x+(dye.b-.5)*.57);
+          float glow=vein.y*(.42+.58*lit)*smoothstep(.33,.97,dye.g);
+          vec3 dusk=vec3(.285,.495,.666),noon=vec3(1.65,1.27,.79);
+          vec3 shade=mix(dusk,noon,lit)*(.838+.247*vein.z);
+          vec3 translucent=vec3(1.87,1.27,.61)*glow;
           diffuseColor.rgb*=pigment*(shade+translucent);
           diffuseColor.rgb+=vec3(.006,.018,.024)*(.79-lit*.6);
         `)
@@ -187,6 +249,12 @@ export class Sprays {
     mat.customProgramCacheKey=()=> 'grove-leaves'
     const mesh=new T.Mesh(geo,mat)
     mesh.castShadow=!pine
+    if(mesh.castShadow){
+      const depth=new T.MeshDepthMaterial({map,alphaTest:mat.alphaTest,side:T.DoubleSide})
+      depth.onBeforeCompile=shader=>bend(shader,clock)
+      mesh.customDepthMaterial=depth
+      mat.addEventListener('dispose',()=>depth.dispose())
+    }
     mesh.name=pine?'Hillside pines':'Flowering branches'
     return mesh
   }
