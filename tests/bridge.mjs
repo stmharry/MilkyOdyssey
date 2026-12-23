@@ -23,7 +23,25 @@ try{
   const ctx=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,locale:'zh-TW'})
   const page=await ctx.newPage()
   const errors=[]
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,260))})
+  // The host can add a same-origin Cloudflare page-view beacon. It tries to
+  // report a navigation when the connection goes away. Keep it visible in
+  // the log and check every game request independently of console logging.
+  let offline=false
+  const report=url=>offline&&new URL(base).hostname==='www.stmharry.io'&&
+    /^https:\/\/www\.stmharry\.io\/cdn-cgi\/rum\??$/.test(url)
+  page.on('requestfailed',r=>{
+    if(report(r.url())&&r.method()==='POST'){
+      console.log('Offline hosting beacon',r.url(),r.failure()?.errorText)
+      return
+    }
+    errors.push([r.url(),r.failure()?.errorText])
+  })
+  page.on('console',m=>{
+    if(m.type()!=='error')return
+    if(report(m.location().url)&&m.text().startsWith('Failed to load resource:'))return
+    console.warn('Browser error',m.location(),m.text().slice(0,260))
+    errors.push(m.text().slice(0,260))
+  })
   page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)})
   page.on('response',res=>{if(res.status()>=400)errors.push(res.url())})
   page.setDefaultTimeout(100000)
@@ -56,6 +74,7 @@ try{
   }
   await page.goto(base,{waitUntil:'domcontentloaded'})
   assert.match(await enter(),/放河燈/)
+  offline=true
   await ctx.setOffline(true)
   await tap('#interact button')
   await page.waitForSelector('.skip')
@@ -77,6 +96,7 @@ try{
   const gear=await save()
   assert.equal(gear.gear[1],'wick')
   await shot('keepsake')
+  console.log('Reloading from service worker')
   await page.reload()
   assert.match(await enter(),/橋上賞燈/)
   assert.ok((await save()).flags.includes('nightfall'))
