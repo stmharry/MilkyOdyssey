@@ -250,12 +250,15 @@ export function groundDetails(land:Land,c:Climate,walls:import('./valley.ts').Wa
     const size=water?r(.14,.78):route>2.1?r(.09,.43):r(.039,.21)
     if(land.id===4&&!water&&j%8)continue
     if(land.id===0&&Math.abs(x)<2.5&&z>=-4&&z<10)continue
-    if(size>.076)contacts.stamp(x,z,size*1.1,size,0,Math.max(.18,size*.92),.53,true)
     // A mottled rounded cap above the ground. The bottom is buried.
     // Static contact shading takes the place of thousands of tiny casters.
     const height=size*r(.22,.78),width=size*r(.63,1.42)
     const color=chipShade.copy(pebble).lerp(chip,water?.115:r(.39,.84)).multiplyScalar(r(.49,1.16))
     const slope=r(-.3,.3),angle=r(0,TAU),num=size>.13?7:5
+    // Keep the ceremonial paving clean. Consume the same samples above
+    // so the rocks, collision bodies and routes elsewhere stay in place.
+    if(land.id===0&&Math.hypot(x+17,z+29)<1.47+1.42*size)continue
+    if(size>.076)contacts.stamp(x,z,size*1.1,size,0,Math.max(.18,size*.92),.53,true)
     const k=gravel.positions.length/3,fan:number[]=[]
     const tint0=tint(color,.47)
     gravel.vertex(x+slope*size,y+height*.94,z,color)

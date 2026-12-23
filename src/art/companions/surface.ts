@@ -60,6 +60,10 @@ export class Finish {
             wrap+=min(vec3(1.13),directionalLights[0].color*.287)*warm*(.106+.386*back);
           #endif
           outgoingLight+=rim*wrap*surface.y*(.38+.62*diffuseColor.rgb);
+          // Preserve a readable gradient on a pale shell or sunlit fur
+          // before the linear frame buffer clips its brightest channels.
+          vec3 shoulder=max(vec3(0.),outgoingLight-.52);
+          outgoingLight+=shoulder/(1.+shoulder*2.04)-shoulder;
           #include <opaque_fragment>`)
     }
   }

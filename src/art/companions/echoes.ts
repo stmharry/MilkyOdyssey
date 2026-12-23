@@ -48,7 +48,7 @@ function eyes(r:Rig, young:boolean, cue:Expression) {
     r.motion(({t,action,charge})=>{
       const blink=smooth(.103,.018,abs(t%3.98-2.65))
       lid.rotation.set(young?-.136:-.218,s*.45,s*(young?.072:.225),'YXZ')
-      lid.scale.y=(1-.93*blink)*(1-.16*action-.11*charge)
+      lid.scale.set(1-.067*blink,(1-.9*blink)*(1-.16*action-.11*charge),1-.59*blink)
       gaze.position.set(w*(cue.glance-.05*s),h*cue.lift,-.046*blink)
     })
     if(young)continue
@@ -295,14 +295,15 @@ function rivalArm(r:Rig,s:number) {
 /** A small open watch set into the shoulder blades. Four brass markers
  * remain legible even when the finer minute track disappears at distance. */
 function astrolabe(r:Rig) {
-  const y=1.239,z=-.487
+  const y=1.218,z=-.531
   const dial=r.joint('dial',[0,y,z],r.body)
   // Two fixed lugs carry the rotating bezel clear of the back.
   r.at(r.body)
   const mount=r.positions.length
   for(const s of sides){
-    r.beam([s*.302,y+.262,-.245],[s*.399,y+.371,z],.081,midnight,.042,10)
+    r.beam([s*.268,y+.215,-.245],[s*.32,y+.297,z],.068,midnight,.043,10)
   }
+  r.beam([0,y,-.378],[0,y,z],.118,midnight,.075,14)
   r.coat(mount,'leather')
   r.prop(mount)
   r.at(dial)
@@ -331,6 +332,12 @@ function astrolabe(r:Rig) {
   const jewel=r.positions.length
   r.oval([0,y,z-.113],[.063,.063,.035],mint)
   r.coat(jewel,'glass')
+  // The spindle and both hands share the dial pivot. Leave daylight
+  // above the bezel for the neck, and both shoulder blades on view.
+  for(let i=start;i<r.positions.length;i+=3){
+    r.positions[i]*=.808
+    r.positions[i+1]=y+(r.positions[i+1]-y)*.808
+  }
   r.prop(start)
   r.motion(({t,charge,action})=>{dial.rotation.z=.041*sin(t)-PI*.5*action+.42*charge})
 }
@@ -358,13 +365,13 @@ export function sigmaArt():Actor {
     r.positions[i+2]+=width*(.113*front*smooth(.09,.35,z)-.074*back*smooth(-.09,-.32,z))
   }
   const cue={glance:0,lift:0,grin:0}
-  r.motion(({t,action,charge,run})=>{
+  r.motion(({t,action,charge,run,glance})=>{
     const phase=(t+2.8)%4.78
     const study=(smooth(.16,.4,phase)-smooth(1.79,2.1,phase))*(1-run)
     cue.glance=-.118*study+.046*sin(t*1.59)
-    cue.lift=-.072-.077*study+.07*action
-    r.head.rotation.x+=.065*study+.043*charge
-    r.head.rotation.y-=.078*study
+    cue.lift=-.072-.077*study+.07*action-.063*glance
+    r.head.rotation.x+=.065*study+.043*charge+.189*glance
+    r.head.rotation.y-=.078*study+.272*glance
   })
   eyes(r,false,cue)
   lip(r,1.769,.467,.127,-.017,cue)

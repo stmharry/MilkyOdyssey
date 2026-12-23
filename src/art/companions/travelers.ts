@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 import { smooth } from '../../engine/math.ts'
 import type { Actor } from '../contracts.ts'
+import { medallion, seal } from '../medal.ts'
 import type { Point } from '../mesh.ts'
 import { gold, ink, ivory, leather, Rig, sides, wash } from './rig.ts'
 
@@ -117,7 +118,7 @@ function dogEye(r:Rig,s:number) {
   })
 }
 
-/** A scent hound with a high brush, a pine-green tracking harness and a bell. */
+/** A scent hound with a high brush, a pine-green tracking harness and a brass name tag. */
 export function dogArt():Actor {
   const r=new Rig('dog',.64,1.27)
   const fur=0xe99039, vest=0x23615b
@@ -147,8 +148,18 @@ export function dogArt():Actor {
   const brasswork=r.positions.length
   const bell=r.joint('bell',[0,1.197,.546],r.body)
   r.ring([0,1.109,.606],.099,.022,gold,[-.49,0,0],12)
-  r.oval([0,.928,.677],[.12,.123,.098],gold)
-  r.oval([0,.896,.765],[.075,.014,.014],leather,undefined,8)
+  // The ring and the name plate swing as one piece. From the side,
+  // the lower edge angles away from the breast while the loop stays sewn in.
+  const plate=r.positions.length
+  medallion(r,[0,.86,.704],.552,false)
+  r.pillar([0,.86,.717],.109,.109,.008,0xec9c3b,18,[Math.PI/2,0,0])
+  r.ring([0,.86,.723],.11,.01,0xffd267,undefined,16)
+  seal(r,[0,.835,.723],.772,false)
+  for(let i=plate;i<r.positions.length;i+=3){
+    const y=r.positions[i+1]-.86,z=r.positions[i+2]-.704
+    r.positions[i+1]=.86+y*.9689+z*.2474
+    r.positions[i+2]=.704+z*.9689-y*.2474
+  }
   r.coat(brasswork,'brass')
   r.prop(clasp)
   const furStart=r.positions.length
@@ -164,12 +175,13 @@ export function dogArt():Actor {
   r.motion(({t,step,run,talk,charge,air,action})=>{
     sniff=(.5+.5*sin(t*2.4))**5*(1-talk)*(1-air)*(1-action)
     inhale=sniff*(.5+.5*cos(t*19.2))
-    // Keep a little chin clearance above the bell even when a sniff
+    // Keep a little chin clearance above the clasp even when a sniff
     // coincides with a nod or a running stride.
     const pitch=r.head.rotation.x+.201*sniff+.04*inhale+.14*run+.14*charge
     r.head.rotation.x=Math.min(.235,pitch)
     r.head.rotation.y+=.14*sniff*cos(4.8*t)
-    bell.rotation.x=.059*sin(t*4)+run*.135*cos(step*2)+.04*sniff
+    bell.rotation.x=-.031+.044*sin(t*4)+run*.089*cos(step*2)+.024*sniff
+    bell.rotation.y=.093*sin(t*2.2)+.153*run*cos(step)
     const beat=t*6, wag=.33+.19*run+.19*talk+.25*sniff+.15*action
     tail.rotation.set(.088*cos(beat*2)+.12*sniff,.36*sin(beat),wag*sin(beat))
     brush.rotation.z=.48*wag*sin(beat-.95)

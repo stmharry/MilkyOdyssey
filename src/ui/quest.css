@@ -15,7 +15,8 @@
 .transcript{position:relative;display:flex;text-align:left;align-items:stretch;flex-direction:column;gap:.42em;width:100%;color:#fff8e6;padding:1em 2em 1em 1em;line-height:1.65;letter-spacing:.07em;font-size:clamp(16px,2.7vmin,23px);text-shadow:0 2px 6px #000,0 1px 12px #0c171d}
 .transcript:focus-visible,.replies button:focus-visible{outline-offset:-4px}
 .speaker{display:flex;align-items:center;gap:.8em;font:600 1.18em var(--serif);color:var(--gold)}
-.speaker:after{content:"";height:1px;width:5em;background:linear-gradient(90deg,#ffd78e,transparent)}
+.speaker bdi{flex:0 0 auto;max-width:calc(100% - .82em);text-wrap:balance}
+.speaker:after{content:"";height:1px;flex:0 1 5em;background:linear-gradient(90deg,#ffd78e,transparent)}
 .line{min-height:2.85em}
 .transcript svg{position:absolute;bottom:1.4em;right:.26em;color:var(--gold);width:1em;animation:bob 1.35s ease-in-out infinite alternate}
 .replies{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}

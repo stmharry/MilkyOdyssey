@@ -19,6 +19,7 @@ export interface Pose {
   look?: number
   mouth?: number
   glance?: number
+  crouch?: number
 }
 
 const down = new T.Vector3(0,-1,0)
@@ -263,7 +264,7 @@ export class Hero {
     }
   }
 
-  private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number, hold:number) {
+  private reach(index:number, target:T.Vector3, pole:T.Vector3, fist:number, hold:number,crouch:number) {
     const {arm,fore,hand,side} = this.limbs[index]
     const len = Math.max(.001,target.length())
     // Only the forearm extends. The upper arm keeps its shoulder volume
@@ -299,6 +300,7 @@ export class Hero {
       hand.quaternion.slerp(q,amount)
     }
     direct(V(-side,-.19,.401),hold)
+    if(side===1)direct(V(-.291,.498,1),crouch)
     direct(side===-1?V(.739,.449,-.163):V(-.881,.161,-.389),this.think)
     direct(V(side*.446,-.485,-1.),this.proud,true)
     // Fold each striking hand early so its silhouette reads before impact.
@@ -320,6 +322,7 @@ export class Hero {
     this.stride+=dt*(this.pink?5.4+9.8*speed:4.9+8.76*speed)*Math.min(1,this.run*6)
     const run = this.run*(1-this.airborne), phase=this.stride
     const breath=Math.sin(t*2.45), leap=this.airborne, dodge=Math.sin(roll*Math.PI)
+    const crouch=pose.crouch??0
     const stunned = stance==='stun' ? 1 : 0
     this.hip.position.y=.755+.012*breath+run*(.045-.066*Math.cos(phase*2))-.155*charge-.16*slam-.21*stunned
     this.hip.rotation.set(.1*run+.18*leap+.32*charge+.18*stunned,run*.18*Math.cos(phase)-swing*.34,
@@ -328,6 +331,11 @@ export class Hero {
       -.052*run*Math.sin(phase)+.013*Math.cos(t*1.4))
     this.head.rotation.set(-.12*run-.045*breath+.091*this.think+.117*this.glance+.109*this.proud+.31*stunned, (pose.look??0)+Math.sin(t*.82)*.06,
       +.184*this.think+Math.sin(t*1.18)*.025)
+    if(crouch){
+      this.hip.rotation.x+=.177*crouch
+      this.spine.rotation.x+=.113*crouch
+      this.head.rotation.x-=.176*crouch
+    }
     if(pose.climb!==undefined){
       this.hip.rotation.x=-.08
       this.hip.rotation.z=Math.sin(pose.climb)*.117
@@ -356,7 +364,7 @@ export class Hero {
       foot.rotation.y=side*(.397-.301*run)
       const strike = side*punch>0 ? Math.abs(punch) : 0
       const target=V(side*(.175+.058*run),-.766+.009*breath+run*(.23+.251*Math.abs(walk)),.112+run*(.111-.514*walk))
-      const hold=this.pink?0:clamp(1-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.think-this.proud-stunned)
+      const hold=this.pink?0:clamp(1-crouch-run*2.3-leap-charge-slam-dodge-Math.abs(punch)-Math.abs(swing)-this.think-this.proud-stunned)
       target.lerp(V(-side*.11,-.295+.006*breath,.509),hold)
       if(this.pink)target.lerp(V(side*.147,-.132+.13*walk,.417-.226*walk),run*.747)
       target.lerp(V(side*.7,-.27+side*.16,.26),leap)
@@ -379,7 +387,17 @@ export class Hero {
       pole.lerp(V(side*.183,-.232,.312),hold)
       pole.lerp(V(side,-.425,-.206),this.proud)
       pole.lerp(side===-1?V(-.595,-1,.831):V(.751,-.821,1.222),this.think)
-      this.reach(k,target,pole,Math.max(strike,charge,slam),hold)
+      if(crouch){
+        // Heel down. Fold the thigh and shin around the knee before
+        // leaning in to offer a hand, with the other resting on one knee.
+        thigh.rotation.x-=1.037*crouch
+        thigh.rotation.z+=side*.285*crouch
+        calf.rotation.x+=1.694*crouch
+        foot.rotation.x-=.834*crouch
+        target.lerp(side===1?V(-.248,.241,.651):V(-.069,-.625,.373),crouch)
+        pole.lerp(V(.761*side,-.56,.093),crouch)
+      }
+      this.reach(k,target,pole,Math.max(strike,charge,slam),hold,crouch)
     }
     this.gape.value=.0054+.042*(pose.mouth??0)+.02*Math.abs(punch)+.018*stunned
     // Contacts alternate with a short flight at speed. The motor owns

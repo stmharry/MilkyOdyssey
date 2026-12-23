@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 聽風閃身 · v0.8.2
+## 重逢的銅牌 · v0.8.3
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -93,6 +93,10 @@ Run `CHECKPOINTS=./test-results/journey node tests/concert.mjs` after the comple
 The scenic route starts at the village after returning home. Run `CHECKPOINTS=./test-results/journey node tests/mail.mjs` after `voyage.mjs` to reach all seven tripods on foot, frame the landmarks by touch, collect one reward per site and reload the album. `node tests/finder.mjs` freezes a jump midair, rotates and zooms with browser input, downloads the photo and resumes. `node tests/prints.mjs` checks blocked IndexedDB. `node tests/shutter.mjs` uses only the production UI, checking the JPEG, choosing whether to replace a picture and reopening offline. Set `WEBKIT_BIN` for the WebKit run.
 
 For optional control layouts, use `HANDS=1 LOGIC_ONLY=1 node tests/layout.mjs` to check both stick sides and action sizes, including asymmetric insets. Run `LOGIC_ONLY=1 node tests/stride.mjs` for a second finger on a moving HUD, and `LOGIC_ONLY=1 node tests/captions.mjs` for large subtitles and decision points. Set `RIGHT_STICK=1` with `handling.mjs`, `browser.mjs` or `homecoming.mjs` to change the layout from the title before playing.
+
+Run `LARGE=1 MOTION=1 SHOTS=./test-results/reunion node tests/talk.mjs` for both first encounters. Add `TINY=1 LEASH=1 STREAM=1` for the other two replies in a 568 × 320 safe area. `TALL=1` tests the portrait layout. The production checks `node tests/meeting.mjs` and `node tests/homecoming.mjs` use real taps with a temporary older save. The latter supports `LEASH=1` and `RIGHT_STICK=1`.
+
+After the seven-region walk, run `CHECKPOINTS=./test-results/journey SHOTS=./test-results/party node tests/cast-route.mjs` to put each unlocked actor in the lead, run, turn the chase camera and attack. `CLEAN=1 SHOTS=./test-results/clean node tests/portraits.mjs` compares unarmed silhouettes in neutral light. Both accept a space-separated list of role IDs. `PORTRAITS=1` records all sixteen speaking faces during the lantern walk when `SHOTS` is also set.
 
 Run `node tests/handling.mjs` to drive two simultaneous touch identifiers, hold, drag, cancellation, pause and mouse release through the browser. After the journey test, `CHECKPOINTS=./test-results/journey SHOTS=./test-results/traces node tests/traces.mjs` checks both bare hands and equipped weapons, then crosses wood, snow and sand. `STEPS_ONLY=1 AUDIO_DIR=./test-results/steps node tests/sound.mjs` renders all seven material contacts into one stereo sample. Physical vibration still requires a supported device.
 

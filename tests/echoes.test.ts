@@ -133,7 +133,7 @@ test('西格瑪奶蛙 keeps his knuckles under his chin and his palm under the e
       assert.ok(fingers[0]<surface,'the hand must remain exposed')
       return Math.max(...fingers)-surface
     }
-    for(const pose of [{},{stance:'proud',look:.22},{stance:'ponder'},{stance:'talk',mouth:1}] as const){
+    for(const pose of [{},{stance:'proud',look:.22},{stance:'proud',look:.22,glance:1},{stance:'ponder'},{stance:'talk',mouth:1}] as const){
       for(let i=0;i<6;i++){
         actor.animate(.34,pose)
         actor.root.updateMatrixWorld(true)

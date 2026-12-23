@@ -2,6 +2,8 @@ import * as T from 'three'
 import { Locality,type PointOfInterest } from './locality.ts'
 import { Festival } from './festival.ts'
 import { festivalNotes,readyToLaunch } from './wishes.ts'
+import { Morning } from './morning.ts'
+import { Reunion } from './reunion.ts'
 import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
 import { dogArt } from '../art/companions/travelers.ts'
@@ -156,14 +158,15 @@ export class Village extends Locality {
         this.book.has('well')?'風車旁的阿轉什麼都看得到。他得原地看，不能追上去。':'陶伯住在橋那頭的井邊。請別告訴他井水變白了，他有點愛面子。')])
       return
     }
+    this.game.director.stage=new Morning(this.game,this.get('egg').root)
     this.talk('egg',[
       prose('第一章　｜　白河','你醒得比平常晚。白色的河水往山上流，家裡的十七張椅子，只剩一張是暖的。','far'),
       line('egg','早安。我替你請了假。'),
       line('frog','跟誰？'),
       line('egg','本來想跟大家請。大家都不見了。'),
       {...line('egg','所以我把假單放在你枕頭底下。'), choices:[
-        {label:'那你怎麼還在？',reply:[line('egg','你睡覺的時候抓著我的圍巾。'),line('egg','我沒敢叫醒你。')]},
-        {label:'先把河關小一點。',reply:[line('egg','我試過。關了家裡所有的水龍頭。'),line('egg','現在只剩河還沒關。')],onChoose:()=>this.book.mark('faucet')},
+        {label:'那你怎麼還在？',reply:[{...line('egg','你睡覺的時候抓著我的圍巾。'),beat:'scarf'},line('egg','我沒敢叫醒你。')]},
+        {label:'先把河關小一點。',reply:[{...line('egg','我試過。關了家裡所有的水龍頭。'),beat:'stream'},line('egg','現在只剩河還沒關。')],onChoose:()=>this.book.mark('faucet')},
       ]},
       line('frog','……山上那個，為什麼跟我一樣？','summit'),
       prose('山巔上的影子','你慢了一聲。','summit'),
@@ -174,17 +177,18 @@ export class Village extends Locality {
     })
   }
   meetDog(){
+    this.game.director.stage=new Reunion(this.game,this.get('dog').root)
     this.talk('dog',[
-      prose('鐘野　｜　歸來','奶狗緊緊咬著鐘擺。剛才聽見的抓撓聲，是牠把鐘往回撥。','far'),
+      {...prose('鐘野　｜　歸來','奶狗緊緊咬著鐘擺。剛才聽見的抓撓聲，是牠把鐘往回撥。','far'),beat:'striker'},
       line('dog','汪！'),
       line('frog','別怕。我來接你了。'),
-      prose('被咬花的銅牌','項圈上刻了兩行字。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),
+      {...prose('被咬花的銅牌','項圈上刻了兩行字。「如果撿到奶狗，請送回日照祠。」「如果撿到奶蛙，請把我放開。」'),beat:'collar'},
       line('frog','原來你也在找我。'),
       {...line('dog','汪。'),choices:[
-        {label:'蹲下，讓牠聞一聞',reply:[prose('奶狗','牠聞了三次才放心，把整顆頭靠在你的膝蓋上。')],onChoose:()=>this.book.mark('kneel')},
-        {label:'把狗繩收起來',reply:[prose('奶狗','牠把繩子叼回來，纏住你的手腕。這回輪到牠牽你了。')]},
+        {label:'蹲下，讓牠聞一聞',reply:[{...prose('奶狗','牠聞了三次才放心，把鼻尖擱進你的掌心。'),beat:'kneel'}],onChoose:()=>this.book.mark('kneel')},
+        {label:'把狗繩收起來',reply:[{...prose('奶狗','牠把繩子叼回來，纏住你的手腕。這回輪到牠牽你了。'),beat:'leash'}]},
       ]},
-      prose('銅牌背面','有個人用你的筆跡，刻下早飯的時間。七年後的今天。'),
+      {...prose('銅牌背面','有個人用你的筆跡，刻下早飯的時間。七年後的今天。'),beat:'reverse'},
       line('frog','走吧。先回日照祠，把飯端上桌。'),
     ],()=>{
       const g=this.game
@@ -377,7 +381,7 @@ export class Village extends Locality {
     this.game.world.water.material.uniforms.clearRiver.value=b.has('r6/meal')?1:0
     this.festival.refresh()
     for(const resident of this.homes)resident.refresh(this.game)
-    this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')
+    this.get('dog').root.visible=b.has('boss0')&&!b.has('rescued0')&&!this.game.director.stage
     const table=this.get('table').root
     table.visible=b.has('rescued0')
     if(table.visible&&!this.served){
@@ -440,7 +444,10 @@ export class Village extends Locality {
     }
     if(this.watcher.root.visible){
       this.watcher.detail?.(!this.highland.detailed.visible)
-      this.watcher.animate(dt,{stance:'proud',look:.22})
+      const line=g.director.current
+      const meeting=line?.shot==='summit'&&!line.actor
+      const glance=meeting?(g.saveData.settings.reduced?1:smooth(.124,.984,g.director.shotTime)):0
+      this.watcher.animate(dt,{stance:'proud',look:.22,glance})
     }
     let build=true
     for(const resident of this.homes)if(resident.animate(g,t,dt,build))build=false

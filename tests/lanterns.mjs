@@ -59,7 +59,7 @@ await withGame(async(page,shot)=>{
       v.check(g.village.homes.find(r=>r.home.role===role).actor?.root.visible,'At lamp '+role)
       if(role==='sigma')v.check(g.director.current.say.includes('五分鐘'),'Missing promise')
     },role)
-    if(focus)await shot('talk-'+role)
+    if(focus||process.env.PORTRAITS)await shot('talk-'+role)
     const text=await page.evaluate(()=>{
       for(let n=0;n<3;n++){game.director.next();v.tick(20)}
       return game.director.current.say

@@ -19,10 +19,11 @@ try{
   const errors=[]
   page.on('pageerror',e=>{console.warn(e.message);errors.push(e.message)})
   page.on('console',m=>{if(m.type()==='error'){console.warn(m.text().slice(0,420));errors.push(m.text())}})
-  await page.addInitScript(key=>{
+  const stream=!!process.env.STREAM
+  await page.addInitScript(({key,largeText})=>{
     localStorage.setItem(key,JSON.stringify({schema:2,started:true,at:{x:-1.44,z:18.52,yaw:0},found:['dew0/0'],
-      settings:{quality:1,sound:false,reduced:true}}))
-  },key)
+      settings:{quality:1,sound:false,reduced:true,largeText}}))
+  },{key,largeText:!!process.env.LARGE})
   await page.goto(root,{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#load',{state:'detached'})
   assert.ok((await page.locator('.version').textContent()).includes(version))
@@ -32,7 +33,7 @@ try{
   await tap('#interact button')
   const lines=[
     ['far','你醒得比平常晚'],['egg','我替你請了假'],['reply','跟誰'],['silence','都不見了'],
-    ['choice','所以我把假單'],['scarf','我的圍巾'],['rest','我沒敢'],['ridge','山上那個'],
+    ['choice','所以我把假單'],[stream?'stream':'scarf',stream?'所有的水龍頭':'我的圍巾'],['rest',stream?'只剩河':'我沒敢'],['ridge','山上那個'],
     ['stranger','你慢了'],['trail','村鐘裡'],
   ]
   for(const [id,sample] of lines){
@@ -46,16 +47,17 @@ try{
       }
       requestAnimationFrame(tick)
     }))
-    if(!['silence','scarf','rest'].includes(id)){
+    if(!['silence','rest'].includes(id)){
       await page.screenshot({path:resolve(dir,id+'.png'),animations:'disabled'})
       console.log('First meeting',id,w,h)
     }
     const span=await page.locator('.subtitles').boundingBox()
     assert.ok(span.y>0&&span.y+span.height<=h&&span.x>=0&&span.x+span.width<=w)
-    await tap(id==='choice'?'.replies button:first-child':'.transcript')
+    await tap(id==='choice'?'.replies button:'+(stream?'last':'first')+'-child':'.transcript')
   }
   await page.waitForSelector('#hud:visible')
   const save=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+  assert.equal(save.flags.includes('faucet'),stream)
   assert.ok(save.flags.includes('met')&&save.bonds.egg===1)
   assert.deepEqual(errors,[])
   console.log('Meeting concluded',version,save.at,save.flags,save.bonds.egg)

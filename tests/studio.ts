@@ -69,6 +69,7 @@ export function studio(clean=false){
       // cell always retains the fixed physical chase-camera scale.
       if(role==='rabbit'&&index<6)distance*=1.122
       if(role==='sigma'&&index===5)distance*=1.237
+      if(role==='sigma'&&index===4)distance*=1.158
       const x=index%4*width,y=(1-Math.floor(index/4))*height
       renderer.setViewport(x,y,width,height)
       renderer.setScissor(x,y,width,height)

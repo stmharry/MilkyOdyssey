@@ -117,7 +117,9 @@ function scarf(r:Rig, cue:Cue) {
   r.rings(folds.length-1,32,(v,_,a)=>{
     const [radius,h] = folds[Math.round(v*(folds.length-1))]
     const y = .631+.239*h+.045*sin(a+.8*h)-.05*cos(a)+.026*sin(a-.7)*sin(PI*h)
-    return [radius*sin(a),y,radius*cos(a)]
+    // Both sleeves emerge through gathered openings in the side folds.
+    const tuck = .052*Math.abs(sin(a))**18
+    return [(radius-tuck)*sin(a),y,radius*cos(a)]
   },(_x,_y,_z,v)=>folds[Math.round(v*(folds.length-1))][2])
   r.oval([-.361,.752,-.418],[.137,.116,.129],wash(0xb12925,0xff6b31,.65,.18),[0,0,-.46])
   for (const s of sides) {
@@ -150,7 +152,7 @@ function rescuePack(r:Rig) {
 
 function buckler(r:Rig, cue:Cue) {
   const x = .626, y = .617, z = .631
-  const hand = r.arm(1,[.49,.79,.035],[x,.56,.344],.116,sea,0xffb449)
+  const hand = r.arm(1,[.528,.79,.035],[x,.56,.344],.116,sea,0xffb449)
   const elbow = hand.parent!, shoulder = elbow.parent!
   r.oval([x-.066,.594,.418],[.059,.061,.054],0xffc360,[0,0,.47],10)
   // Keep the handle in the fist. A small inward cant presents the enamel
@@ -211,8 +213,11 @@ export function eggArt():Actor {
     [1.547,.215],[1.611,.101],[1.627,.001]],
     (x,y,z)=>shell(x,y+.053*z-.068*Math.exp(-((y-.89)**2)/.017)),32,3)
   r.coat(body,'shell')
+  const sling=r.positions.length
   r.lathe([[.264,.001],[.299,.244],[.43,.412],[.587,.516],[.695,.542],[.75,.521]],
     wash(deep,sea,.27,.43),24)
+  r.coat(sling,'cloth')
+  r.prop(sling)
   face(r,cue)
   const cloth=r.positions.length
   scarf(r,cue)
@@ -221,7 +226,7 @@ export function eggArt():Actor {
   rescuePack(r)
   r.coat(pack,'leather')
   r.prop(cloth)
-  const palm = r.arm(-1,[-.49,.79,.035],[-.607,.538,.224],.116,sea,0xffb449)
+  const palm = r.arm(-1,[-.528,.79,.035],[-.607,.538,.224],.116,sea,0xffb449)
   const elbow = palm.parent!, shoulder = elbow.parent!
   r.motion(({action,run,charge,air,glide,climb})=>{
     const lift = cue.offer

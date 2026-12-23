@@ -1,4 +1,5 @@
 import type { Action } from '../engine/input.ts'
+import { Framing } from './framing.ts'
 import { articulation } from '../engine/voice.ts'
 import * as T from 'three'
 import { decay, mix, clamp, heading } from '../engine/math.ts'
@@ -11,7 +12,7 @@ import { names,type Role } from './roster.ts'
  * real collision body or writing a cinematic pose into the autosave. */
 export interface Stage {
   readonly music?:import('../engine/sound/score.ts').Mood
-  frame(camera:T.PerspectiveCamera,line:Line,dt:number,age:number,reduced:boolean):{distance:number;aperture:number}
+  frame(camera:T.PerspectiveCamera,line:Line,dt:number,age:number,reduced:boolean,framing:Framing):{distance:number;aperture:number}
   dispose():void
 }
 
@@ -21,6 +22,7 @@ export interface Line {
   say:string
   actor?:Role
   shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'|'release'
+  beat?:'scarf'|'stream'|'striker'|'collar'|'kneel'|'leash'|'reverse'
   choices?:Choice[]
   // World-space establishing shot, eye, target and vertical field of view.
   view?:[number,number,number,number,number,number,number]
@@ -45,6 +47,7 @@ export class Director{
   private pending:Line[]=[]
   private finish?:()=>void
   private age=0
+  get shotTime(){return this.age}
   get mouth(){
     const l=this.current
     if(!l||l.shot==='far'||l.shot==='summit'||l.shot==='prop'||l.shot==='boss')return 0
@@ -55,11 +58,13 @@ export class Director{
   private target=new T.Vector3()
   private cam=new T.Vector3()
   private alternate=new T.Vector3()
+  private framing:Framing
   private first=true
   private actorHeight=1.2
   constructor(private game:Adventure) {
     this.box=document.createElement('section')
     this.box.id='scene'
+    this.framing=new Framing(this.box)
     this.box.setAttribute('aria-live','polite')
     this.box.setAttribute('aria-atomic','true')
     this.box.hidden=true
@@ -90,12 +95,12 @@ export class Director{
   }
   private show(l:Line) {
     const last=this.current
-    this.first=this.first||!last||l.actor!==last.actor||l.shot!==last.shot
+    this.first=this.first||!last||l.actor!==last.actor||l.shot!==last.shot||l.beat!==last.beat
     this.current=l;this.age=0
     const g=this.game
     g.audio.play('page',0,.51)
     if(l.actor)g.audio.voice(l.actor)
-    const text=`<span class="speaker">${l.who}</span><span class="line">${l.say}</span>`
+    const text=`<span class="speaker"><bdi>${l.who}</bdi></span><span class="line">${l.say}</span>`
     this.box.innerHTML=`<div class="cinema"></div>
       ${l.choices?'':`<button class="skip" data-line="skip">略過 ${icon('arrow')}</button>`}
       <div class="subtitles">
@@ -106,6 +111,7 @@ export class Director{
           </div>`:`
           <button class="transcript" data-line="-1">${text}${icon('diamond')}</button>`}
       </div>`
+    this.framing.caption(this.box.querySelector('.subtitles')!)
   }
   // Tab stays native. Queue other keys like pad edges so the browser cannot
   // also click a focused button on Enter or on the release of Space.
@@ -152,6 +158,7 @@ export class Director{
   private end() {
     this.stage?.dispose();this.stage=undefined
     this.current=undefined;this.focus=undefined
+    this.framing.caption()
     const done=this.finish
     this.finish=undefined
     this.box.hidden=true
@@ -197,7 +204,7 @@ export class Director{
     }
     if(this.stage&&l.shot!=='summit'){
       if(this.first)g.display.renderer.shadowMap.needsUpdate=true
-      const shot=this.stage.frame(c,l,dt,this.age,g.saveData.settings.reduced)
+      const shot=this.stage.frame(c,l,dt,this.age,g.saveData.settings.reduced,this.framing)
       this.distance=shot.distance;this.aperture=shot.aperture
       this.first=false
       return
@@ -265,6 +272,7 @@ export class Director{
     // chin, brows and high ears above the subtitles and below the matte.
     const headroom=face?Math.atan2(crown+(l.choices?.213:drop),length*.791)*360/Math.PI:0
     c.fov=mix(c.fov,clamp(Math.max(fov,headroom),32,72),alpha)
+    if(face&&l.actor)this.framing.face(c,l.actor,this.anchor,delta)
     this.distance=c.position.distanceTo(this.anchor)
     this.aperture=wide||vista?.28:l.shot==='boss'?.22:summit?.73:1
     c.updateProjectionMatrix();c.updateMatrixWorld()
