@@ -29,7 +29,6 @@ export function eggArt():Actor {
   r.oval([.096,.728,-.55],[.25,.139,.091],0xc67142)
   r.oval([.096,.667,-.644],[.06,.06,.023],gold)
   for (const s of sides) {
-    r.at(r.body)
     const x = .584*s
     r.arm(s,[s*.465,.817,.039],[x,.542,.196],.116,sea,0xffb449)
     if(s<0) {

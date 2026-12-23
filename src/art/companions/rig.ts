@@ -15,7 +15,7 @@ export function wash(bottom:number, top:number, floor:number, height:number) {
 
 interface Motion {
   t:number
-  breath:number
+  punch:number
   run:number
   step:number
   air:number
@@ -26,7 +26,7 @@ interface Motion {
 }
 
 /** Every part is sculpted in the same rest space, then attached to a pivot.
- * Even the glints, individual fingers and moving trinkets share one draw. */
+ * Even the glints, claws and moving trinkets share one draw. */
 export class Rig extends MeshBuilder {
   private joints:T.Bone[] = []
   private origins:Point[] = []
@@ -41,6 +41,7 @@ export class Rig extends MeshBuilder {
     super()
     this.root.name = names[role]
     this.seed = Object.keys(names).indexOf(role)*1.41
+    if (abs(this.seed%3.98-2.65)<.15) this.seed+=.28
     this.root.add(this.model)
     this.body = this.joint('body',[0,hip,0],this.model)
     this.head = neck ? this.joint('head',[0,neck,0],this.body) : this.body
@@ -104,16 +105,23 @@ export class Rig extends MeshBuilder {
     for(const s of sides) {
       const cx = s*x
       const leg = this.joint('leg.'+s,[cx,height,z],this.model)
-      this.beam([cx,r,z],[cx,height+.03,z],r*.67,color,r*.85,10)
-      const foot = this.joint('boot.'+s,[cx,.83*r,z],leg)
+      const knee:Point = [cx,(height+r)*.5,z]
+      this.beam(knee,[cx,height+.063,z],r*.71,color,r*.85,10)
+      const calf = this.joint('knee.'+s,knee,leg)
+      this.oval(knee,[r*.73,r*.73,r*.73],color,undefined,10)
+      this.beam([cx,r,z],knee,r*.67,color,r*.71,10)
+      const foot = this.joint('boot.'+s,[cx,.83*r,z],calf)
       this.oval([cx,.83*r,z+.46*r],[r,.83*r,r*1.43],shoe,[0,s*.16,0],14)
       this.pillar([cx,r*1.52,z],r*.88,r*.98,r*.46,shoe)
       this.motion(({run,step,air,charge})=>{
         const lift = max(0,s*sin(step))
-        const angle = -s*.84*run*cos(step)-air*(.21+s*.62)-.32*charge
-        leg.rotation.set(angle,0,s*(air*.22+charge*.23))
-        leg.position.y = height+run*(.12*lift-(height-r)*.24*cos(step)**2)
-        foot.rotation.x = -angle*.78+lift*.43*run
+        const bend = 1.08*lift*run+.65*air+.84*charge
+        const stride = -s*.81*run*cos(step)-air*(.21+s*.62)
+        leg.rotation.set(stride-bend*.56,0,s*(air*.22+charge*.23))
+        calf.rotation.x = bend
+        const shorten = (height-r)*(1-cos(stride))
+        leg.position.y = height+.074*lift*run-.8*shorten*run-.03*charge
+        foot.rotation.x = -stride*.78-bend*.26
       })
     }
     this.at(this.body)
@@ -122,19 +130,22 @@ export class Rig extends MeshBuilder {
   /** Returns the wrist with its batch active for props and paws. */
   arm(s:number, shoulder:Point, wrist:Point, width:number, sleeve:number, paw:number) {
     const arm = this.joint('arm.'+s,shoulder,this.body)
-    this.beam(shoulder,wrist,width,sleeve,width*.72,10)
+    const elbow:Point = [mix(shoulder[0],wrist[0],.55),mix(shoulder[1],wrist[1],.5),
+      mix(shoulder[2],wrist[2],.36)]
+    this.beam(shoulder,elbow,width,sleeve,width*.86,10)
     this.oval(shoulder,[width,width*1.1,width],sleeve)
-    const hand = this.joint('hand.'+s,wrist,arm)
+    const fore = this.joint('elbow.'+s,elbow,arm)
+    this.oval(elbow,[width*.87,width*.87,width*.87],sleeve,undefined,10)
+    this.beam(elbow,wrist,width*.86,sleeve,width*.72,10)
+    const hand = this.joint('hand.'+s,wrist,fore)
     this.oval(wrist,[width*.99,width*1.08,width*1.06],paw)
-    const rest = hand.position.clone()
-    this.motion(({t,run,step,air,glide,talk,action,charge})=>{
-      const reach = action*(s>0?1:.68)
+    this.motion(({t,run,step,air,glide,talk,action,charge,punch})=>{
+      const reach = action*(s*punch<0 ? .32 : 1)
       const swing = s*.68*cos(step)*run
       arm.rotation.set(swing-.13-talk*(.36+.2*sin(t*7+s))-reach*1.31+.55*charge,
         s*.24*reach,s*(.08+.06*sin(t*2+s)+.49*air+.68*glide+.21*charge))
-      hand.rotation.x = -.76*arm.rotation.x
-      hand.position.copy(rest)
-      hand.position.y -= .06*reach
+      fore.rotation.x = -(.45*run+.49*talk+.29*charge)*(1-reach)
+      hand.rotation.x = -.76*(arm.rotation.x+fore.rotation.x)
       hand.scale.setScalar(1+.14*reach)
     })
     return hand
@@ -163,7 +174,7 @@ export class Rig extends MeshBuilder {
       const run = runSpeed*(1-air)
       step += dt*(5+9*run)*clamp(run*6)
       const breath = sin(2.68*t)
-      const talk = pose.mouth ?? (stance==='talk'?.55+.44*sin(t*15):0)
+      const talk = pose.mouth ?? (stance==='talk' ? .55+.44*sin(t*15) : 0)
       const duck = .13*charge+.12*slam+.13*stun
       const bob = .016*breath+.11*run*sin(step)**2+.03*talk
       body.position.y = hip+bob-duck
@@ -177,7 +188,7 @@ export class Rig extends MeshBuilder {
       model.rotation.x = TAU*roll
       model.scale.set(1+.18*dodge,1-.36*dodge,1+.12*dodge)
       model.position.y = .95*(1-cos(TAU*roll))*model.scale.y+.07*dodge
-      const motion = {t,breath,run,step,air,action,talk,glide,charge}
+      const motion = {t,punch,run,step,air,action,talk,glide,charge}
       for(const move of motions) move(motion)
       mat.emissive.set(0xff7836).multiplyScalar(hurt)
     }}
