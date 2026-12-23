@@ -84,6 +84,21 @@ export class Chase {
   }
   follow(dt:number,hero:Motor,physics:Collision,lock?:T.Vector3,reduced=false,boss=false) {
     const p=hero.position
+    if(hero.diving&&p.y<physics.land.water-1.63){
+      this.focus.set(p.x,p.y+1.04,p.z)
+      const rise=physics.land.water-.21-this.focus.y
+      const length=Math.min(this.zoom,5.48)
+      const tilt=clamp(this.pitch,-.34,Math.min(.67,Math.atan2(rise,length)))
+      const ray=this.ray(tilt)
+      const clear=physics.clearLength(this.focus,ray,length,true)
+      this.distance=Math.min(clear,mix(this.distance,clear,decay(9,dt)))
+      this.view.position.copy(this.focus).addScaledVector(ray,this.distance)
+      this.view.lookAt(this.focus)
+      this.view.fov=this.fov=mix(this.fov,57+11*(1-smooth(1.25,4.1,this.distance)),decay(12,dt))
+      this.view.updateProjectionMatrix()
+      this.previousYaw=this.yaw;this.initialized=true
+      return
+    }
     const d=lock?Math.hypot(p.x-lock.x,p.z-lock.z):0
     if(lock)this.yaw=turn(this.yaw,Math.atan2(p.x-lock.x,p.z-lock.z),decay(7.5,dt))
     const lastTilt=Math.asin(clamp(this.direction.y,-1,1))

@@ -182,7 +182,25 @@ function skyline(land:Land):Prop{
       b.box([x,(y-5)*.5,z],[7,y+5,6],shadow,[0,a,0])
       for(const k of [-1,1])b.box(around(a+k*PI/2,2.6,y,x,z),[1.1,4,6.5],ash,[0,a,0])
       b.box([x,y,z],[7.26,.41,6.7],bone,[0,a,0])
-    }else rotunda(b,l,x,z,rng(2.3,4.08),y,true)
+    }else{
+      const radius=rng(2.3,4.08)
+      rotunda(b,l,x,z,radius,y,true)
+      // Viewed low from the east arena the near slope can hide the entire
+      // footing. Fan dressed buttresses downhill and shade the lower course.
+      if(x>5&&z<-9){
+        const top=Math.min(y-3,h+1.26)
+        b.stack(x,z,[[h-7,radius+1.33,slate],[top-.34,radius+.38,shadow],
+          [top-.31,radius+.47,green],[top,radius+.41,bone],[top+.07,radius,tint(ash,.78)]],10)
+        for(let k=-2;k<=2;k++){
+          const u=a+PI+k*.63
+          const foot=around(u,radius+1.43,h-5.65,x,z)
+          const tip=around(u,radius+.13,top+1.35,x,z)
+          b.beam(foot,tip,.59,shadow,.32,5)
+          b.box(around(u,radius+.21,top+.96,x,z),[.74,.19,.86],bone,[0,u,0])
+          if(k%2)l.box(around(u+.314,radius,top-.2,x,z),[.39,2.41,.18],lit,[0,u+.314,0])
+        }
+      }
+    }
   }
   const prop=finish(b,l)
   prop.root.traverse(o=>{o.castShadow=false})

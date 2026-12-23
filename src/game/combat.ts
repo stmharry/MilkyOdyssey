@@ -227,6 +227,7 @@ export class Combat {
         push(w.x,w.z,foe.radius*.76+Math.min(w.width,w.depth)*.51)
       }
     }
+    this.game.party.powers.repel(foe)
     const center=foe.boss?this.arena.center:foe.home
     const r=foe.boss?this.arena.radius-foe.radius:8.3
     const d=distance(center,p)

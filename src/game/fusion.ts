@@ -78,6 +78,12 @@ export class Fusion {
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.pearls)g.effects.burst('frost',this.aim,this.yaw,2.61,move.color)
+    if(move===moves.silk){this.party.powers.wall(this.yaw);f.shield=Math.max(f.shield,5.5)}
+    if(move===moves.lantern){
+      f.health=Math.min(f.maxHP,f.health+Math.round(f.maxHP*.57));f.immune=Math.max(f.immune,2.47)
+      g.effects.burst('revive',m.position,this.yaw,2.32)
+    }
     if(move===moves.amber)g.effects.burst('grapple',this.aim,this.yaw,2.11,0xff997f)
     if(move===moves.dunes)g.effects.burst('dust',this.aim,this.yaw,2.73,0xfbb976)
     if(move===moves.merchant){
@@ -94,6 +100,7 @@ export class Fusion {
     }
     for(const foe of f.foes){
       if(!foe.alive||distance(foe.position,this.aim)>move.reach+foe.radius*.6)continue
+      if(move===moves.pearls)foe.slow=4.84
       if(move===moves.morning)foe.slow=Math.max(foe.slow,2.7)
       if(move===moves.compost)foe.poison=Math.max(foe.poison,6)
       const n=foe.damage(move.strength*f.damageMultiplier*(g.saveData.gear[1]==='star'?1.3:1),move.guard,heading(this.start,foe.position),10)

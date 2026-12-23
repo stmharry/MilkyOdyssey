@@ -50,12 +50,12 @@ export class Collision {
   }
   // Sweep against actual scenery with Rapier. Sample the same continuous
   // height function as the visuals for terrain, bridge and wading surfaces.
-  move(pos:T.Vector3,delta:T.Vector3,grounded:boolean) {
+  move(pos:T.Vector3,delta:T.Vector3,grounded:boolean,submerged=false) {
     this.controller.computeColliderMovement(this.shape,delta)
     const d=this.controller.computedMovement()
     const x=pos.x+d.x,z=pos.z+d.z
     const k=Math.min(1,this.land.limit/Math.max(.0001,Math.hypot(x,z)))
-    const floor=this.land.floor(x*k,z*k)
+    const floor=submerged?this.land.ground(x*k,z*k)+.21:this.land.floor(x*k,z*k)
     const destination=pos.y+d.y
     const hitCeiling=delta.y>0 && d.y<delta.y-.0005
     const onGround=destination<=floor || grounded && destination-floor<.245 && delta.y<=0
@@ -64,12 +64,13 @@ export class Collision {
     this.world.step()
     return {onGround,hitCeiling}
   }
-  clearLength(from:T.Vector3,ray:T.Vector3,max:number) {
+  clearLength(from:T.Vector3,ray:T.Vector3,max:number,below=false) {
     const hit=this.world.castShape(from,identity,ray,this.lens,.024,max,true,R.QueryFilterFlags.ONLY_FIXED)
     let length=hit ? Math.max(.64,hit.time_of_impact-.08) : max
     for(let i=.56;i<=length;i+=.29){
       const x=from.x+ray.x*i,y=from.y+ray.y*i,z=from.z+ray.z*i
-      if(y<Math.max(this.land.floor(x,z),this.land.water)+.24){
+      const low=below?this.land.ground(x,z):Math.max(this.land.floor(x,z),this.land.water)
+      if(y<low+.24||below&&y>this.land.water-.116){
         length=Math.max(.6,i-.25);break
       }
     }
@@ -99,6 +100,8 @@ export class Motor {
   delta=new T.Vector3()
   grounded=true
   gliding=false
+  diving=false
+  private finKick=0
   facing=Math.PI
   coyote=.1
   airTime=0
@@ -119,15 +122,51 @@ export class Motor {
     this.velocity.setScalar(0);this.impulse.setScalar(0)
     this.physics.warp(this.position)
     this.facing=face
-    this.grounded=true;this.gliding=this.jumpedTwice=false
+    this.grounded=true;this.gliding=this.jumpedTwice=this.diving=false;this.finKick=0
     this.coyote=.106;this.airTime=this.roll=this.dodgeCooldown=this.jumpBuffer=this.dodgeBuffer=this.step=0
     this.wet=this.position.y<=this.physics.land.water+.035
   }
   get speed(){return Math.hypot(this.velocity.x,this.velocity.z)}
   get invulnerable(){return this.roll>0 && this.roll<.695}
   push(angle:number,strength:number){this.impulse.set(Math.sin(angle)*strength,0,Math.cos(angle)*strength)}
+  get depth(){
+    const land=this.physics.land
+    return land.water-land.ground(this.position.x,this.position.z)
+  }
+  plunge(){
+    if(this.depth<2.72||!this.wet)return false
+    this.diving=true;this.gliding=this.grounded=false
+    this.roll=this.jumpBuffer=this.dodgeBuffer=this.finKick=0
+    this.impulse.setScalar(0);this.velocity.y=-4.46
+    this.emit('splash')
+    return true
+  }
+  surface(){
+    if(!this.diving)return
+    this.reset(this.position,this.facing)
+    this.emit('splash')
+  }
+  private swim(dt:number,m:Movement){
+    const gain=m.freeze?0:Math.min(1,Math.hypot(m.x,m.z))
+    if(gain>.08)this.facing=turn(this.facing,Math.atan2(m.x,m.z),decay(8.4,dt))
+    if(m.dodge&&this.dodgeCooldown<=0&&!m.freeze){
+      this.dodgeCooldown=.744;this.finKick=.32
+      this.emit('roll')
+    }
+    this.finKick=Math.max(0,this.finKick-dt)
+    this.roll=this.finKick>0?1-this.finKick/.32:0
+    const speed=this.finKick>0?11.6:5.76*gain
+    const t=decay(gain>0?8.74:13,dt)
+    this.velocity.x=mix(this.velocity.x,speed*Math.sin(this.facing),t)
+    this.velocity.z=mix(this.velocity.z,speed*Math.cos(this.facing),t)
+    this.velocity.y=mix(this.velocity.y,m.jumpHeld?7.1:-4.15,decay(8,dt))
+    this.delta.copy(this.velocity).multiplyScalar(dt)
+    this.physics.move(this.position,this.delta,false,true)
+    if(this.depth<2.36||this.position.y>=this.physics.land.water-.55&&this.velocity.y>0)this.surface()
+  }
   update(dt:number,m:Movement){
     this.dodgeCooldown=Math.max(0,this.dodgeCooldown-dt)
+    if(this.diving){this.swim(dt,m);return}
     this.coyote=this.grounded?.105:Math.max(0,this.coyote-dt)
     this.jumpBuffer=m.jump?.14:Math.max(0,this.jumpBuffer-dt)
     this.dodgeBuffer=m.dodge?.12:Math.max(0,this.dodgeBuffer-dt)

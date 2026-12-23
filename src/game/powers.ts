@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { screenWall } from '../art/veil.ts'
 import { knot } from '../art/ritual.ts'
 import { Lariat } from '../art/lariat.ts'
 import type { Enemy } from './enemy.ts'
@@ -8,6 +9,8 @@ import type { Party } from './party.ts'
 /** Abilities that outlive a cast. All timers use simulation time and stop
  * in menus. Their world anchors are discarded on restart and at gates. */
 export class Powers {
+  private curtain?:ReturnType<typeof screenWall>
+  private life=0
   private silk?:Lariat
   private pull?:{time:number;duration:number;strength:number;combat:boolean;complete?:(arrived:boolean)=>void}
   private anchor=new T.Vector3()
@@ -26,7 +29,8 @@ export class Powers {
   get g(){return this.party.g}
   clear(){
     if(this.trap)this.trap.root.visible=false
-    this.trigger=0
+    this.trigger=this.life=0
+    if(this.curtain)this.curtain.root.visible=false
     this.stopMotion()
   }
   get moving(){return !!this.pull||this.spin>0}
@@ -126,6 +130,31 @@ export class Powers {
     }
     return false
   }
+  get shielding(){return this.life>0}
+  wall(yaw:number){
+    const g=this.g
+    if(!this.curtain){
+      this.curtain=screenWall()
+      g.display.scene.add(this.curtain.root)
+    }
+    const w=this.curtain.root
+    w.position.copy(g.motor.position)
+    w.position.x+=Math.sin(yaw)*1.62;w.position.z+=Math.cos(yaw)*1.62
+    w.rotation.y=yaw
+    w.visible=true;this.life=5.6
+  }
+  repel(e:Enemy){
+    if(!this.curtain||this.life<=0||!e.alive||e.boss)return
+    const w=this.curtain.root,s=Math.sin(w.rotation.y),c=Math.cos(w.rotation.y)
+    const x=e.position.x-w.position.x,z=e.position.z-w.position.z
+    if(Math.abs(x*c-z*s)>2.72+e.radius*.24)return
+    const depth=x*s+z*c
+    if(Math.abs(depth)>e.radius+.22)return
+    // Newly cast walls sweep the near side clean.
+    const shift=(this.life>5.12||depth>0?1:-1)*(e.radius+.236)-depth
+    e.position.x+=s*shift;e.position.z+=c*shift
+    e.slow=Math.max(e.slow,.51)
+  }
   mine(strength:number){
     const g=this.g
     if(!this.trap){
@@ -154,6 +183,7 @@ export class Powers {
     g.audio.play('slam',0,.94,.8)
   }
   step(dt:number){
+    if(this.life>0)this.life=Math.max(0,this.life-dt)
     if(!this.trap||this.trigger<=0)return
     this.trigger-=dt
     const p=this.trap.root.position
@@ -166,6 +196,10 @@ export class Powers {
     }
   }
   animate(_dt:number,playing:boolean){
+    if(this.curtain){
+      this.curtain.root.visible=playing&&this.life>0
+      if(this.curtain.root.visible)this.curtain.update(this.g.elapsed,this.life)
+    }
     if(this.silk){
       if(playing&&this.pull)this.silk.draw(this.g.motor.position,this.anchor,this.pull.time,this.g.motor.facing)
       else this.silk.root.visible=false

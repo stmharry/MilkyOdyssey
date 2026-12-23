@@ -117,6 +117,7 @@ export class Party {
   sync(){
     const s=this.state,g=this.g
     const id=s.party.length>1?s.partner:undefined
+    if(g.motor.diving&&s.lead!=='fish'&&id!=='fish')g.motor.surface()
     if(this.leadId!==s.lead){
       this.wardrobe?.dispose();this.wardrobe=undefined
       if(this.lead!==this.base)disposeTree(this.lead.root)
@@ -256,6 +257,29 @@ export class Party {
         this.powers.hook(mark,strength,foe)
         break
       }
+      case 'fish':
+        for(const e of f.foes)if(e.alive&&distance(e.position,p)<7.7)e.slow=Math.max(3.2*strength,e.slow)
+        area(p,7.7,partner?26:34,36)
+        g.effects.burst('frost',p,yaw,1.77,0x69eaff)
+        g.audio.play('splash',0,1,.84)
+        break
+      case 'veil':
+        f.shield=Math.max(f.shield,5.36*strength)
+        this.powers.wall(yaw)
+        area(p,4.93,partner?19:27,58)
+        g.effects.burst('shield',p,yaw,1.22,0xffcb93)
+        g.audio.play('guard')
+        break
+      case 'bottle':{
+        const hp=f.health
+        f.health=Math.min(f.maxHP,hp+Math.round(f.maxHP*.42*strength))
+        f.immune=Math.max(f.immune,1.25)
+        f.signal('暖流　·　回復 '+Math.round(f.health-hp),1.1)
+        g.effects.burst('heal',p,yaw,1.38,0x9affe2)
+        g.audio.play('heal')
+        area(p,3.44,14,16)
+        return
+      }
       case 'mouse':
         area(target,4.81,partner?19:24,88)
         g.effects.burst('coin',target,yaw,1.42,0xffdb61)
@@ -302,15 +326,21 @@ export class Party {
     const position=c.root.position,p=m.position
     const land=g.world.land
     const a=g.camera.yaw
-    const side=g.fight.activeFight?2.06:1.65
-    const tail=g.fight.activeFight?1.12:.74
+    const side=m.diving?1.89:g.fight.activeFight?2.06:1.65
+    const tail=m.diving?-.24:g.fight.activeFight?.83:.74
     const v=this.offset.set(-Math.cos(a)*side+Math.sin(a)*tail,0,Math.sin(a)*side+Math.cos(a)*tail)
     const sight=this.last.copy(p);sight.y+=.88
     const length=v.length()
     v.normalize()
-    const clearance=g.physics.clearLength(sight,v,length)
-    if(clearance<.95)v.set(Math.sin(a),0,Math.cos(a)).multiplyScalar(g.physics.clearLength(sight,v,1.54))
-    else v.multiplyScalar(clearance)
+    let clearance=g.physics.clearLength(sight,v,length,m.diving)
+    if(clearance<1.04){
+      // The far shoulder stays in front of the lens, even in a narrow alley.
+      v.set(Math.cos(a),0,-Math.sin(a))
+      const opposite=g.physics.clearLength(sight,v,length,m.diving)
+      if(opposite>clearance)clearance=opposite
+      else v.set(-Math.cos(a),0,Math.sin(a))
+    }
+    v.multiplyScalar(clearance)
     this.follow.copy(p).add(v)
     if(this.trace&&this.buddyId==='dog'&&!g.fight.activeFight){
       const goal=this.tracking.waypoint??this.trace.position
@@ -326,6 +356,10 @@ export class Party {
     const flying=m.gliding&&this.buddyId==='rooster'
     if(this.fusion.active){
       this.fusion.guide(position)
+    }else if(m.diving){
+      this.follow.y=p.y+.21+.21*Math.sin(g.elapsed*2.76)
+      position.lerp(this.follow,Math.max(speed,decay(9.8,dt)))
+      position.y=Math.max(position.y,land.ground(position.x,position.z)+.32)
     }else if(this.powers.swinging){
       this.follow.copy(p)
       this.follow.x+=Math.cos(m.facing)*1.39
@@ -342,6 +376,16 @@ export class Party {
     }else{
       position.lerp(this.follow,speed)
       position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
+    }
+    // Catch the companion up after a camera reset. Do not let it linger
+    // between the lens and the lead actor during an orbit or a dive.
+    const x=position.x-p.x,z=position.z-p.z
+    const depth=x*Math.sin(a)+z*Math.cos(a)
+    const shoulder=x*Math.cos(a)-z*Math.sin(a)
+    if(!this.fusion.active&&!flying&&!this.leap&&!this.powers.swinging&&depth>-.17&&Math.abs(shoulder)<1.14){
+      const free=clearance>=1.14
+      if(free&&d>2.69)position.copy(this.follow)
+      else if(depth>-.06)c.root.visible=false
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
     const yaw=this.fusion.active||flying||this.powers.swinging?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
@@ -360,7 +404,7 @@ export class Party {
       this.bubble.scale.setScalar(1.13+.013*Math.sin(g.elapsed*9))
     }
     if(this.buddy)this.buddy.root.visible=playing
-    this.shadow.visible=playing&&!!this.buddy
+    this.shadow.visible=playing&&!!this.buddy&&!g.motor.diving
     this.tracking.update(dt,g.motor.position,playing?this.trace?.position:undefined,g.world.land,g.world.walls)
     if(!this.buddy||!playing)return
     this.fusion.render()

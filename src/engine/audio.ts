@@ -34,11 +34,15 @@ function graph(ctx: AudioContext) {
   compressor.attack.value = .003
   compressor.release.value = .16
   const synth = new Synth(ctx, compressor)
-  compressor.connect(master).connect(ctx.destination)
+  const depth = ctx.createBiquadFilter()
+  depth.type = 'lowpass'
+  depth.frequency.value = Math.min(20500, ctx.sampleRate * .49)
+  depth.Q.value = .025
+  compressor.connect(depth).connect(master).connect(ctx.destination)
   const water = bed(synth, 1180, .77, -.46)
   const wind = bed(synth, 311, 1.07, .27)
   const night = bed(synth, 3730, 12, .56)
-  return { ctx, synth, master, water, wind, night }
+  return { ctx, synth, master, water, wind, night, depth }
 }
 
 /** All public calls except unlock can safely run before the first touch. */
@@ -50,6 +54,7 @@ export class Soundscape {
   private suspension?: ReturnType<typeof setTimeout>
   private volume = { master: .85, music: .72, effects: .88 }
   private water = 0
+  private submerged = false
   private wind = 0
   private night = 0
   private region = 0
@@ -129,7 +134,12 @@ export class Soundscape {
     this.tick()
   }
 
-  ambience(water: number, wind: number, night: number): void {
+  ambience(water: number, wind: number, night: number, submerged = false): void {
+    if (this.audio && this.submerged !== submerged) {
+      this.submerged = submerged
+      const { ctx, depth } = this.audio
+      depth.frequency.setTargetAtTime(submerged ? 1130 : Math.min(20500, ctx.sampleRate*.49), ctx.currentTime, .086)
+    }
     this.water = clamp(water)
     this.wind = clamp(wind)
     this.night = clamp(night)

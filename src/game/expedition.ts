@@ -125,8 +125,8 @@ export class Expedition extends Locality {
   won(){
     if(this.complete||!this.defeated||this.g.fight.boss)return
     this.refresh()
+    this.g.effects.clear()
     this.g.audio.play('quest')
-    this.g.effects.burst('portal',this.get('sealAfter').root.position,0,2.1)
     this.talk('sealAfter',this.ch.outro,()=>{
       this.story.finish?.()
       this.reward('chapter'+this.id,90,'第'+(this.id+1)+'章完成　·　'+this.ch.title)

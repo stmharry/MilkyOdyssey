@@ -358,6 +358,9 @@ export class Adventure {
     const pose:Pose={speed:m.speed,roll:m.roll,air:m.grounded?0:1}
     this.hero.root.position.copy(p)
     if(m.grounded&&!m.roll)this.hero.root.position.y+=.012
+    this.hero.root.rotation.order='YXZ'
+    this.hero.root.rotation.x=m.diving?.51+.08*Math.sin(t*3.3):0
+    if(m.diving)this.hero.root.position.y+=.22
     this.dew.root.visible=!cover&&this.ui.mode!=='scene'
     if(cover){
       this.camera.cover(p,t)
@@ -375,12 +378,12 @@ export class Adventure {
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
-      if(m.gliding)pose.stance='glide'
+      if(m.gliding||m.diving)pose.stance='glide'
       if(this.party.powers.swinging){pose.punch=.96;pose.air=1;pose.speed=0;pose.stance='proud'}
       if(this.party.powers.rolling){pose.roll=this.party.powers.rotation;pose.speed=0}
     }
     this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
-    this.shadow.visible=this.hero.root.visible
+    this.shadow.visible=this.hero.root.visible&&!m.diving
     if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
     if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
@@ -398,8 +401,8 @@ export class Adventure {
     this.fight.animate(dt)
     this.party.animate(dt)
     this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
-    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.gliding?.92:.38,this.here===1?.7:0)
-    this.world.mirror.render(d.renderer,d.camera,d.quality,t)
+    this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.diving?.04:m.gliding?.92:.38,this.here===1?.7:0,m.diving)
+    if(!m.diving)this.world.mirror.render(d.renderer,d.camera,d.quality,t)
     if(this.ui.mode==='scene')d.draw(this.director.distance,this.director.aperture)
     else d.draw()
   }

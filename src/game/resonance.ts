@@ -9,9 +9,15 @@ export const moves={
   amber:{title:'落日牽星',strength:79,guard:77,reach:4.64,color:0xff9d94},
   merchant:{title:'利滾利',strength:48,guard:91,reach:6.44,color:0xffbf47},
   dunes:{title:'千層沙浪',strength:62,guard:94,reach:5.87,color:0xffd68e},
+  pearls:{title:'滿潮之夜',strength:55,guard:74,reach:8.12,color:0x95faff},
+  silk:{title:'天衣無縫',strength:62,guard:84,reach:6.36,color:0xffbeaa},
+  lantern:{title:'萬家燈火',strength:48,guard:64,reach:6.38,color:0xffe9a6},
   patrol:{title:'巡日小隊',strength:46,guard:52,reach:6.4,color:0x7fc3ff},
 }
 export function together(a:Role,b:Role){
+  if(a==='bottle'||b==='bottle')return 'lantern'
+  if(a==='veil'||b==='veil')return 'silk'
+  if(a==='fish'||b==='fish')return 'pearls'
   if(a==='powder'||b==='powder')return 'amber'
   if(a==='mouse'||b==='mouse')return 'merchant'
   if(a==='bean'||b==='bean')return 'dunes'

@@ -42,10 +42,27 @@ try{
     record.flags.push('rematch')
   }
   const stream=from.streamed?.length>0
+  const lastRegion=Math.max(0,...from.streamed.map(s=>Number(s.match(/region-(\d+)-/)[1])))
   if(stream){
     // Preserve a journey already in a lazily loaded province. Keep the
     // original order of party roles used by the schema migrator.
     Object.assign(record,{schema:5,region:1,visits:[0,1],at:{x:10,z:9.6,yaw:.72},party:['frog','egg','dog','rooster']})
+    if(lastRegion>1){
+      const order=['frog','egg','dog','rooster','fish','sigma','trickster','veil','mouse','little','bean','powder','cat','rabbit','soy','tea','bottle']
+      const recruited=[['frog','egg','dog'],['rooster','trickster','little'],['powder','mouse','bean'],
+        ['fish','veil','bottle'],['rabbit','cat'],['soy','tea'],['sigma']].slice(0,lastRegion).flat()
+      record.party=order.filter(role=>recruited.includes(role))
+      record.visits=Array.from({length:lastRegion+1},(_,i)=>i)
+      record.region=lastRegion
+      record.at={x:0,z:[26,33,33,33,32,32,33][lastRegion],yaw:.31}
+      for(let i=1;i<lastRegion;i++)record.flags.push('boss'+i,'chapter'+i)
+      record.flags.push('r1/soar','r1/join-trickster','r1/join-little')
+      if(lastRegion>2){
+        record.times={race:2950}
+        record.flags.push('r2/race','r2/shared','r2/rope')
+        record.bonds.powder=12
+      }
+    }
     record.bonds.rooster=7
     record.flags.push('r1/heard','r1/hollow','r1/brook','r1/crown','r1/forhim','r1/join-rooster')
   }
@@ -106,7 +123,7 @@ try{
   if(stream){
     const content=await page.evaluate(async id=>(await (await caches.open('milky-odyssey@'+id)).keys()).map(it=>it.url),next.id)
     for(const file of next.streamed){
-      const visited=file.includes('/region-1-')
+      const visited=file.includes('/region-'+lastRegion+'-')
       assert.equal(content.includes(new URL(file,'http://localhost:4182/MilkyOdyssey/').href),visited,file)
     }
     console.log('Retained visited province without loading undiscovered provinces')

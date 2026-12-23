@@ -44,6 +44,20 @@ export async function route(region,visit,options={}){
         g.camera.reset(yaw)
         frameLogic(2)
       }
+      window.walkTo=(at,stop=1.63,max=840)=>{
+        const p=g.motor.position,t=typeof at==='string'?g.village.get(at).root.position:at
+        let frame=0
+        while(frame<max&&Math.hypot(t.x-p.x,t.z-p.z)>stop&&g.ui.mode==='playing'){
+          const a=Math.atan2(t.x-p.x,t.z-p.z)-g.camera.yaw
+          g.input.x=Math.sin(a);g.input.z=Math.cos(a)
+          frameLogic(1)
+          frame++
+        }
+        g.input.x=g.input.z=0
+        frameLogic(5)
+        if(frame===max)throw Error('Walk blocked '+JSON.stringify(at)+' '+JSON.stringify(where()))
+        return frame
+      }
       window.use=(id,dx=0,dz=1.31,yaw=0)=>{
         place(id,dx,dz,yaw)
         if(g.village.active?.id!==id)throw Error('Expected '+id+', got '+g.village.active?.id+' '+JSON.stringify(where()))
