@@ -19,6 +19,8 @@ import { Dew } from './dew.ts'
 import { Director } from './director.ts'
 import { Village } from './village.ts'
 import { Combat } from './combat.ts'
+import { Workshop } from '../ui/workshop.ts'
+import { reward,unclaimed } from './economy.ts'
 import { Journal } from './save.ts'
 
 const DT=1/60
@@ -37,6 +39,7 @@ export class Adventure {
   input:Input
   ui:Shell
   book=new Journal()
+  workshop=new Workshop(this)
   village:Village
   director:Director
   fight:Combat
@@ -151,21 +154,27 @@ export class Adventure {
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
-      this.ui.panel('map','奶蛙村','小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew))
+      this.ui.panel('map','奶蛙村','小徑與地標',chart(this.world.land,this.motor.position,this.camera.yaw,this.dew,this.book.has('met')))
       return
     }
     const state=this.saveData
     this.ui.panel('menu','旅途手札',`奶蛙村　·　${this.dew.count}/8 晨露　·　${state.coins} 蛙幣`,[
       option('close','繼續旅程','play'),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
-      option('journal','委託與回憶','scroll'),option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
+      option('journal','委託與回憶','scroll'),
+      option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
+      option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
+      option('controls','操作說明','compass'),option('settings','遊戲設定','settings'),
       option('return','回到風起坡','home'),option('title','回到標題畫面','back'),
     ].join(''))
   }
   command(id:string) {
     this.audio.play('ui',0,.7)
-    if(this.party.album.command(id))return
-    if(this.ui.page==='party')this.draw(0)
+    if(this.party.album.command(id)||this.workshop.command(id))return
+    if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
+      this.display.renderer.shadowMap.needsUpdate=true
+      this.draw(0)
+    }
     switch(id){
       case 'begin':this.start();break
       case 'sound':this.saveData.settings.sound=!this.saveData.settings.sound;this.configure();this.save();break
@@ -247,7 +256,7 @@ export class Adventure {
       if(this.dew.count===this.dew.items.length){
         this.audio.play('win')
         this.ui.toast('白河的第一道光　·　晨露已集齊',3900)
-      }else this.ui.toast(`${label}的晨露　+8 蛙幣`,1850,true)
+      }else this.ui.toast(`${label}的晨露　+${reward(this.saveData,8)} 蛙幣`,1850,true)
       this.save()
     })
     if(this.played>=this.nextSave)this.save()
@@ -268,7 +277,8 @@ export class Adventure {
     if(this.ui.mode!=='playing'){
       this.ui.navigate(h)
       h.end()
-      if(this.ui.page==='party')this.party.album.draw(dt)
+      if(this.ui.page==='party'||this.ui.page==='gear')this.party.album.draw(dt)
+      else if(this.ui.page==='town')this.workshop.frame(dt)
       else if(this.ui.mode==='title'&&(!this.ui.page||this.display.dirty))this.draw(dt)
       else if(this.ui.mode==='paused'&&this.display.dirty)this.display.draw()
       return
@@ -318,6 +328,7 @@ export class Adventure {
     this.shadow.visible=this.hero.root.visible
     if(this.hero instanceof Hero)this.hero.detail(!cover&&this.ui.mode!=='scene'&&d.quality<2&&d.camera.position.distanceToSquared(p)>26)
     this.hero.animate(dt,pose)
+    if(!cover&&this.ui.mode!=='scene')this.party.wardrobe?.update(dt,pose)
     const land=this.world.land
     const floor=Math.max(land.water,land.floor(p.x,p.z))
     this.shadow.position.set(p.x,floor+.059,p.z)

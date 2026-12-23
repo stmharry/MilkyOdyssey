@@ -74,7 +74,9 @@ export class FightHUD {
     if(this.timer<=0)this.signal.hidden=true
     this.boss.hidden=!boss?.alive
     if(boss?.alive){
-      this.boss.firstElementChild!.textContent=`${boss.name}　${boss.phase===1?'壹':'貳'}`
+      this.boss.firstElementChild!.textContent=f.trial?
+        `回聲　${boss.phase===1?'壹':'貳'}　${f.trial.clock} 秒`:
+        `${boss.name}　${boss.phase===1?'壹':'貳'}`
       this.fills[0].style.transform=`scaleX(${boss.health/boss.max})`
       this.fills[1].style.transform=`scaleX(${boss.guard/boss.maxGuard})`
     }

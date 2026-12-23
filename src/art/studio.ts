@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { MeshBuilder, disposeTree, dropShadow } from './mesh.ts'
+import { Wardrobe } from './gear.ts'
 import type { Actor } from './contracts.ts'
 import type { Role } from '../game/roster.ts'
 import { createActor } from '../game/souls.ts'
@@ -14,6 +15,13 @@ export class Studio {
   private clock=0
   private start=0
   private actor?:Actor
+  private wardrobe?:Wardrobe
+  private fitted=false
+  private slot=-1
+  private clockStep=0
+  private refresh=false
+  private radius=0
+  private top=0
   private podium=new T.Group()
   private dust=new T.Group()
   private glyph=new T.Group()
@@ -80,7 +88,7 @@ export class Studio {
     }
     this.dust.add(dust.mesh(new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.73}),false))
     panel.addEventListener('pointerdown',e=>{
-      if(panel.dataset.page!=='party'||e.target!==panel)return
+      if(!['party','gear'].includes(panel.dataset.page??'')||e.target!==panel)return
       this.gesture={id:e.pointerId,x:e.clientX};this.vel=0
       panel.setPointerCapture(e.pointerId)
     })
@@ -92,9 +100,48 @@ export class Studio {
     })
     panel.addEventListener('lostpointercapture',()=>this.gesture=undefined)
   }
-  show(role:Role){
+  show(role:Role,gear?:string[],slot=-1){
+    const changed=role!==this.role
+    if(changed)this.change(role)
+    if(changed||slot!==this.slot){
+      this.slot=slot
+      this.vel=0
+      // Charms sit on the back or saddle. Face the pin toward the viewer.
+      const left=['egg','cat','veil','tea'].includes(role)
+      this.facing=slot===1?Math.PI+(left?.56:-.56):.31
+    }
+    this.refresh=true
+    this.fitted=!!gear?.some(Boolean)
+    if(gear)this.wardrobe??=new Wardrobe(this.actor!,role)
+    this.wardrobe?.equip(gear?.[0]??'',gear?.[1]??'',gear?.[2]??'')
+    if(this.fitted)this.measure()
+  }
+  // Bound the rotating silhouette, including asymmetric equipment on small
+  // characters. Scan the new rigid parts only while changing the outfit.
+  private measure(){
+    const model=this.actor!.root
+    const sample=new T.Vector3()
+    const pose={stance:'proud' as const}
+    this.actor!.animate(.07,pose)
+    this.wardrobe?.update(.07,pose)
+    model.position.y=.019
+    model.updateMatrixWorld(true)
+    let r2=0,top=this.height
+    model.traverse(o=>{
+      if(!(o instanceof T.Mesh)||!o.name.startsWith('gear.'))return
+      const attr=o.geometry.getAttribute('position')
+      for(let i=0;i<attr.count;i++){
+        const {x,y,z}=sample.fromBufferAttribute(attr,i).applyMatrix4(o.matrixWorld)
+        r2=Math.max(r2,x*x+z*z);top=Math.max(top,y)
+      }
+    })
+    this.radius=Math.sqrt(r2)
+    this.top=top
+  }
+  private change(role:Role){
     this.start=this.clock
-    if(role===this.role)return
+    this.wardrobe?.dispose()
+    this.wardrobe=undefined
     if(this.actor)disposeTree(this.actor.root)
     const actor=this.actor=createActor(role)
     this.glyph.add(actor.root)
@@ -108,6 +155,12 @@ export class Studio {
   draw(display:T.WebGLRenderer,dt:number,reduced:boolean){
     const {camera,area,center,actor}=this
     if(!actor)return
+    this.clockStep+=dt
+    const resize=Math.abs(this.area.x-this.area.y*display.domElement.width/display.domElement.height)>.0001
+    if(!this.refresh&&!this.gesture&&!resize&&this.clockStep<1/30-.001)return
+    this.refresh=false
+    dt=Math.min(.12,this.clockStep)
+    this.clockStep=0
     const w=display.domElement.width,h=display.domElement.height
     const wide=w>h
     const size=wide?Math.min(w*.498,h):Math.min(h*.495,w*.98)
@@ -121,16 +174,19 @@ export class Studio {
       this.facing+=this.vel*dt
       this.vel*=Math.exp(-8*dt)
     }
-    const rise=reduced?0:Math.exp(-11*age)
+    const rise=reduced||this.fitted?0:Math.exp(-11*age)
     actor.root.rotation.y=this.facing+Math.sin(1.4*this.clock)*.072-rise*.51
     actor.root.position.y=.019+rise*.22
-    actor.animate(dt,{stance:'proud',mouth:reduced?0:articulation(age,this.role)})
+    const pose={stance:'proud' as const,mouth:reduced?0:articulation(age,this.role)}
+    actor.animate(dt,pose)
+    this.wardrobe?.update(dt,pose)
     this.dust.rotation.y=this.clock*.064
     this.dust.position.y=Math.sin(this.clock*.73)*.21
     this.podium.rotation.y=this.facing*.4
     camera.fov=32
-    const distance=this.height*2.68/ratio
-    const height=this.height*.48
+    const height=this.fitted?Math.max(this.height*.54,this.top*.48):this.height*.48
+    const distance=(this.fitted?Math.max(this.height*(this.slot===1?2.86:3.08),
+      this.radius*4.19,(this.top-height)*4.17+this.radius*.23):this.height*2.68)/ratio
     camera.position.set(0,height+.191*distance,distance)
     camera.lookAt(0,height,0)
     camera.setViewOffset(w,h,(.5-center.x)*w,(center.y-.5)*h,w,h)

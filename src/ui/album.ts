@@ -10,9 +10,11 @@ export class Album {
   studio?:Studio
   role:Role='frog'
   constructor(private party:Party){}
+  useStudio(){
+    return this.studio??=new Studio(el('overlay'))
+  }
   open(id:string){
     const party=this.party,g=party.g,s=g.saveData
-    if(!this.studio)this.studio=new Studio(el('overlay'))
     if(g.ui.mode==='playing')g.pause()
     const wanted=id.split(':')[1] as Role|undefined
     const role=this.role=wanted&&s.party.includes(wanted)?wanted:s.lead
@@ -24,7 +26,7 @@ export class Album {
     const action=(slot:'lead'|'partner',label:string,now:string)=>
       `<button data-do="pick:${slot}:${role}" ${n<=1||s[slot]===role?'disabled':''}>${icon(s[slot]===role?'check':slot==='lead'?'star':'partner')} ${s[slot]===role?now:label}</button>`
     const bond=`<span class="hearts" aria-label="羈絆 ${stars} 級">${Array.from({length:5},(_,k)=>`<i class="${k<stars?'filled':''}">${icon('heart')}</i>`).join('')}</span>`
-    this.studio.show(role)
+    this.useStudio().show(role)
     g.audio.voice(role)
     g.ui.panel('party',names[role],trait.epithet,`
       <div class="albumTools">${n>1?turn(false):''}<span>${mark}　${i+1} / ${n}</span>${bond}${n>1?turn(true):''}</div>

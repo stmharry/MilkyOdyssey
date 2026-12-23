@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { MeshBuilder } from '../art/mesh.ts'
+import { reward } from './economy.ts'
 import type { Journal } from './save.ts'
 import type { Land } from '../world/valley.ts'
 import { distance, type XZ } from '../engine/math.ts'
@@ -54,7 +55,7 @@ export class Dew {
       if(!it.icon.visible)continue
       it.icon.position.y=it.position.y+.116*Math.sin(t*2.27+i)
       it.icon.rotation.y=Math.sin(t*1.35+i)*.76+t*.42
-      if(playing&&distance(it.position,p)<1.41&&Math.abs(it.position.y-p.y-1)<2.14&&this.book.find(it.id,8)){
+      if(playing&&distance(it.position,p)<1.41&&Math.abs(it.position.y-p.y-1)<2.14&&this.book.find(it.id,reward(this.book.data,8))){
         it.icon.visible=false;onTake(it.position,it.label)
       }
     }

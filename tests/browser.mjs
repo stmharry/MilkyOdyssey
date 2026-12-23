@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const url = process.argv[2] || 'http://localhost:4182/MilkyOdyssey/'
-const {version}=JSON.parse(readFileSync('package.json'))
+const version=process.env.EXPECTED||JSON.parse(readFileSync('package.json')).version
 const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_BIN||undefined,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-first-run']})
 const errors=[]

@@ -70,6 +70,7 @@ class Slot {
   update(t:number,pose:Pose,wind:number,tuck:number) {
     for(const piece of this.pieces) piece.animate(t,pose,wind,tuck)
   }
+  set visible(show:boolean){for(const p of this.pieces)p.root.visible=show}
   clear(){
     for(const piece of this.pieces) disposeTree(piece.root)
     this.pieces.length=0
@@ -128,6 +129,10 @@ export class Wardrobe {
     this.weapon.update(this.time,pose,this.wind,tuck)
     this.charm.update(this.time,pose,this.wind,tuck)
     this.outfit.update(this.time,pose,this.wind,tuck)
+  }
+
+  set visible(show:boolean){
+    this.weapon.visible=this.charm.visible=this.outfit.visible=show
   }
 
   dispose():void {

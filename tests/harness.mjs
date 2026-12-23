@@ -24,6 +24,8 @@ export async function withGame(check,options={}){
       for(const [file,patch] of [
         ['engine/display','Display.prototype.draw=function(){this.dirty=false}; window.__simulationOnly=true'],
         ['world/reflection','BankReflection.prototype.render=()=>{}'],
+        ['art/studio','Studio.prototype.draw=()=>{}'],
+        ['art/sites','Sites.prototype.draw=()=>{}'],
       ]){
         await page.route('**/src/'+file+'.ts*',async route=>{
           const response=await route.fetch()

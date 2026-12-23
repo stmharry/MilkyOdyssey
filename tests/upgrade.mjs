@@ -29,6 +29,18 @@ try{
   const save=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
   const record={schema:2,started:true,at:{x:-3.6,z:10.26,yaw:-.86},coins:232,found:['dew0/1','crate0/1','memory0/0'],
     flags:['met','well','bellStart','mill','echo','boss0'],settings:{sound:false,quality:0,sensitivity:1.15,reduced:true}}
+  const family=Number(from.version.split('.')[1])>=4
+  if(family){
+    Object.assign(record,{schema:3,lead:'dog',partner:'egg',party:['frog','egg','dog'],bonds:{dog:17,egg:5}})
+    record.flags.push('rescued0','post','chapter0')
+    record.found.push('boss0','nose0/0','nose0/1','nose0/2')
+  }
+  const equipped=Number(from.version.split('.')[1])>=5
+  if(equipped){
+    Object.assign(record,{schema:4,inventory:['scarf','reed','star'],gear:['reed','star','scarf'],
+      houses:[2,3,1],skills:[1,2,3],talents:[0,2,1],trials:2,fastest:12565,reserve:150050,lastIncome:Date.now()-330000})
+    record.flags.push('rematch')
+  }
   await page.addInitScript(({key,record})=>{
     if(!sessionStorage.getItem('seeded')){
       localStorage.setItem(key,JSON.stringify(record))
@@ -55,7 +67,9 @@ try{
     await page.locator('.begin').tap()
     await page.locator('#hud [data-do=menu]').tap()
     const state=await save()
-    for(const field of ['at','coins','found','flags'])assert.deepEqual(state[field],record[field])
+    for(const field of Object.keys(record)){
+      if(field!=='schema'&&field!=='settings')assert.deepEqual(state[field],record[field],field)
+    }
     for(const [name,v] of Object.entries(record.settings))assert.equal(state.settings[name],v)
   }
   await page.goto('http://localhost:4182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
@@ -94,9 +108,9 @@ try{
   await resume()
   const saved=await save()
   assert.ok(saved.schema>=3,'A pending legacy journey was not migrated')
-  assert.deepEqual(saved.party,['frog','egg'])
+  assert.deepEqual(saved.party,family?record.party:['frog','egg'])
   assert.equal(saved.partner,'egg')
-  assert.equal(saved.bonds.egg,1)
+  assert.equal(saved.bonds.egg,family?5:1)
   console.log('New game data preserved. Reloading offline.',saved.schema,saved.party)
   await ctx.setOffline(true)
   await page.reload({waitUntil:'domcontentloaded'})

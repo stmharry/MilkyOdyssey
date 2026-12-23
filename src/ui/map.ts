@@ -4,12 +4,13 @@ import { river } from '../world/valley.ts'
 import type { XZ } from '../engine/math.ts'
 
 const X=(x:number)=>50+x,Y=(z:number)=>50+z
-export function chart(land:Land,player:XZ,yaw:number,dew:Dew) {
+export function chart(land:Land,player:XZ,yaw:number,dew:Dew,shops=false) {
   const lines=land.roads.map(([x,z,u,v,w])=>`<line x1="${X(x)}" y1="${Y(z)}" x2="${X(u)}" y2="${Y(v)}" stroke="#adbc85" stroke-width="${w}" stroke-linecap="round"/>`).join('')
   const riverLine=Array.from({length:101},(_,x)=>`${x},${Y(river(x-50))}`).join(' ')
   const lots=land.lots.map(l=>`<g transform="translate(${X(l.x)} ${Y(l.z)}) rotate(${-l.yaw*57.296})">${l.type==='bridge'?'<rect x="-2.6" y="-7" width="5.2" height="14" fill="#c9a676"/>':
     `<path d="M-2 -1L0 -2.6 2 -1V2H-2Z" fill="#ffdda1" stroke="#624531" stroke-width=".5"/>`}</g>`).join('')
   const labels:[number,number,string][]=[[21,-11,'風車'],[-18,-24,'鐘野'],[14,-40,'山門'],[-14,23,'竹窗'],[0,33,'風起坡'],[24,26,'日照祠']]
+  if(shops)labels.push([-8.8,-17.4,'旅裝舖'],[-32.8,-18,'道場'])
   return `<div class="cartography">
     <svg viewBox="0 0 100 100" role="img" aria-label="地圖，北方在上，白色箭頭是你所在的位置">
       <defs><radialGradient id="land"><stop stop-color="#5a8264"/><stop offset="1" stop-color="#275049"/></radialGradient><clipPath id="rim"><circle cx="50" cy="50" r="46"/></clipPath></defs>

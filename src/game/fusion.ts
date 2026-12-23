@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { clamp, distance, heading, smooth, turn } from '../engine/math.ts'
 import type { Party } from './party.ts'
+import { active } from './economy.ts'
 import { bondLevel } from './souls.ts'
 import { action,el } from '../ui/shell.ts'
 import type { Role } from './roster.ts'
@@ -63,7 +64,7 @@ export class Fusion {
     const {state,leadId,buddyId,g}=this.party
     if(!buddyId)return
     const bond=bondLevel(state,leadId)+bondLevel(state,buddyId)
-    this.charge=Math.min(100,this.charge+amount*(.93+.035*bond))
+    this.charge=Math.min(100,this.charge+amount*(.93+.035*bond)*(active(state,2,2)?1.25:1))
     if(this.ready)g.audio.play('chime',0,.83,1.25)
   }
   private begin(){
@@ -94,7 +95,7 @@ export class Fusion {
     }
     for(const foe of f.foes){
       if(!foe.alive||distance(foe.position,this.aim)>move.reach+foe.radius*.6)continue
-      const n=foe.damage(move.strength*f.damageMultiplier,move.guard,heading(this.start,foe.position),10)
+      const n=foe.damage(move.strength*f.damageMultiplier*(g.saveData.gear[1]==='star'?1.3:1),move.guard,heading(this.start,foe.position),10)
       if(n>0){f.float(foe.position,String(n),'strong',foe.top);f.hits++;f.comboTimer=2.21}
     }
     g.effects.burst('slam',this.aim,this.yaw,move.reach*.38,move.color)

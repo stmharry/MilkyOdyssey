@@ -4,11 +4,14 @@ import { Homecoming } from './homecoming.ts'
 import { breakfast, buried } from '../art/picnic.ts'
 import { dogArt } from '../art/companions/travelers.ts'
 import { eggArt } from '../art/companions/egg.ts'
+import { placard } from '../art/placard.ts'
+import { Sites } from '../art/sites.ts'
+import { seconds } from './trial.ts'
 import { sigmaArt } from '../art/companions/echoes.ts'
 import { cairn, chest, guardian } from '../art/town.ts'
 import { spire, ledge } from '../world/ridge.ts'
 import { dropShadow, MeshBuilder } from '../art/mesh.ts'
-import { distance, heading, turn, decay, type XZ } from '../engine/math.ts'
+import { distance, heading, turn, decay, smooth, type XZ } from '../engine/math.ts'
 import { el } from '../ui/shell.ts'
 import { icon } from '../ui/icons.ts'
 import type { Adventure } from './adventure.ts'
@@ -61,7 +64,10 @@ export class Village {
   private ground:Adventure['world']['land']
   private echo=new T.Group()
   private sign=glow(0xffde74,2.6)
+  private plaques:PointOfInterest[]=[]
+  view:Sites
   constructor(private game:Adventure) {
+    this.view=new Sites(game)
     this.book=game.book;this.ground=game.world.land
     this.highland=spire(game.world.meadow.time)
     game.world.root.add(this.highland.root)
@@ -113,6 +119,17 @@ export class Village {
     this.point('gate','查看山門',gateway,11,-35.7,()=>this.talk('gate',[
       prose('山門告示','通往迷霧森林的山路已封。告示下方的小字寫著「請勿自行深入昨天」。','far'),
     ]),2.5,2.92)
+    const signs:[string,string,number,number][]=[
+      ['gear','旅裝舖',-5.57,-15.02],['learn','山風道場',-28.91,-21.44],
+      ['town:0','整修白河磨坊',9.42,-13.06],['town:1','整修橋頭食堂',3.39,-6.99],['town:2','整修山風驛站',8.18,-34.81],
+    ]
+    for(const [key,label,x,z] of signs){
+      const type=key==='gear'||key==='learn'?key:'town'
+      const board=placard(type)
+      const p=this.point(key.replace(':',''),label,board,x,z,()=>game.command(key),1.4,2.47)
+      p.enabled=()=>this.book.has(type==='town'?'chapter0':'met')
+      this.plaques.push(p)
+    }
     this.setupMarker()
     this.refresh()
   }
@@ -120,7 +137,7 @@ export class Village {
     const point:PointOfInterest={id,label,root,use,height,radius,enabled:()=>true}
     root.position.set(x,this.ground.floor(x,z),z)
     this.root.add(root);this.points.push(point)
-    if(id!=='gate')this.game.camera.lookPast(root,height,.59)
+    if(id!=='gate'&&!id.startsWith('town')&&id!=='gear'&&id!=='learn')this.game.camera.lookPast(root,height,.59)
     return point
   }
   private guest(id:string,label:string,actor:Actor,x:number,z:number,use:()=>void,height=1.3) {
@@ -290,6 +307,19 @@ export class Village {
   checkEcho(){
     if(!this.book.has('mill')){this.game.ui.toast('村鐘不在。基座上有幾枚小爪印。');return}
     if(this.book.has('echo')&&!this.book.has('boss0')){this.game.fight.invite();return}
+    if(this.book.has('chapter0')){
+      const s=this.book.data
+      const record=s.fastest?'最快 '+seconds(s.fastest)+'。':'第一名是你。第二名仍在睡覺。'
+      let again=false
+      this.talk('echo',[{
+        ...prose('鐘野　｜　回聲試煉',record+'　挑戰更強的鐘獸，獲得 60 蛙幣。無傷再得 30。','prop'),
+        choices:[
+          {label:'先歇一會兒',reply:[]},
+          {label:'再次敲鐘',reply:[],onChoose:()=>{again=true}},
+        ],
+      }],()=>{if(again)this.game.fight.invite(true)})
+      return
+    }
     if(this.book.has('echo')){
       this.talk('echo',[prose('奶蛙的手札','我把繩子留在石臺上。這樣牠回來時，就知道我來過了。','prop')]);return
     }
@@ -338,9 +368,11 @@ export class Village {
       this.game.camera.lookPast(table,1.31,1.51)
     }
     for(const p of this.points)if(p.id.startsWith('nose'))p.root.visible=p.enabled()&&p.id===this.game.party?.trace?.id
-    this.get('echo').label=b.has('echo')&&!b.has('boss0')?'敲響村鐘':'查看爪印'
+    this.get('echo').label=b.has('chapter0')?'回聲試煉':b.has('echo')&&!b.has('boss0')?'敲響村鐘':'查看爪印'
+    for(let i=0;i<3;i++)if(b.data.houses[i]===3)this.get('town'+i).label='查看村莊收益'
+    for(const p of this.plaques)p.root.visible=p.enabled()
     this.echo.visible=true
-    this.sign.visible=b.has('mill')&&!b.has('boss0')
+    this.sign.visible=b.has('chapter0')||(b.has('mill')&&!b.has('boss0'))
     this.lastActive='@refresh'
   }
   journal(){
@@ -348,6 +380,7 @@ export class Village {
       <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯說，先聽河，再看葉，最後才有風。</p>':''}</div>
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
+      ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　最快 '+seconds(this.book.data.fastest):''}</p></div>`:''}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
         `<div class="record"><h3>${s.title}</h3><p>${s.say}</p></div>`:
         `<div class="record"><h3>未拆的木匣</h3><p class="dim">${['竹窗後院的草叢','日照祠後方，朝向河岸','西邊河岸，一棵紅樹以西'][i]}</p></div>`).join('')}
@@ -410,6 +443,16 @@ export class Village {
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible)return
     this.steam.value=t
+    for(const p of this.plaques){
+      const {root}=p
+      const d=distance(root.position,player)
+      root.visible=p.enabled()&&g.ui.mode==='playing'&&d<13
+      if(!root.visible)continue
+      root.children[0].position.y=1.78+.062*Math.sin(t*2.53+root.position.x)
+      const scale=1-smooth(8,13,d)
+      root.scale.setScalar(.04+.96*scale)
+      root.quaternion.copy(g.display.camera.quaternion)
+    }
     this.watcher.animate(dt,{stance:'proud',look:.22})
     for(const {point,animate}of this.local){
       animate?.(dt)

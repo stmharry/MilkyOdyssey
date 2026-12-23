@@ -1,14 +1,14 @@
-#overlay[data-page=party]{
+#overlay:is([data-page=party],[data-page=gear]){
   backdrop-filter:none;-webkit-backdrop-filter:none;
   background:linear-gradient(90deg,transparent 33%,#071a2370 52%,#071924bd 100%);
   place-items:center end;touch-action:none
 }
-#overlay[data-page=party] .panel{
+#overlay:is([data-page=party],[data-page=gear]) .panel{
   width:min(48vw,655px);height:auto;border:none;box-shadow:none;background:none;padding:2vmin 3.7vmin 2vmin 1.2vmin;
 }
-#overlay[data-page=party] #head{padding-bottom:.45em;margin-bottom:.15em;border-bottom:1px solid #fadc9380}
-#overlay[data-page=party] .pageTitle small{font-size:clamp(12px,1.92vmin,16px)}
-#overlay[data-page=party] h2{font-size:clamp(24px,5.5vmin,44px)}
+#overlay:is([data-page=party],[data-page=gear]) #head{padding-bottom:.45em;margin-bottom:.15em;border-bottom:1px solid #fadc9380}
+#overlay:is([data-page=party],[data-page=gear]) .pageTitle small{font-size:clamp(12px,1.92vmin,16px)}
+#overlay:is([data-page=party],[data-page=gear]) h2{font-size:clamp(24px,5.5vmin,44px)}
 .albumTools,.enlist,.hearts,.portraits{display:flex;align-items:center}
 .albumTools{gap:.63em;justify-content:space-between;padding:.33em .17em .62em}
 .albumTools .round{width:clamp(38px,6vmin,49px);height:clamp(38px,6vmin,49px)}
@@ -33,16 +33,16 @@ blockquote{margin:.65em 0;padding:.57em 1em;border-left:2px solid var(--gold);co
 #mate i:empty,.touch #mate{display:none}
 #mate b{font-family:system-ui,sans-serif}
 @media(max-height:480px) and (orientation:landscape){
-  #overlay[data-page=party] .panel{padding:4px 8px}
-  #overlay[data-page=party] .pageTitle{gap:9px}
+  #overlay:is([data-page=party],[data-page=gear]) .panel{padding:4px 8px}
+  #overlay:is([data-page=party],[data-page=gear]) .pageTitle{gap:9px}
   .entry{margin-top:.49em}
   .entry p{font-size:.96em}
   .albumTools{gap:.28em}
   .enlist button{font-size:13px;padding:.28em}
 }
 @media(orientation:portrait){
-  #overlay[data-page=party]{background:linear-gradient(transparent 32%,#0b1f24cc 57%,#0c252d 100%);place-items:end center}
-  #overlay[data-page=party] .panel{height:51%;padding:.75em;width:100%}
+  #overlay:is([data-page=party],[data-page=gear]){background:linear-gradient(transparent 32%,#0b1f24cc 57%,#0c252d 100%);place-items:end center}
+  #overlay:is([data-page=party],[data-page=gear]) .panel{height:51%;padding:.75em;width:100%}
 }
 .action[data-action=partner] .resonance{pointer-events:none;position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#ffe59a var(--bond,0%),transparent 0%);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))}
 .action[data-action=partner].full{box-shadow:0 0 12px #ffe580d7}

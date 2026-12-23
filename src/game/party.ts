@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { heroShadow } from '../art/sole.ts'
 import { disposeTree } from '../art/mesh.ts'
+import { Wardrobe } from '../art/gear.ts'
 import { Fusion } from './fusion.ts'
 import { Tracking } from '../art/tracking.ts'
 import type { Actor } from '../art/contracts.ts'
@@ -22,6 +23,7 @@ export class Party {
   buddy?:Actor
   album:Album
   fusion:Fusion
+  wardrobe?:Wardrobe
   leadId:Role='frog'
   buddyId?:Role
   private shadow=heroShadow(()=>this.buddy)
@@ -67,7 +69,15 @@ export class Party {
   }
   get state(){return this.g.saveData}
   has(r:Role){return this.leadId===r||this.buddyId===r}
+  costume(){
+    const s=this.state
+    if(!this.wardrobe&&!s.gear.some(Boolean))return
+    this.wardrobe??=new Wardrobe(this.lead,this.leadId)
+    this.wardrobe.equip(s.gear[0],s.gear[1],s.gear[2])
+    this.g.display.renderer.shadowMap.needsUpdate=true
+  }
   story(value:boolean){
+    if(this.wardrobe)this.wardrobe.visible=!value
     this.g.hero=value?this.base:this.lead
     this.lead.root.visible=!value
     this.base.root.visible=value||this.lead===this.base
@@ -105,6 +115,7 @@ export class Party {
     const s=this.state,g=this.g
     const id=s.party.length>1?s.partner:undefined
     if(this.leadId!==s.lead){
+      this.wardrobe?.dispose();this.wardrobe=undefined
       if(this.lead!==this.base)disposeTree(this.lead.root)
       this.leadId=s.lead
       this.lead=s.lead==='frog'?this.base:createActor(s.lead)
@@ -120,6 +131,7 @@ export class Party {
         g.display.scene.add(this.buddy.root)
       }
     }
+    this.costume()
     this.story(false)
     this.fusion.sync()
     this.place()
@@ -195,7 +207,7 @@ export class Party {
       for(const e of f.foes)if(e.alive&&distance(e.position,origin)<r+e.radius*.54)this.strike(p,e,damage*strength,guard)
     }
     if(partner){
-      this.castTime=.71;this.cooldown=(role==='egg'?10:7.8)/strength
+      this.castTime=.71;this.cooldown=(role==='egg'?10:7.8)*f.supportScale/strength
       g.audio.voice(role)
       this.origin.copy(this.buddy?.root.position??p)
       this.aim.copy(target)
@@ -210,8 +222,8 @@ export class Party {
         break
       case 'dog':
         if(!foe){
-          this.findTrace();this.cooldown=partner?2.5:this.cooldown
-          if(!partner)f.skillTime=2.5
+          this.findTrace();this.cooldown=partner?2.5*f.supportScale:this.cooldown
+          if(!partner)f.skillTime=2.5*f.cooldownScale
           g.effects.burst('bell',p,yaw,.88,0x79ffe3)
           return
         }

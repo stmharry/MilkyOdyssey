@@ -1,9 +1,10 @@
 import { clamp } from '../engine/math.ts'
 import { roles, type Role } from './roster.ts'
+import { piece } from './economy.ts'
 import { spawn } from '../world/valley.ts'
 
 export const SAVE_KEY='milky-odyssey:journey'
-export const SCHEMA=3
+export const SCHEMA=4
 export interface Settings {
   sound:boolean
   music:number
@@ -19,8 +20,9 @@ export function fresh(now=Date.now()) {
     schema:SCHEMA, updatedAt:now, started:false, seconds:0, run:1, region:0,
     at:{...spawn,yaw:0}, flags:[] as string[], found:[] as string[], coins:0,
     party:['frog'] as Role[], lead:'frog' as Role, partner:'egg' as Role,
-    bonds:{} as Partial<Record<Role,number>>, skills:[0,0,0],
-    inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now,
+    bonds:{} as Partial<Record<Role,number>>, skills:[0,0,0],talents:[0,0,0],
+    inventory:[] as string[], gear:['','',''], houses:[0,0,0], lastIncome:now, reserve:0,
+    trials:0, fastest:0,
     settings:{sound:true,music:.68,effects:.85,quality:-1,sensitivity:1,reduced:false,guides:true,invert:false} as Settings,
   }
 }
@@ -60,9 +62,12 @@ export function migrate(input:unknown,now=Date.now()):Save {
   }
   if(s.party.includes('egg')&&!s.bonds.egg)s.bonds.egg=1
   s.skills=triple(input.skills,5)
-  s.houses=triple(input.houses,4)
+  s.talents=triple(input.talents,2).map((branch,tree)=>s.skills[tree]>=2?branch:0)
+  s.houses=triple(input.houses,3)
+  s.reserve=int(input.reserve,0,8*3600*1000*21)
+  s.trials=int(input.trials);s.fastest=int(input.fastest,0,86400000)
   s.inventory=strings(input.inventory)
-  if(Array.isArray(input.gear))for(let i=0;i<3;i++)if(s.inventory.includes(input.gear[i]))s.gear[i]=input.gear[i]
+  if(Array.isArray(input.gear))for(let i=0;i<3;i++)if(s.inventory.includes(input.gear[i])&&piece(input.gear[i])?.slot===i)s.gear[i]=input.gear[i]
   s.lastIncome=num(input.lastIncome,now,0,now)
   const cfg=input.settings
   if(dict(cfg)){

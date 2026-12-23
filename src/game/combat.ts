@@ -8,6 +8,8 @@ import type { Cue } from '../engine/audio.ts'
 import { FightHUD } from '../ui/fight.ts'
 import type { Adventure } from './adventure.ts'
 import { blows, chain, targetScore, type Blow } from './attacks.ts'
+import { active, reward } from './economy.ts'
+import { Trial } from './trial.ts'
 import { Enemy } from './enemy.ts'
 import { prose } from './director.ts'
 import { el, option } from '../ui/shell.ts'
@@ -34,7 +36,13 @@ export class Combat {
   hud:FightHUD
   health=100
   shield=0
-  armor=0
+  trial?:Trial
+  get armor(){
+    const s=this.game.saveData
+    const shell=s.gear[1]==='shell'?.86:1
+    const guard=active(s,1,2)&&this.health<this.maxHP*.5?.75:1
+    return 1-shell*guard
+  }
   danger=0
   skillTime=0
   tutorial=14
@@ -92,7 +100,20 @@ export class Combat {
   get altitude(){const p=this.game.motor.position;return p.y-this.game.world.land.floor(p.x,p.z)}
   get canFinish(){return !!this.finisher?.alive&&this.finisher.state==='exposed'&&distance(this.finisher.position,this.game.motor.position)<4.55}
   get activeFight(){return !!this.boss?.alive||this.danger>0}
-  get damageMultiplier(){return 1+this.game.saveData.skills[0]*.12}
+  get damageMultiplier(){
+    const s=this.game.saveData
+    return (1+s.skills[0]*.08)*(active(s,0,2)?1+.04*Math.min(6,this.hits):1)
+  }
+  get cooldownScale(){return 1-this.game.saveData.skills[2]*.06}
+  get supportScale(){return active(this.game.saveData,2,2)?.85:1}
+  reach(kind:Blow){
+    return blows[kind].reach+(this.game.saveData.gear[0]==='reed'&&kind!=='skill'&&kind!=='air'?1.1:0)
+  }
+  force(kind:Blow){
+    const s=this.game.saveData
+    const heavy=kind==='heavy'||kind==='rise'||kind==='air'
+    return blows[kind].poise*(s.gear[0]==='ladle'?1.32:1)*(heavy&&active(s,0,1)?1.35:1)
+  }
   spawn(kind:EnemyKind,id:string,at:XZ){
     const foe=new Enemy(this,kind,id,at)
     this.foes.push(foe);this.root.add(foe.root)
@@ -109,7 +130,7 @@ export class Combat {
   canBegin(){
     return !this.boss&&!this.foes.some(foe=>!foe.boss&&foe.alive&&distance(foe.home,this.arena.center)<this.arena.radius+1)
   }
-  invite(){
+  invite(again=false){
     const g=this.game
     if(this.boss)return
     if(!this.canBegin()){
@@ -119,13 +140,18 @@ export class Combat {
       if(next)this.lock=next
       return
     }
+    if(again&&!(g.world.land.id===0&&g.book.has('chapter0')))return
+    this.trial=again?new Trial():undefined
     const at=this.arena.center
     const boss=this.boss=this.spawn('boss','boss'+g.world.land.id,at)
+    if(this.trial)boss.health=boss.max=Math.round(boss.max*1.35)
     const root=boss.actor.root
     root.rotation.y=heading(at,g.motor.position)
     g.effects.clear()
     g.audio.play('boss');g.effects.burst('bell',root.position,root.rotation.y,2.2)
-    g.director.begin(root,[
+    g.director.begin(root,again?[
+      prose('鐘野　｜　回聲試煉','這一次裡面是空的。裡面的回音說，它不這麼認為。','boss'),
+    ]:[
       prose('鐘野　｜　初鳴','草地一沉。埋在土裡的村鐘站了起來，輕輕抖掉背上的苔蘚。','boss'),
       prose(boss.name,'鐘腹裡傳來細小的抓撓聲。先擊破外殼，聽清楚裡面的動靜。','boss'),
     ],()=>{
@@ -138,6 +164,7 @@ export class Combat {
     },2.59)
   }
   clear(removeAll=false) {
+    this.trial=undefined
     if(this.boss||removeAll){
       for(const f of [...this.foes]){
         if(!removeAll&&!f.boss)continue
@@ -206,6 +233,14 @@ export class Combat {
     const g=this.game
     this.slowTime=.78;this.counter=1.51;this.immune=.52
     g.party.fusion.earn(31)
+    if(active(g.saveData,1,1)){
+      const n=Math.min(Math.round(.08*this.maxHP),this.maxHP-this.health)
+      if(n>0){
+        this.health+=n
+        g.effects.burst('heal',g.motor.position,0,.87)
+        this.float(g.motor.position,'＋'+Math.ceil(n),'nature')
+      }
+    }
     this.signal('瞬隙　·　下一擊加倍',1.12)
     g.audio.play('perfect')
     g.effects.burst('perfect',g.motor.position,g.motor.facing)
@@ -221,7 +256,8 @@ export class Combat {
       this.float(m.position,'格擋','nature')
       return
     }
-    const n=Math.max(1,Math.round(damage*(1+.056*g.world.land.id+.11*(g.saveData.run-1))*(1-this.armor)))
+    if(this.trial)this.trial.hurt=true
+    const n=Math.max(1,Math.round(damage*(this.trial?1.15:1)*(1+.056*g.world.land.id+.11*(g.saveData.run-1))*(1-this.armor)))
     this.health=Math.max(0,this.health-n);this.red=1;this.immune=.76
     this.flinch=.265;this.comboTimer=this.hits=this.charge=this.queued=0
     this.active=undefined;this.heavy=this.wind=this.wasHeld=false
@@ -239,9 +275,10 @@ export class Combat {
   }
   vanquished(foe:Enemy) {
     const g=this.game,isBoss=foe.boss
-    const amount=isBoss?125:foe.kind==='brute'?21:14
+    const replay=isBoss&&this.trial
+    const amount=replay?replay.finish(g.saveData):isBoss?125:reward(g.saveData,foe.kind==='brute'?21:14)
     if(this.lock===foe)this.lock=undefined
-    const first=g.book.find(foe.id,amount)
+    const first=replay?amount>0:g.book.find(foe.id,amount)
     if(first){g.party.gain(isBoss?4:1);g.party.gain(isBoss?3:1,g.saveData.lead)}
     if(first)this.float(foe.position,`＋${amount} 蛙幣`,'nature',foe.top+.55)
     this.soundAt(isBoss?'win':'break',foe.position)
@@ -261,7 +298,7 @@ export class Combat {
     this.charge=this.queued=0;this.heavy=false
     this.comboWindow=.97
     const yaw=Math.hypot(dx,dz)>.21?Math.atan2(dx,dz):m.facing
-    const target=kind==='finish'?this.finisher:this.target(spec.reach+.86,yaw)
+    const target=kind==='finish'?this.finisher:this.target(this.reach(kind)+.86,yaw)
     this.aim=target?heading(m.position,target.position):yaw
     m.facing=this.aim
     if(kind==='air')m.velocity.y=-24
@@ -271,7 +308,7 @@ export class Combat {
       g.audio.play('boss',0,.54,1.5)
     }
     if(kind==='skill'){
-      this.skillTime=5.35;this.immune=.47;g.audio.play('spell')
+      this.skillTime=5.35*this.cooldownScale;this.immune=.47;g.audio.play('spell')
     }
     if(spec.travel)m.push(this.aim,spec.travel)
     g.audio.play(kind==='heavy'||kind==='rise'?'heavy':'punch',0,.62,.91+this.index*.069)
@@ -290,15 +327,17 @@ export class Combat {
       g.party.cast(g.saveData.lead,false)
       return
     }
+    const reach=this.reach(kind)
+    const power=this.damageMultiplier*this.power*(g.saveData.gear[0]==='blade'?1.18:1)
     const finish=kind==='finish'
     const effect=kind==='air'||kind==='skill'?'slam':kind==='rise'?'uppercut':finish?'fusion':'slash'
     g.effects.burst(effect,m.position,this.aim,finish?1.51:kind==='skill'?1.55:strong?1.17:.83)
     let landed=false
     for(const foe of this.foes){
-      if(!foe.alive||!this.canTouch(foe.position,spec.reach+foe.radius*.54,spec.arc))continue
+      if(!foe.alive||!this.canTouch(foe.position,reach+foe.radius*.54,spec.arc))continue
       if(Math.abs(foe.position.y-m.position.y)>3.4)continue
       const actualFinish=finish&&foe===this.finisher
-      const hit=foe.damage(spec.power*this.damageMultiplier*this.power,spec.poise,heading(m.position,foe.position),strong?8.5:2.6,actualFinish)
+      const hit=foe.damage(spec.power*power,this.force(kind),heading(m.position,foe.position),strong?8.5:2.6,actualFinish)
       if(!hit)continue
       landed=true
       g.party.fusion.earn(strong?17:11)
@@ -310,12 +349,13 @@ export class Combat {
       this.soundAt(strong?'heavy':'hit',impact,.93,.87+(this.hits%4)*.08)
     }
     for(const c of this.crates){
-      if(!c.model.visible||!this.canTouch(c.model.position,spec.reach+.5,spec.arc))continue
+      if(!c.model.visible||!this.canTouch(c.model.position,reach+.5,spec.arc))continue
       c.model.visible=false
       g.effects.burst('break',c.model.position,this.aim)
       this.soundAt('break',c.model.position)
-      if(g.book.find(c.id,9)){
-        g.effects.burst('coin',c.model.position,this.aim);this.float(c.model.position,'＋9 蛙幣','nature')
+      const amount=reward(g.saveData,9)
+      if(g.book.find(c.id,amount)){
+        g.effects.burst('coin',c.model.position,this.aim);this.float(c.model.position,'＋'+amount+' 蛙幣','nature')
         g.save()
       }
       landed=true
@@ -376,6 +416,7 @@ export class Combat {
   }
   step(real:number,dx:number,dz:number) {
     const g=this.game,m=g.motor,h=g.input
+    if(this.trial&&this.boss?.alive)this.trial.ticks++
     if(this.stopped>0){
       this.stopped=Math.max(0,this.stopped-real)
       if(h.pressed('attack'))this.queued=.275
@@ -408,10 +449,11 @@ export class Combat {
     }
     if(!dodge&&!fused)this.advance(playerTime,dx,dz)
     const before=m.roll
-    const speed=this.active?2.58:this.charge>.36?3.24:6.32
+    const rapid=active(g.saveData,2,1)
+    const speed=this.active?2.58:this.charge>.36?3.24:6.32*(rapid?1.12:1)
     m.update(playerTime,{
       x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
-      speed,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
+      speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })
     if(!before&&m.roll>0){
       for(const foe of this.foes)if(foe.testDodge())break
@@ -430,9 +472,15 @@ export class Combat {
     if(this.winAt>0){
       this.winAt-=dt
       if(this.winAt<=0){
+        if(this.boss){
+          disposeTree(this.boss.root)
+          this.foes.splice(this.foes.indexOf(this.boss),1)
+        }
         this.boss=undefined
         this.health=this.maxHP
-        g.ui.toast('鐘野恢復寧靜　·　村鐘上傳來三聲輕響',3e3)
+        if(this.trial)g.ui.toast(this.trial.result,5100)
+        else g.ui.toast('鐘野恢復寧靜　·　村鐘上傳來三聲輕響',3e3)
+        this.trial=undefined
       }
     }
     if(!this.activeFight&&this.health<this.maxHP)this.health=Math.min(this.maxHP,this.health+dt*7)

@@ -4,9 +4,11 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 第三碗 · v0.4.0
+## 爐火重燃 · v0.5.0
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
+
+在手札裡打開旅裝舖試穿，也能到山風道場修習。吃完第一章的早飯後，可以在白河重建修復三處建築，收取村莊收益。回鐘野的石臺，還能再次挑戰鐘獸。
 
 | 操作 | 手機 | 鍵鼠 | 標準手把 |
 |---|---|---|---|
@@ -41,6 +43,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
 
 For a second engine, use `npx playwright install webkit` and `node tests/webkit.mjs`. The WebKit check covers launch, a tap on the opening control, walking, pausing and reload. Use `node tests/meeting.mjs` to capture the first conversation and verify the saved choice, or `node tests/transfer.mjs` in Chromium to inspect fresh-install network requests and cached assets. To exercise an upgrade, start a preview with the previous version in `dist/`, update the source and package version, then run `node tests/upgrade.mjs`. This rebuilds the local production bundle while its previous service worker is still active.
+
+Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` and `node tests/fusion.mjs` against the development build to exercise the first chapter. Use `node tests/trial.mjs` and `node tests/workshop.mjs` for a second bell encounter, gear, training and rebuilding. The production WebKit journey test is `node tests/homecoming.mjs`.
 
 Run `node tests/interrupted.mjs` against a local production preview to simulate a broken offline update. The test creates a temporary copy of the worker in the preview directory, changes one file reference and checks that the previous version can still serve all of its files offline.
 
