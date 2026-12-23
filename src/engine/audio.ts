@@ -1,6 +1,7 @@
 import type { Role } from '../game/roster.ts'
 import { clamp } from './math.ts'
 import { effect, greeting, type Cue } from './sound/cues.ts'
+import { footfall, type Footing } from './sound/footfalls.ts'
 import { score, type Mood } from './sound/score.ts'
 import { patch, Synth } from './sound/synth.ts'
 
@@ -149,6 +150,12 @@ export class Soundscape {
     if (!this.audio || this.paused || !this.volume.effects || !this.volume.master) return
     const { synth, ctx } = this.audio
     effect(cue, patch(synth, 'effects', ctx.currentTime + .005, clamp(pan, -1, 1), clamp(gain, 0, 2), clamp(pitch, .25, 4)))
+  }
+
+  footfall(surface: Footing, speed: number, landing: boolean, side: number): void {
+    if (!this.audio || this.paused || !this.volume.effects || !this.volume.master) return
+    const { synth, ctx } = this.audio
+    footfall(surface, speed, landing, side, patch(synth, 'effects', ctx.currentTime + .005))
   }
 
   voice(role: Role, pan = 0): void {
