@@ -1,3 +1,4 @@
+import { pave } from './footing.ts'
 import { clipPatches } from './visibility.ts'
 import * as T from 'three'
 import { MeshBuilder,tint } from '../art/mesh.ts'
@@ -10,6 +11,7 @@ const {sin,cos}=Math
 /** The original crossing follows the low ridge. Flat stones sit flush with the
  * sampled walking surface, with broken shoulders and grass in the wider gaps. */
 export function stonework(land:Land,contact:GroundContacts) {
+  const mark=pave(land)
   const m=new MeshBuilder(),r=random(8075)
   const stone=new T.Color(0xd8c9ae)
   const face=new T.Color(0x736b67),lichen=new T.Color(0x979349)
@@ -27,6 +29,7 @@ export function stonework(land:Land,contact:GroundContacts) {
     const bevel=bank?.16:.086
     const wear=r(.84,1.07)
     const across=cos(yaw),along=sin(yaw)
+    mark(x,z,w,d,across,along)
     for(const [a,b] of steps){
       const width=w*a*r(.888,1.073),depth=d*b*r(.834,1.069)
       const dx=across*width+along*depth,dz=across*depth-along*width

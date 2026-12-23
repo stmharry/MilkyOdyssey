@@ -4,12 +4,15 @@ import { Party } from './party.ts'
 import { journeys,chooseJourney } from './journeys.ts'
 import { Hero, type Pose } from '../art/hero.ts'
 import { heroShadow } from '../art/sole.ts'
+import { StrikeTrail } from '../art/effects/trail.ts'
+import { Footprints } from '../world/footprints.ts'
+import { footing } from '../world/footing.ts'
 import { Effects } from '../art/effects.ts'
 import { Display } from '../engine/display.ts'
 import { Soundscape } from '../engine/audio.ts'
 import { Input } from '../engine/input.ts'
 import { Chase } from '../engine/camera.ts'
-import { Collision, Motor, type MotionEvent } from '../engine/physics.ts'
+import { Collision, Motor, type FootContact, type MotionEvent } from '../engine/physics.ts'
 import { clamp, smooth } from '../engine/math.ts'
 import { Landscape } from '../world/world.ts'
 import { Breeze } from '../world/life.ts'
@@ -39,6 +42,9 @@ export class Adventure {
   party:Party
   shadow=heroShadow(()=>this.hero)
   effects=new Effects()
+  trail=new StrikeTrail()
+  tracks=new Footprints()
+  private side=1
   audio=new Soundscape()
   life:Breeze
   motor:Motor
@@ -68,13 +74,13 @@ export class Adventure {
     this.world=new Landscape(scene,small)
     this.sightlines()
     this.physics=new Collision(this.world.land,this.world.walls)
-    this.motor=new Motor(this.physics,e=>this.motion(e))
+    this.motor=new Motor(this.physics,(e,foot)=>this.motion(e,foot))
     this.life=new Breeze(this.world.land.seed)
     this.dew=new Dew(this.book,this.world.land)
     this.hero.root.position.copy(this.motor.position)
     this.hero.root.rotation.y=-.977
     this.hero.animate(1,{stance:'ponder'})
-    scene.add(this.hero.root,this.shadow,this.effects.root,this.life.root,this.dew.root)
+    scene.add(this.hero.root,this.shadow,this.effects.root,this.trail.root,this.tracks.root,this.life.root,this.dew.root)
     shell(this.book.data.started)
     this.ui=new Shell(el('ui'),id=>this.command(id))
     this.input=new Input(el('ui'),()=>this.audio.unlock())
@@ -90,6 +96,7 @@ export class Adventure {
         Object.assign(settings,{[key]:node.type==='checkbox'?node.checked:Number(node.value)})
         if(key==='quality')this.display.select(settings.quality)
         this.configure();this.save()
+        if(key==='haptics'&&settings.haptics)this.input.haptics.pulse('guard')
       }
     })
     this.configure()
@@ -125,7 +132,7 @@ export class Adventure {
     const next=pack?.region
     if(this.world.land.id===(next?.land.id??0))return
     f.clear(true)
-    this.effects.clear()
+    this.clearEffects()
     this.party.reset()
     this.physics.dispose()
     disposeTree(this.village.root)
@@ -137,7 +144,7 @@ export class Adventure {
     this.sightlines()
     const land=this.world.land
     this.physics=new Collision(land,this.world.walls)
-    this.motor=new Motor(this.physics,e=>this.motion(e))
+    this.motor=new Motor(this.physics,(e,foot)=>this.motion(e,foot))
     this.life=new Breeze(land.seed)
     this.dew=new Dew(this.book,land,next?.dew)
     d.scene.add(this.dew.root,this.life.root)
@@ -156,6 +163,7 @@ export class Adventure {
   get place(){return regions[this.here]}
   configure() {
     const cfg=this.saveData.settings
+    this.input.haptics.enabled=cfg.haptics
     this.audio.setVolume(cfg.sound?.87:0,cfg.music,cfg.effects)
     this.ui.syncVolume(cfg.sound)
   }
@@ -250,7 +258,7 @@ export class Adventure {
       case 'center':this.camera.reset(this.motor.facing-Math.PI);break
       case 'return':
         this.fight.clear()
-        this.motor.reset(this.world.land.spawn);this.camera.reset();this.effects.clear()
+        this.motor.reset(this.world.land.spawn);this.camera.reset();this.clearEffects()
         this.party.reset()
         this.ui.screen('playing',this.input);this.save();break
       case 'close':
@@ -262,7 +270,7 @@ export class Adventure {
         this.motor.reset(this.world.land.spawn)
         this.party.story(true)
         this.hero.root.rotation.y=-.977
-        this.effects.clear()
+        this.clearEffects()
         this.fight.clear()
         this.audio.scene(0,'title')
         this.ui.screen('title',this.input)
@@ -270,18 +278,37 @@ export class Adventure {
         break
     }
   }
-  motion(e:MotionEvent) {
+  private clearEffects(){
+    this.effects.clear()
+    this.trail.clear()
+    this.tracks.clear()
+    this.side=1
+  }
+  motion(e:MotionEvent,contact?:FootContact) {
     const p=this.motor.position
     this.village.event(e)
     if(e==='boundary'){this.ui.toast('山徑消失在霧裡。先回到小路上吧。');return}
-    if(e==='step'){
-      this.audio.play('step',0,.67,.92+Math.random()*.16)
-      if(this.motor.speed>4.6)this.effects.burst('dust',p,this.motor.facing,.52)
+    const m=this.motor
+    if(contact||e==='step'||e==='land'){
+      const land=this.world.land
+      const surface=footing(land,p.x,p.z,m.wet)
+      const landing=contact==='land'||e==='land'
+      this.side=-this.side
+      this.audio.footfall(surface,m.speed,landing,this.side)
+      this.tracks.step(land,p,m.facing,this.side,surface,this.party.leadId,landing)
+      if(landing)this.tracks.step(land,p,m.facing,-this.side,surface,this.party.leadId,true)
+      if(m.wet)this.effects.burst('splash',p,m.facing,landing?.94:.63)
+      else{
+        const tint=surface==='snow'?0xcfecff:surface==='sand'?0xfac378:surface==='grass'?0xcddd8d:undefined
+        if(landing){
+          this.effects.burst('landing',p,m.facing,.82,tint)
+          this.camera.shake=.026
+        }else if(m.speed>4.6&&surface!=='wood'&&surface!=='stone')this.effects.burst('dust',p,m.facing,.52,tint)
+      }
       return
     }
     this.audio.play(e==='roll'?'dash':e)
-    this.effects.burst(e==='roll'?'dodge':e==='land'?'landing':e,p,this.motor.facing,e==='splash'?.68:.82)
-    if(e==='land')this.camera.shake=.026
+    this.effects.burst(e==='roll'?'dodge':e,p,m.facing,e==='splash'?.68:.82)
   }
   hints() {
     const input=this.input
@@ -417,7 +444,13 @@ export class Adventure {
     this.village.animate(t,dt)
     this.fight.animate(dt)
     this.party.animate(dt)
-    this.effects.update(this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt,d.camera)
+    const fx=this.fight.stopped>0?0:this.fight.slowTime>0?dt*.56:dt
+    if(this.ui.mode==='playing'){
+      this.tracks.update(fx)
+      if(!this.saveData.settings.reduced)this.trail.update(fx,this.hero,pose,this.fight.active,this.saveData.gear[0],d.camera)
+      else this.trail.clear()
+    }else this.trail.clear()
+    this.effects.update(fx,d.camera)
     this.audio.ambience(1-smooth(.7,12,land.bank(p.x,p.z)),m.diving?.04:m.gliding?.92:.38,this.here===1?.7:this.world.air.evening.value,m.diving)
     if(!m.diving)this.world.mirror.render(d.renderer,d.camera,d.quality,t)
     if(this.ui.mode==='scene')d.draw(this.director.distance,this.director.aperture)

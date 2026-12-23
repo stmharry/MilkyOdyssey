@@ -1,3 +1,4 @@
+import { Haptics } from './haptics.ts'
 import { clamp } from './math.ts'
 
 const binding:Record<string,Action>={
@@ -10,16 +11,25 @@ const buttons:Partial<Record<number,Action>>={
   8:'map',9:'menu',10:'center',11:'lock',12:'up',13:'down',14:'left',15:'right',6:'fusion',
 }
 export type Action='jump'|'attack'|'skill'|'dodge'|'partner'|'menu'|'lock'|'interact'|'map'|'accept'|'center'|'fusion'|'invite'|'up'|'down'|'left'|'right'
-type Pointer={kind:'move'|'look'|'key';x:number;y:number;key?:Action;element:HTMLElement}
-const dead=(x:number)=>Math.sign(x)*clamp((Math.abs(x)-.15)/.85)
+type Pointer={kind:'move'|'look'|'key';x:number;y:number;key?:Action;element:HTMLElement;turning?:boolean}
+// A circular dead zone preserves the stick angle as it crosses an axis.
+// The returned factor also normalizes pads with square physical gates.
+export function stickScale(x:number,z:number,dead=.15){
+  const l=Math.hypot(x,z)
+  return l>dead?clamp((l-dead)/(1-dead))/l:0
+}
+const padButtons=Object.keys(buttons).map(Number)
 const editable=(e:EventTarget|null)=>e instanceof HTMLInputElement||e instanceof HTMLSelectElement||e instanceof HTMLTextAreaElement
 
 export class Input {
   dx=0;dy=0;wheel=0
   x=0;z=0
+  attackInterrupted=0
+  aimed=false
   active=false
   gamepad=false
   touch=matchMedia('(pointer:coarse)').matches
+  readonly haptics=new Haptics(navigator)
   private down=new Set<string>()
   private edges=new Set<Action>()
   private keys=new Map<Action,Set<string>>()
@@ -38,6 +48,7 @@ export class Input {
     document.documentElement.classList.toggle('touch',this.touch)
     addEventListener('pointerdown',e=>{
       unlock()
+      this.haptics.select(e.pointerType==='touch'?'touch':'keys')
       if(e.pointerType==='touch'&&!this.touch){
         this.touch=true;document.documentElement.classList.add('touch')
       }
@@ -48,9 +59,10 @@ export class Input {
     area.addEventListener('pointerdown',e=>{
       if(!this.active)return
       const el=e.target as HTMLElement
-      const key=el.closest<HTMLElement>('[data-action]')?.dataset.action as Action|undefined
+      let key=el.closest<HTMLElement>('[data-action]')?.dataset.action as Action|undefined
       if(!key && el.closest('button,a,input,select,.interactive'))return
       if(e.pointerType==='mouse'&&e.button===1){this.tap('lock');return}
+      if(e.pointerType==='mouse'&&e.button===2&&!key)key='attack'
       if(e.pointerType==='mouse'&&e.button===0&&!key && document.pointerLockElement===area){
         this.button('attack','mouse',true);return
       }
@@ -58,12 +70,13 @@ export class Input {
       const kind=key?'key':moving?'move':'look'
       if(kind!=='key'&&[...this.pointers.values()].some(p=>p.kind===kind))return
       e.preventDefault()
-      const target=key?el.closest<HTMLElement>('[data-action]')!:area
+      const target=key?el.closest<HTMLElement>('[data-action]')??area:area
       if(!Number.isFinite(e.pointerId))return
       try{target.setPointerCapture(e.pointerId)}catch{return}
       this.pointers.set(e.pointerId,{kind,x:e.clientX,y:e.clientY,key,element:target})
       if(key) {
-        this.button(key,'p'+e.pointerId,true);target.classList.add('pressed')
+        this.button(key,'p'+e.pointerId,true)
+        if(target!==area)target.classList.add('pressed')
       } else if(moving) {
         this.stick.style.left=e.clientX+'px'
         this.stick.style.top=e.clientY+'px'
@@ -87,14 +100,32 @@ export class Input {
       }else if(p.kind==='look'){
         this.dx+=dx;this.dy+=dy;this.cursor+=Math.abs(dx)+Math.abs(dy)
         p.x=e.clientX;p.y=e.clientY
+      }else if(p.key==='attack'||p.key==='jump'){
+        // The action finger can also orbit. A second finger already on the
+        // free-look area always owns the view. A few pixels of grip drift
+        // should never steer a punch or disturb a double jump.
+        const radius=p.turning?0:e.pointerType==='mouse'?3:8
+        const travel=Math.hypot(dx,dy)
+        if(travel<=radius)return
+        let other=false
+        for(const drag of this.pointers.values())if(drag.kind==='look'||drag!==p&&drag.turning)other=true
+        p.x=e.clientX;p.y=e.clientY
+        if(other)return
+        p.turning=true
+        if(p.key==='attack')this.aimed=true
+        const weight=1-radius/travel
+        this.dx+=dx*weight;this.dy+=dy*weight
       }
     })
     const finish=(e:PointerEvent)=>{
-      if(e.pointerType==='mouse'&&e.button===0)this.button('attack','mouse',false)
+      if(e.pointerType==='mouse'&&(e.button===0||e.type!=='pointerup'))this.release('attack','mouse',e.type!=='pointerup')
       const p=this.pointers.get(e.pointerId);if(!p)return
       this.pointers.delete(e.pointerId)
       if(p.kind==='move')this.resetStick()
-      if(p.key){this.button(p.key,'p'+e.pointerId,false);p.element.classList.remove('pressed')}
+      if(p.key){
+        this.release(p.key,'p'+e.pointerId,e.type!=='pointerup')
+        if(!this.held(p.key))p.element.classList.remove('pressed')
+      }
       if(p.kind==='look'&&this.mouseLook&&this.cursor<8&&e.type==='pointerup')this.tap('attack')
     }
     for(const event of ['pointerup','lostpointercapture','pointercancel'])area.addEventListener(event,finish as EventListener)
@@ -103,7 +134,7 @@ export class Input {
     },{passive:false})
     addEventListener('keydown',e=>{
       if(editable(e.target)||e.ctrlKey||e.altKey||e.metaKey)return
-      if(!e.repeat)unlock()
+      if(!e.repeat){this.haptics.select('keys');unlock()}
       if(!this.active&&e.target instanceof HTMLButtonElement&&(e.code==='Space'||e.code==='Enter'))return
       if(e.code==='KeyV'&&this.active&&!e.repeat){
         if(document.pointerLockElement)document.exitPointerLock()
@@ -122,15 +153,28 @@ export class Input {
       const key=binding[e.code]
       if(key)this.button(key,e.code,false)
     })
+    document.addEventListener('pointerlockchange',()=>{
+      if(document.pointerLockElement!==area)this.release('attack','mouse',true)
+    })
     addEventListener('blur',()=>this.clear())
   }
   private button(key:Action,source:string,on:boolean) {
     let pressed=this.keys.get(key)
     if(!pressed){pressed=new Set();this.keys.set(key,pressed)}
     if(on){
-      if(!pressed.size)this.tap(key)
+      if(!pressed.size){
+        if(key==='attack')this.aimed=false
+        this.tap(key)
+      }
       pressed.add(source)
     } else pressed.delete(source)
+  }
+  private release(key:Action,source:string,cancel=false){
+    if(!this.keys.get(key)?.delete(source))return
+    if(cancel&&key==='attack'&&!this.held(key)){
+      this.edges.delete('attack')
+      this.attackInterrupted++
+    }
   }
   tap(key:Action){this.edges.add(key)}
   pressed(key:Action){return this.edges.delete(key)}
@@ -143,6 +187,8 @@ export class Input {
   }
   clear(){
     this.dx=this.dy=this.wheel=this.x=this.z=0
+    this.haptics.stop()
+    this.attackInterrupted++;this.aimed=false
     this.keys.clear();this.edges.clear();this.down.clear()
     this.resetStick()
     for(const [id,p] of this.pointers){
@@ -154,17 +200,22 @@ export class Input {
   }
   frame(dt:number){
     const key=(code:string)=> +this.down.has(code)
-    let x=key('KeyD')-key('KeyA')+this.thumbX, z=key('KeyS')-key('KeyW')+this.thumbZ
+    const gain=stickScale(this.thumbX,this.thumbZ,.057)
+    let x=key('KeyD')-key('KeyA')+this.thumbX*gain,z=key('KeyS')-key('KeyW')+this.thumbZ*gain
     const pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected)
+    if(!pad&&this.gamepad)this.haptics.disconnect()
     this.gamepad=!!pad
     if(pad){
-      x+=dead(pad.axes[0]||0);z+=dead(pad.axes[1]||0)
-      this.dx+=dead(pad.axes[2]||0)*dt*580;this.dy+=dead(pad.axes[3]||0)*dt*450
-      for(const i of Object.keys(buttons).map(Number)){
+      const [lx=0,lz=0,rx=0,rz=0]=pad.axes
+      const movement=stickScale(lx,lz),look=stickScale(rx,rz)
+      if(movement||look)this.haptics.select(pad)
+      x+=lx*movement;z+=lz*movement
+      this.dx+=rx*look*dt*580;this.dy+=rz*look*dt*450
+      for(const i of padButtons){
         const held=pad.buttons[i]?.pressed??false
         if(held!==this.pad.has(i)){
           this.button(buttons[i]!,'pad'+i,held)
-          if(held)this.pad.add(i);else this.pad.delete(i)
+          if(held){this.pad.add(i);this.haptics.select(pad)}else this.pad.delete(i)
         }
       }
       this.axisRepeat-=dt
@@ -173,13 +224,17 @@ export class Input {
         this.axisRepeat=.21
       }
     }else if(this.pad.size){
-      for(const i of this.pad)this.button(buttons[i]!,'pad'+i,false)
+      for(const i of this.pad)this.release(buttons[i]!,'pad'+i,true)
       this.pad.clear()
     }
     this.dx+=(key('ArrowRight')-key('ArrowLeft'))*dt*530
     this.dy+=(key('ArrowDown')-key('ArrowUp'))*dt*390
+    if(this.held('attack')&&Math.abs(this.dx)+Math.abs(this.dy)>1.5)this.aimed=true
     const l=Math.max(1,Math.hypot(x,z))
     this.x=x/l;this.z=z/l
   }
-  end(){this.dx=this.dy=this.wheel=0;this.edges.clear()}
+  end(){
+    this.dx=this.dy=this.wheel=0;this.edges.clear()
+    if(!this.held('attack'))this.aimed=false
+  }
 }

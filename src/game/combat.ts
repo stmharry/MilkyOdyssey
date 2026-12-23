@@ -7,7 +7,7 @@ import { clamp, distance, heading, smooth, turn, type XZ } from '../engine/math.
 import type { Cue } from '../engine/audio.ts'
 import { FightHUD } from '../ui/fight.ts'
 import type { Adventure } from './adventure.ts'
-import { blows, chain, targetScore, type Blow } from './attacks.ts'
+import { blows, chain, chargeReady, chargeFull, targetScore, type Blow } from './attacks.ts'
 import { active, reward } from './economy.ts'
 import { stopName } from './travel.ts'
 import { Trial } from './trial.ts'
@@ -72,6 +72,9 @@ export class Combat {
   private wind=false
   private finisher?:Enemy
   private breakWindow=0
+  private jumpWindow=0
+  private interruption=0
+  private aimedYaw?:number
   get music(){
     const g=this.game
     if(this.boss?.alive)return this.boss.phase>1?'fury':'boss'
@@ -188,7 +191,8 @@ export class Combat {
     this.lure=undefined
     this.immune=this.flinch=this.shield=this.charge=this.slowTime=this.timeLock=this.stopped=0
     this.danger=this.comboWindow=this.comboTimer=this.skillTime=this.hits=this.red=this.winAt=0
-    this.queued=this.skillBuffer=this.counter=this.breakWindow=0
+    this.queued=this.skillBuffer=this.counter=this.breakWindow=this.jumpWindow=0
+    this.aimedYaw=undefined
     this.pose={};this.active=undefined;this.finisher=this.lock=undefined
     this.heavy=this.used=this.wind=this.wasHeld=this.defeated=false
     this.health=this.maxHP
@@ -203,13 +207,13 @@ export class Combat {
     if(this.lock)this.game.audio.play('chime',0,.5,1.36)
     else this.signal('附近沒有目標',1)
   }
-  target(limit=6,yaw=this.game.motor.facing){
+  target(limit=6,yaw=this.game.motor.facing,steered=false){
     const p=this.game.motor.position
     if(this.lock?.alive&&distance(this.lock.position,p)<=limit+this.lock.radius)return this.lock
     let entity:Enemy|undefined,best=Infinity
     for(const foe of this.foes){
       if(!foe.alive)continue
-      const score=targetScore(p,yaw,foe.position,limit+foe.radius)
+      const score=targetScore(p,yaw,foe.position,limit+foe.radius,steered)
       if(score<best){best=score;entity=foe}
     }
     return entity
@@ -254,7 +258,7 @@ export class Combat {
       }
     }
     this.signal('瞬隙　·　下一擊加倍',1.12)
-    g.audio.play('perfect')
+    g.audio.play('perfect');g.input.haptics.pulse('dodge')
     g.effects.burst('perfect',g.motor.position,g.motor.facing)
     this.skillTime=Math.max(0,this.skillTime-2)
   }
@@ -265,7 +269,7 @@ export class Combat {
     if(this.shield>0){
       g.party.fusion.earn(21)
       this.shield=Math.max(0,this.shield-1.43);this.immune=.58
-      g.effects.burst('shield',m.position,m.facing);g.audio.play('guard')
+      g.effects.burst('shield',m.position,m.facing);g.audio.play('guard');g.input.haptics.pulse('guard')
       this.float(m.position,'格擋','nature')
       return
     }
@@ -277,7 +281,7 @@ export class Combat {
     g.camera.shake=.147;m.push(heading(foe.position,m.position),foe.boss?13:7)
     this.float(m.position,'−'+n,'hurt',2.1)
     g.effects.burst('hit',this.x0.copy(m.position).setY(m.position.y+1),m.facing,.84,0xff776b)
-    g.audio.play('hurt')
+    g.audio.play('hurt');g.input.haptics.pulse('hurt')
     if(this.health<=0&&!g.party.rescue())this.fall()
   }
   private fall(){
@@ -307,11 +311,13 @@ export class Combat {
     const g=this.game,m=g.motor
     const spec=blows[kind]
     this.active=kind;this.progress=0;this.used=false
-    this.power=(kind==='heavy'?.85+.38*clamp(this.charge/1.02):1)*(this.counter>0?2:1)
+    this.power=(kind==='heavy'?.85+.38*clamp(this.charge/chargeFull):1)*(this.counter>0?2:1)
     this.charge=this.queued=0;this.heavy=false
     this.comboWindow=.97
-    const yaw=Math.hypot(dx,dz)>.21?Math.atan2(dx,dz):m.facing
-    const target=kind==='finish'?this.finisher:this.target(this.reach(kind)+.86,yaw)
+    const directed=kind==='heavy'?this.aimedYaw:undefined
+    const yaw=directed??(Math.hypot(dx,dz)>.21?Math.atan2(dx,dz):m.facing)
+    const target=kind==='finish'?this.finisher:this.target(this.reach(kind)+.86,yaw,directed!==undefined)
+    if(kind==='heavy')this.aimedYaw=undefined
     this.aim=target?heading(m.position,target.position):yaw
     m.facing=this.aim
     if(kind==='air')m.velocity.y=-24
@@ -375,6 +381,7 @@ export class Combat {
       landed=true
     }
     if(landed){
+      g.input.haptics.pulse(finish?'finish':strong?'break':'hit')
       this.stopped=finish?.113:strong?.07:.036
       this.counter=0
       g.camera.shake=strong?.121:.052
@@ -385,12 +392,22 @@ export class Combat {
     const g=this.game,m=g.motor,h=g.input
     const held=h.held('attack')
     if(h.pressed('attack'))this.queued=.23
+    if((held||this.wasHeld)&&h.aimed&&!this.lock)this.aimedYaw=g.camera.yaw+Math.PI
+    if(!held&&!this.heavy&&!this.wasHeld)this.aimedYaw=undefined
     if(h.pressed('skill'))this.skillBuffer=.23
     if(held&&!m.roll&&!this.flinch){
+      const before=this.charge
       this.charge=Math.min(1.21,this.charge+dt)
-      if(this.charge>.397&&!this.wind){this.wind=true;g.audio.play('charge')}
+      if(this.charge>=chargeReady&&!this.wind){
+        this.wind=true;g.audio.play('charge')
+        h.haptics.pulse('charge')
+      }
+      if(before<chargeFull&&this.charge>=chargeFull){
+        g.audio.play('chime',0,.48,1.42)
+        h.haptics.pulse('ready')
+      }
     }else if(!held&&this.wasHeld){
-      if(this.charge>.396){this.heavy=true;this.queued=.45}
+      if(this.charge>=chargeReady){this.heavy=true;this.queued=.45}
       else this.charge=0
       this.wind=false
     }
@@ -430,6 +447,14 @@ export class Combat {
   }
   step(real:number,dx:number,dz:number) {
     const g=this.game,m=g.motor,h=g.input
+    // An OS cancellation, controller unplug or pause is not a release.
+    // Keep a strike that already started, discard pending charged inputs.
+    if(h.attackInterrupted!==this.interruption){
+      this.interruption=h.attackInterrupted
+      this.aimedYaw=undefined
+      this.jumpWindow=this.breakWindow=this.charge=this.queued=this.skillBuffer=0
+      this.heavy=this.wind=this.wasHeld=false
+    }
     if(this.trial&&this.boss?.alive)this.trial.ticks++
     if(this.stopped>0){
       this.stopped=Math.max(0,this.stopped-real)
@@ -437,6 +462,7 @@ export class Combat {
       if(h.pressed('skill'))this.skillBuffer=.18
       if(h.pressed('fusion'))g.party.fusion.buffer()
       if(h.pressed('dodge'))this.breakWindow=.16
+      if(h.pressed('jump'))this.jumpWindow=.16
       return
     }
     this.timeLock=Math.max(0,this.timeLock-real)
@@ -445,7 +471,7 @@ export class Combat {
     g.party.step(real)
     const playerTime=this.slowTime>0?real*.76:real
     for(const key of ['flinch','immune','danger','comboTimer','shield'] as const)this[key]=Math.max(0,this[key]-dt)
-    for(const key of ['queued','skillTime','skillBuffer','comboWindow','counter','breakWindow'] as const)this[key]=Math.max(0,this[key]-playerTime)
+    for(const key of ['queued','skillTime','skillBuffer','comboWindow','counter','breakWindow','jumpWindow'] as const)this[key]=Math.max(0,this[key]-playerTime)
     this.red=Math.max(0,this.red-real*3.59)
     if(this.comboWindow<=0)this.index=0
     if(this.comboTimer<=0)this.hits=0
@@ -463,12 +489,15 @@ export class Combat {
       this.active=undefined;this.charge=this.queued=this.flinch=0;this.heavy=this.wind=this.wasHeld=false
     }
     if(!dodge&&!fused)this.advance(playerTime,dx,dz)
+    if(h.pressed('jump')&&!fused)this.jumpWindow=.135
+    const jump=this.jumpWindow>0&&!this.active&&!fused
+    if(jump||fused)this.jumpWindow=0
     const before=m.roll
     const rapid=active(g.saveData,2,1)||g.party.has('rabbit')
     const speed=this.active?2.58:this.charge>.36?3.24:6.32*(rapid?1.12:1)
     if(!g.party.powers.move(real,dx,dz))m.update(playerTime,{
-      x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
-      canGlide:g.party.has('rooster'),doubleJump:g.party.has('rabbit'),speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
+      x:dx,z:dz,jump,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
+      canGlide:g.party.has('rooster'),doubleJump:g.party.has('rabbit'),speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):this.charge>.15?this.aimedYaw:undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })
     if(!before&&m.roll>0){
       for(const foe of this.foes)if(foe.testDodge())break

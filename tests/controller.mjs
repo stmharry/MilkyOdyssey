@@ -7,6 +7,9 @@ await withGame(async page=>{
   const result=await page.evaluate(()=>{
     const g=game
     const pad={connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))}
+    const shakes=[]
+    pad.vibrationActuator={playEffect:(type,args)=>{shakes.push([type,args.duration]);return Promise.resolve('complete')},
+      reset:()=>{shakes.push('reset');return Promise.resolve('complete')}}
     const raf=window.requestAnimationFrame
     const oldSample=g.display.sample,draw=g.display.draw,mirror=g.world.mirror.render
     const original=navigator.getGamepads
@@ -43,9 +46,16 @@ await withGame(async page=>{
       tap(9)
       result.menu=copy()
       tap(1)
-      pad.buttons[2].pressed=true;tick()
+      for(let i=0;i<66;i++)tick()
+      g.input.haptics.enabled=true
+      pad.buttons[2].pressed=true
+      for(let i=0;i<85;i++)tick()
       result.attack=g.input.held('attack')
-      pad.connected=false;tick()
+      result.charge=g.fight.charge
+      result.gauge=document.querySelector('#windup').classList.contains('full')
+      pad.connected=false;tick();tick()
+      result.shakes=shakes
+      result.interrupted=!g.fight.active&&!g.fight.charge
       result.released=!g.input.held('attack')&&!g.input.gamepad
       return result
     }finally{
@@ -60,6 +70,8 @@ await withGame(async page=>{
   assert.ok(result.walk.z<result.start.z-2)
   assert.ok(Math.abs(result.walk.yaw)>.1)
   assert.ok(result.air&&result.attack&&result.released)
+  assert.ok(result.charge>=1.02&&result.gauge&&result.interrupted)
+  assert.deepEqual(result.shakes,[['dual-rumble',13],['dual-rumble',22],'reset'])
   assert.equal(result.map.panel,'map')
   assert.equal(result.back.screen,'playing')
   assert.equal(result.menu.panel,'menu')

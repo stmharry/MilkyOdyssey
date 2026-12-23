@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { avalanche, lip, paws, postbox, postmark, snowTrail, tracks } from '../../art/snowpost.ts'
+import { avalanche, lip, paws, postbox, postmark, tracks } from '../../art/snowpost.ts'
 import { ascend, holds } from '../climb.ts'
 import { line, prose } from '../director.ts'
 import type { Chapter, Expedition, Story } from '../expedition.ts'
@@ -10,8 +10,6 @@ const slips=['致河流　·　請不要在橋上等我','致橋　·　河流�
 
 function mountain(r:Expedition):Story{
   const g=r.g,m=g.motor,f=g.fight,land=g.world.land,powers=g.party.powers
-  const trail=snowTrail(land)
-  r.root.add(trail.root)
   const count=()=>letters.filter(k=>r.has(k)).length
   const hare=r.friend('rabbit',()=>{
     if(r.joined('rabbit'))return r.say('rabbit',[line('rabbit','先往前跑，跳起來。等到風停一下，鬆手，再跳第二次。如果沒過去，風還在。')])
@@ -128,7 +126,6 @@ function mountain(r:Expedition):Story{
       if(!r.has('post'))return ['到松風驛，投遞最後一封信','letter']
     },
     event(action){
-      if(action==='step'||action==='land')trail.step(m.position,m.facing,g.elapsed)
       if(action!=='jump'||r.has('fly')||!r.travelling('rabbit'))return
       if(!jumping&&r.range('jump')<2.8){
         jumping=1;time=0
@@ -201,7 +198,6 @@ function mountain(r:Expedition):Story{
       prints.root.visible=r.has('fly')
     },
     animate(t){
-      trail.update(t)
       send.ring.set(assisted?1:jumping*.5)
       catcher.ring.set(r.has('fly')?1:.24)
       if(prints.root.visible)prints.update(t,powers.climb?(powers.climb.phase+.87)/Math.PI:0)

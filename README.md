@@ -4,7 +4,7 @@
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md)
 
-## 風吹白河 · v0.7.4
+## 聽步出拳 · v0.7.5
 
 醒來後先和坡下的奶蛋說話，再過白河橋拜訪守井人。沿途可以找到八枚晨露與三只藏著回憶的木匣。調查西北方的爪印，擊退守衛，敲響村鐘，救出奶狗。回日照祠吃早飯，或帶著奶狗尋找埋在村裡的三封信。打開旅途手札中的「旅伴圖鑑」，可以交換領隊和同行夥伴。
 
@@ -33,7 +33,8 @@
 | 鏡頭回正 | 羅盤 | C | 按左搖桿 |
 | 跳躍 | 向上圖案 | 空白鍵或 K | A |
 | 翻滾 | 雙箭頭 | Shift 或 L | B |
-| 伸縮拳 | 拳頭 | 點擊或 J | X |
+| 伸縮拳 | 拳頭 | 點擊或 J | X 或 RT |
+| 蓄力瞄準 | 長按拳頭並拖曳，鬆手出拳 | 按住滑鼠右鍵拖曳，或長按 J | 按住 RT，用右搖桿瞄準 |
 | 領隊技能 | 星芒 | Q | Y |
 | 同伴支援 | 盾牌 | R | LB |
 | 邀請任務需要的夥伴 | 點左上角的邀請 | T | 十字鍵右 |
@@ -42,6 +43,8 @@
 | 交談、調查 | 靠近時出現 | E | RB |
 | 地圖 | 地圖 | M | View |
 | 旅途手札 | 書本 | Esc | Menu |
+
+蓄力時留意角色旁的光弧。過了刻度可出重拳，頂端亮起時力道最大。跳躍鍵也可以邊按邊轉鏡頭。支援震動的手機或手把可在設定裡開啟戰鬥震動。
 
 遊戲以瀏覽器的本機儲存空間自動存檔，無需註冊。首次載入請保持連線直到快取完成。清除網站資料、使用無痕瀏覽或更換瀏覽器會影響存檔。
 
@@ -66,6 +69,8 @@ Run `node tests/village.mjs`, `node tests/battle.mjs`, `node tests/party.mjs` an
 The later chapters use the same development server. Run `node tests/forest.mjs`, `node tests/desert.mjs`, `node tests/city.mjs`, `node tests/snow.mjs`, `node tests/orchard.mjs` or `node tests/domain.mjs`. Each starts with a prior chapter save and checks recruitment, travel, the region's puzzles and a two-phase boss. Set `SHOTS=path` for frames from the WebGL renderer. These scripts use fixed steps and some direct repositioning, so their elapsed time is not a measurement of real play duration.
 
 To check a complete journey in one tab, run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/voyage.mjs` against the development server. Then run `CHECKPOINTS=./test-results/journey LOGIC_ONLY=1 node tests/lanterns.mjs` to follow the returned party on foot through the village. The first run begins with empty storage. Both use movement axes, actions and dialogue choices at a fixed timestep. For conversation framing, `LOGIC_ONLY=1 node tests/home-shots.mjs` measures screen space from accessible positions near each resident. `node tests/invite.mjs` exercises companion shortcuts. `node tests/atlas.mjs` checks the maps, and `node tests/sound.mjs` renders and measures the Web Audio mix. Set `AUDIO_DIR=./test-results/music` and `LENGTH=15` for fifteen-second WAV samples.
+
+Run `node tests/handling.mjs` to drive two simultaneous touch identifiers, hold, drag, cancellation, pause and mouse release through the browser. After the journey test, `CHECKPOINTS=./test-results/journey SHOTS=./test-results/traces node tests/traces.mjs` checks both bare hands and equipped weapons, then crosses wood, snow and sand. `STEPS_ONLY=1 AUDIO_DIR=./test-results/steps node tests/sound.mjs` renders all seven material contacts into one stereo sample. Physical vibration still requires a supported device.
 
 For production checks, `ZONE=6 node tests/crossing.mjs` exercises the last region's stream, cache, map and offline return trip. Substitute 1 through 5 for the other destinations. `node tests/plus.mjs` starts with a completed save in a temporary browser profile, goes offline, declines the first confirmation and switches between two journeys. Both tests accept the site URL as an optional argument. Set `WEBKIT_BIN` to use a compatible Playwright WebKit launch script.
 

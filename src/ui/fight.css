@@ -22,6 +22,12 @@
 .touch #battleHint{bottom:auto;top:var(--top);max-width:40vw}
 #combo{position:absolute;top:34%;left:var(--left);font:600 clamp(13px,2.16vmin,18px) var(--serif);color:#fff3b1;text-shadow:0 2px 5px #351a22,0 0 11px #563519}
 #combo strong{font:italic bold 2.14em Georgia,serif}
+#windup{position:absolute;width:clamp(28px,8vmin,57px);color:#fffadc;transform:translate(150%,-50%);filter:drop-shadow(0 1px 2px #13282470)}
+#windup svg{width:100%;height:auto;display:block}
+#windup .tip{fill:#445757}
+#windup.ready{color:#ffbf46}
+#windup.full{color:#fffbe3;filter:drop-shadow(0 0 4px #ffbc3a)}
+#windup.full .tip{fill:#fff08b;stroke:#ffc057;stroke-width:2}
 #focus,.tag,.pop{position:absolute;transform:translate(-50%,-50%);color:#fff8c1}
 #focus svg{width:clamp(35px,6.1vmin,59px);height:auto;stroke-width:1.15;filter:drop-shadow(0 1px 3px #3c201687)}
 .tag{width:clamp(49px,8vmin,88px)}

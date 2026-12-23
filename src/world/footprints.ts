@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Role } from '../game/roster.ts'
 import type { Land } from './valley.ts'
 
-type Surface='grass'|'earth'|'stone'|'wood'|'sand'|'snow'|'water'
+import type { Footing as Surface } from '../engine/sound/footfalls.ts'
 type Pad=[x:number,z:number,width:number,length:number,splay?:number]
 const web:Pad[]=[[0,.025,.135,.172],[-.108,.224,.056,.088,-.29],[0,.251,.055,.1],[.108,.224,.056,.088,.29]]
 const paw:Pad[]=[[0,0,.154,.132],[-.125,.158,.061,.076,-.32],[0,.207,.067,.085],[.125,.158,.061,.076,.32]]
@@ -29,24 +29,24 @@ const wet=new T.Color(0x19232b)
 const cell=124/172
 
 /** Sample the same diagonal as earth's a,b,d / b,c,d quads. A whole sole
- * fits within one cell of the nearest grid point. Cache just those nine
- * heights, even when all the toes fall on different triangles. */
+ * extends less than one cell from its centre, but the leading toes may
+ * travel over half a cell. Include both neighbouring cells on each axis. */
 class Patch {
-  private heights=new Float64Array(9)
+  private heights=new Float64Array(16)
   private x=0
   private z=0
 
   sample(land:Land,x:number,z:number){
-    this.x=(Math.round(x/cell)-1)*cell
-    this.z=(Math.round(z/cell)-1)*cell
-    for(let j=0;j<3;j++)for(let i=0;i<3;i++)
-      this.heights[3*j+i]=land.ground(this.x+i*cell,this.z+j*cell)
+    this.x=(Math.floor(x/cell)-1)*cell
+    this.z=(Math.floor(z/cell)-1)*cell
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++)
+      this.heights[4*j+i]=land.ground(this.x+i*cell,this.z+j*cell)
   }
   height(x:number,z:number){
     const u=(x-this.x)/cell,v=(z-this.z)/cell
-    const i=Math.floor(u),j=Math.floor(v),k=i+3*j,h=this.heights
+    const i=Math.floor(u),j=Math.floor(v),k=i+4*j,h=this.heights
     const a=u-i,b=v-j
-    return (1-Math.max(a,b))*h[k]+Math.min(a,b)*h[k+4]+Math.abs(a-b)*h[k+(a>b?1:3)]
+    return (1-Math.max(a,b))*h[k]+Math.min(a,b)*h[k+5]+Math.abs(a-b)*h[k+(a>b?1:4)]
   }
 }
 
@@ -78,6 +78,7 @@ export class Footprints {
       }
     }
     geo.setIndex(indices)
+    geo.boundingSphere=new T.Sphere(new T.Vector3(),16)
     const mat=new T.MeshLambertMaterial({
       vertexColors:true,flatShading:true,transparent:true,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
@@ -162,6 +163,7 @@ export class Footprints {
         data[k++]=1/life
       }
     }
+    geo.boundingSphere!.center.copy(position)
     this.data.addUpdateRange(start,k-start)
     this.data.needsUpdate=true
     this.cursor+=pads.length

@@ -54,6 +54,31 @@ test('heel, toes and feathered bank hug the rendered slopes across grid seams',(
   }
 })
 
+
+test('wide steps and landings crossing half-cell seams have finite positions and correct interpolated heights',()=>{
+  const land=mountain.land,s=124/172
+  const marks=new Footprints(),geo=marks.root.geometry,p=geo.attributes.position
+  // Centre the heel close to a midpoint. The leading toes can reach over
+  // the next full grid line, especially on the largest rig.
+  const base=at(land,0,54.49*s)
+  for(const role of ['frog','sigma','dog','rooster','fish'] as const){
+    for(let j=0;j<12;j++){
+      marks.clear()
+      const yaw=(j-6)*Math.PI/12
+      marks.step(land,base,yaw,1,'snow',role,true)
+      assert.ok(geo.drawRange.count>0)
+      const used=new Set(geo.index!.array.slice(0,geo.drawRange.count))
+      for(const i of used){
+        const y=p.getY(i)
+        assert.ok(Number.isFinite(y),role+' '+yaw+' vertex '+i)
+        const gap=y-meshHeight(land,p.getX(i),p.getZ(i))
+        assert.ok(gap>0&&gap<.029,role+' '+yaw+' gap '+gap)
+      }
+    }
+  }
+  marks.dispose()
+})
+
 test('river leaves a diminishing wet trail on dirt, arched planks and ford stones',()=>{
   const trail=new Footprints(),geo=trail.root.geometry
   const bank=at(village,0,12),deck=at(village,0,6),rock=at(forest.land,-5.79,2.63)

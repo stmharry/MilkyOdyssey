@@ -80,10 +80,14 @@ export const blows={
   finish:{duration:.658,contact:.32,power:60,poise:1,reach:4.82,arc:1.37,travel:6},
 } as const
 export const chain:Blow[]=['jab','cross','wheel','rise']
-export function targetScore(from:XZ,yaw:number,to:XZ,limit:number) {
+export const chargeReady=.396,chargeFull=1.02
+export function targetScore(from:XZ,yaw:number,to:XZ,limit:number,steered=false) {
   const d=distance(from,to)
   if(d>limit)return Infinity
   const dot=((to.x-from.x)*Math.sin(yaw)+(to.z-from.z)*Math.cos(yaw))/Math.max(.001,d)
+  // A deliberate aiming gesture takes precedence over a closer target
+  // behind the player. Keep the usual generous assist on a quick tap.
+  if(steered&&dot<.711&&d>.5)return Infinity
   return d*(1+clamp(1-dot)*.68)+Math.max(0,-dot)*1.84
 }
 export const hpFor=(kind:EnemyKind,region:number,run:number)=>

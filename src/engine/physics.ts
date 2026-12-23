@@ -92,6 +92,7 @@ export interface Movement {
   face?:number
   freeze?:boolean
 }
+export type FootContact='step'|'land'
 export type MotionEvent = 'roll'|'jump'|'land'|'step'|'splash'|'boundary'
 export class Motor {
   position=new T.Vector3()
@@ -114,7 +115,7 @@ export class Motor {
   private dodgeBuffer=0
   private jumpedTwice=false
   private dodgeDir=new T.Vector3()
-  constructor(public physics:Collision,readonly emit:(e:MotionEvent)=>void) {
+  constructor(public physics:Collision,readonly emit:(e:MotionEvent,contact?:FootContact)=>void) {
     this.reset(physics.land.spawn)
   }
   reset(at:XZ,face=Math.PI) {
@@ -201,15 +202,23 @@ export class Motor {
     }
     this.delta.add(this.impulse).multiplyScalar(dt)
     this.impulse.multiplyScalar(Math.exp(-9.5*dt))
+    const beforeX=this.position.x,beforeZ=this.position.z
     const {onGround,hitCeiling}=this.physics.move(this.position,this.delta,this.grounded)
     this.wet=this.position.y<=this.physics.land.water+.045
     if(onGround){
-      if(!this.grounded&&this.airTime>.119)this.emit(this.wet?'splash':'land')
-      this.velocity.y=0;this.airTime=0;this.jumpedTwice=false
-      this.step+=Math.hypot(this.delta.x,this.delta.z)
-      if(this.step>1.46&&!this.roll){
-        this.step=0;this.emit(this.wet?'splash':'step')
+      if(!this.grounded&&this.airTime>.119){
+        this.step=0
+        this.emit(this.wet?'splash':'land','land')
+      }else if(!this.roll){
+        // Count travelled distance after collision and never spend roll
+        // distance as a step. A wall shouldn't produce a marching rhythm.
+        this.step+=Math.hypot(this.position.x-beforeX,this.position.z-beforeZ)
+        if(this.step>1.46){
+          this.step-=1.46
+          this.emit(this.wet?'splash':'step','step')
+        }
       }
+      this.velocity.y=0;this.airTime=0;this.jumpedTwice=false
     }else{
       if(hitCeiling)this.velocity.y=Math.min(this.velocity.y,0)
       this.airTime+=dt

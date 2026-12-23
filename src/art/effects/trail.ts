@@ -190,7 +190,7 @@ export class StrikeTrail {
     camera.updateWorldMatrix(true,false)
     this.view.setFromMatrixColumn(camera.matrixWorld,2).normalize()
     const strength=smooth(.065,.38,length)*smooth(.035,.35,this.peak)*smooth(life,0,this.time-head.time)
-    const width=Math.min(length*.43,this.weapon ? .44 : .29)
+    const width=Math.min(length*.43,this.weapon ? .44 : .357)
     const {axis,tangent,point,edge}=this
     for(let i=0;i<=segments;i++){
       const u=i/segments,p=curve[i],before=curve[Math.max(0,i-1)],after=curve[Math.min(segments,i+1)]
@@ -211,7 +211,9 @@ export class StrikeTrail {
       }
       const belly=Math.sqrt(smooth(0,.22,u))*(1-u*u)
       axis.multiplyScalar(width*belly)
-      if(!this.weapon)point.addScaledVector(axis,-.36)
+      // The palm runs through the centre of a thick elastic arm. Curl
+      // pigment over its silhouette, keeping the first vertex on the palm.
+      if(!this.weapon)point.addScaledVector(axis,-.61).addScaledVector(this.view,width*.55*belly)
       const alpha=strength*(1-smooth(.42,1,u))
       const split=.15+.08*Math.sin(u*7)
       const fleck=smooth(-.16,.69,Math.sin(21*u-.87))
