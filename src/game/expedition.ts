@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bestTimes, purse } from './trial.ts'
 import { chest } from '../art/town.ts'
 import type { Prop } from '../art/contracts.ts'
 import { distance } from '../engine/math.ts'
@@ -49,6 +50,7 @@ export class Expedition extends Locality {
   get state(){return this.book.data}
   get complete(){return this.book.has('chapter'+this.id)}
   get defeated(){return this.book.has('boss'+this.id)}
+  get canReplay(){return this.complete&&(this.id!==6||this.has('meal'))}
   get bossName(){return this.region.points.seal[2]}
   get next(){return this.id===6?0:this.id+1}
   get battleLines(){return this.ch.boss}
@@ -69,8 +71,8 @@ export class Expedition extends Locality {
     door('next','前往'+regions[this.next],this.next)
     this.pulse.add(this.bell)
     this.bell.position.y=.82
-    const sigil=this.point('seal','喚醒守護者',this.pulse,points.seal[0],points.seal[1],()=>g.fight.invite(),.71,3.25)
-    sigil.enabled=()=>!this.complete&&!this.defeated&&!this.story.objective()
+    const sigil=this.point('seal','喚醒守護者',this.pulse,points.seal[0],points.seal[1],()=>this.canReplay?this.offer():g.fight.invite(),.71,3.25)
+    sigil.enabled=()=>this.canReplay||!this.complete&&!this.defeated&&!this.story.objective()
     const finish=this.region.landmark('relic',this.id+781)
     this.animation.push(finish)
     const last=this.point('sealAfter','查看封印',finish.root,arena.center.x,arena.center.z,()=>this.won(),1.33,3.13)
@@ -125,6 +127,16 @@ export class Expedition extends Locality {
     const door=this.get(this.ch.start)
     this.g.director.begin(door.root,this.ch.intro,()=>this.update(),1.4)
   }
+  private offer(){
+    let again=false
+    this.talk('seal',[{
+      ...prose(this.bossName+'　｜　回聲試煉',bestTimes(this.state,this.id)+'。守護者每次出招，紫金色的回聲也會跟著落下。勝利可得 '+purse(this.id)+' 蛙幣，無傷再加 30。','prop'),
+      choices:[
+        {label:'再看看風景',reply:[]},
+        {label:'挑戰回聲',reply:[],onChoose:()=>{again=true}},
+      ],
+    }],()=>{if(again)this.g.fight.invite(true)})
+  }
   won(){
     if(this.complete||!this.defeated||this.g.fight.boss)return
     this.refresh()
@@ -150,7 +162,8 @@ export class Expedition extends Locality {
     this.story.refresh?.()
     const task=this.story.objective()
     const battle=!this.g.fight.boss&&!this.complete&&!this.defeated&&!task
-    this.pulse.visible=battle
+    this.pulse.visible=battle||this.canReplay&&!this.g.fight.boss
+    this.get('seal').label=this.canReplay?'回聲試煉':'喚醒守護者'
     this.get('sealAfter').root.visible=this.defeated&&!this.complete
     const goal=(label:string,id?:string,invite?:Role)=>{
       this.objective={label,point:id?this.get(id):undefined,invite:invite&&this.state.party.includes(invite)&&!this.travelling(invite)?invite:undefined}
@@ -171,6 +184,7 @@ export class Expedition extends Locality {
     return `<div id="questNotes">
       <div class="record"><h3>第 ${this.id+1} 章　${this.ch.title}</h3><p>${this.complete?'已完成　·　':''}${this.objective.label}</p></div>
       <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
+      ${this.canReplay?`<div class="record"><h3>回聲試煉　·　${this.bossName}</h3><p>回到封印前的發光印記，挑戰守護者。${bestTimes(this.state,this.id)}</p></div>`:''}
       ${this.story.record?.()??''}
       ${this.region.secrets.map(([,,name],i)=>{
         const open=this.state.found.includes('memory'+this.id+'/'+i)

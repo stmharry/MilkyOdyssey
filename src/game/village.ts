@@ -13,7 +13,8 @@ import { ready } from './travel.ts'
 import { eggArt } from '../art/companions/egg.ts'
 import { placard } from '../art/placard.ts'
 import { Sites } from '../art/sites.ts'
-import { seconds } from './trial.ts'
+import { bestTimes, earned } from './trial.ts'
+import { sevenChimes } from '../art/windchime.ts'
 import { sigmaArt } from '../art/companions/echoes.ts'
 import { cairn, chest, guardian } from '../art/town.ts'
 import { spire, ledge } from '../world/ridge.ts'
@@ -49,6 +50,9 @@ export class Village extends Locality {
   private tone=0
   private echo=new T.Group()
   private sign=glow(0xffde74,2.6)
+  private rack?:ReturnType<typeof sevenChimes>
+  private keys:number[]=[]
+  private inReach=false
   private homes:Neighbour[]=[]
   private plaques:PointOfInterest[]=[]
   constructor(game:Adventure) {
@@ -299,7 +303,7 @@ export class Village extends Locality {
     if(this.book.has('echo')&&!this.book.has('boss0')){this.game.fight.invite();return}
     if(this.book.has('chapter0')){
       const s=this.book.data
-      const record=s.fastest?'最快 '+seconds(s.fastest)+'。':'第一名是你。第二名仍在睡覺。'
+      const record=s.fastest?bestTimes(s,0)+'。':'第一名是你。第二名仍在睡覺。'
       let again=false
       this.talk('echo',[{
         ...prose('鐘野　｜　回聲試煉',record+'　挑戰更強的鐘獸，獲得 60 蛙幣。無傷再得 30。','prop'),
@@ -353,6 +357,20 @@ export class Village extends Locality {
       if(!this.game.party?.has('dog'))this.objective.invite='dog'
     }else if(waiting.length)goal('點亮家人的河燈　'+lights(b.data).length+'/16','home/'+waiting[0].role)
     else goal('探索白河流域，收集晨露與木匣')
+    this.keys=earned(b.data)
+    if(this.keys.length&&!this.rack){
+      const g=this.game
+      this.rack=sevenChimes()
+      const {root}=this.rack
+      this.point('chimes','七音風鈴',root,-6.3,23.55,()=>g.command('chimes'),2.64,2.61)
+      const {x,y,z}=root.position
+      root.rotation.y=1.04
+      this.rack.update(g.elapsed,this.keys)
+      const wall={x,y:y+1.43,z,width:2.58,depth:.49,height:2.92,yaw:root.rotation.y}
+      g.world.walls.push(wall)
+      g.physics.add(wall)
+      g.physics.world.step()
+    }
     this.get('gate').label=b.has('chapter0')&&ready(1)?'前往迷霧森林':'查看山門'
     this.get('egg').root.visible=!b.has('chapter0')&&(!b.has('met')||!this.game.party?.has('egg'))&&!this.game.director.stage
     this.watcher.root.visible=!b.has('r6/join-sigma')&&!b.has('r6/meal')
@@ -385,7 +403,7 @@ export class Village extends Locality {
       <div class="record"><h3>第一章　少了一聲</h3><p>${this.objective.label}</p>${this.book.has('bellStart')?'<p class="dim">陶伯說，先聽河，再看葉，最後才有風。</p>':''}</div>
       ${this.book.has('rescued0')?`<div class="record"><h3>支線　奶狗的郵局　${this.posts}/3</h3><p>以奶狗領隊施放技能，或讓牠同行並召喚支援。附近沒有敵人時，跟著發光的爪印走。</p></div>
       ${letters.slice(0,this.posts).map(([a,b])=>`<div class="record"><h3>${a}</h3><p>${b}</p></div>`).join('')}`:''}
-      ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　最快 '+seconds(this.book.data.fastest):''}</p></div>`:''}
+      ${this.book.has('chapter0')?`<div class="record"><h3>回聲試煉　·　鐘野</h3><p>在西北方的石臺再次敲鐘。初勝可購買碎星刃。${this.book.data.trials?'　通過 '+this.book.data.trials+' 次　'+bestTimes(this.book.data,0):''}</p></div>`:''}
       ${festivalNotes(this.book.data)}
       ${familyNotes(this.book.data)}
       ${memories.map((s,i)=>this.book.data.found.includes('memory0/'+i)?
@@ -399,6 +417,16 @@ export class Village extends Locality {
     this.root.visible=g.ui.mode!=='title'
     if(!this.root.visible){this.festival.cover();return}
     this.festival.update(t,dt)
+    if(this.rack){
+      const d=distance(this.rack.root.position,player)
+      this.rack.root.visible=d<33
+      if(d>8)this.inReach=false
+      if(d<4.8&&!this.inReach&&g.ui.mode==='playing'){
+        this.inReach=true
+        g.chimes.sound(this.keys[this.keys.length-1])
+      }
+      if(this.rack.root.visible)this.rack.update(t,this.keys,g.chimes.ringing)
+    }
     this.steam.value=t
     for(const p of this.plaques){
       const {root}=p

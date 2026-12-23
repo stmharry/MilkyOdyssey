@@ -5,6 +5,9 @@ import { spawn } from '../world/valley.ts'
 
 export const SAVE_KEY='milky-odyssey:journey'
 export const SCHEMA=6
+const timedTrials=['race','ledge','clock',
+  ...Array.from({length:6},(_,i)=>'echo'+(i+1)),
+  ...Array.from({length:7},(_,i)=>'perfect'+i)]
 export interface Settings {
   sound:boolean
   music:number
@@ -48,7 +51,7 @@ export function migrate(input:unknown,now=Date.now()):Save {
   s.region=int(input.region,0,6)
   if(Array.isArray(input.visits))s.visits=[...new Set([0,...input.visits.filter(n=>Number.isInteger(n)&&n>0&&n<=6)])]
   if(!s.visits.includes(s.region))s.visits.push(s.region)
-  if(dict(input.times))for(const k of ['race','ledge','clock'])if(int(input.times[k]))s.times[k]=int(input.times[k],0,86400000)
+  if(dict(input.times))for(const k of timedTrials)if(int(input.times[k]))s.times[k]=int(input.times[k],0,86400000)
   if(dict(input.at)) {
     const x=num(input.at.x,spawn.x,-51,51),z=num(input.at.z,spawn.z,-51,51)
     if(Math.hypot(x,z)<=50)s.at={x,z,yaw:num(input.at.yaw,0,-1e5,1e5)}

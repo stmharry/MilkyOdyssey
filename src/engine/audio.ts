@@ -3,6 +3,7 @@ import { clamp } from './math.ts'
 import { effect, greeting, type Cue } from './sound/cues.ts'
 import { footfall, type Footing } from './sound/footfalls.ts'
 import { score, type Mood } from './sound/score.ts'
+import { ring } from './sound/chimes.ts'
 import { patch, Synth } from './sound/synth.ts'
 
 export type { Cue } from './sound/cues.ts'
@@ -54,6 +55,7 @@ export class Soundscape {
   private timer?: ReturnType<typeof setInterval>
   private suspension?: ReturnType<typeof setTimeout>
   private volume = { master: .85, music: .72, effects: .88 }
+  private playingChimes = false
   private water = 0
   private submerged = false
   private wind = 0
@@ -119,7 +121,7 @@ export class Soundscape {
     const { master, synth, ctx } = this.audio
     const now = ctx.currentTime
     master.gain.setTargetAtTime(this.paused ? 0 : this.volume.master, now, .014)
-    synth.music.gain.setTargetAtTime(this.volume.music, now, .032)
+    synth.music.gain.setTargetAtTime(this.volume.music * (this.playingChimes ? .12 : 1), now, .075)
     synth.effects.gain.setTargetAtTime(this.volume.effects, now, .032)
   }
 
@@ -150,6 +152,18 @@ export class Soundscape {
     if (!this.audio || this.paused || !this.volume.effects || !this.volume.master) return
     const { synth, ctx } = this.audio
     effect(cue, patch(synth, 'effects', ctx.currentTime + .005, clamp(pan, -1, 1), clamp(gain, 0, 2), clamp(pitch, .25, 4)))
+  }
+
+  instrument(active: boolean) {
+    if (this.playingChimes === active) return
+    this.playingChimes = active
+    this.applyVolume()
+  }
+
+  ring(key: number) {
+    if (!this.audio || this.paused || !this.volume.effects || !this.volume.master) return
+    const { synth, ctx } = this.audio
+    ring(patch(synth, 'effects', ctx.currentTime + .005), key)
   }
 
   footfall(surface: Footing, speed: number, landing: boolean, side: number): void {

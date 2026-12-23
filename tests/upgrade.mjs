@@ -103,6 +103,12 @@ try{
     record.bonds.rooster=7
     record.flags.push('r1/heard','r1/hollow','r1/brook','r1/crown','r1/forhim','r1/join-rooster')
   }
+  const [,sourceMinor,sourcePatch]=from.version.split('.').map(Number)
+  const postcards=sourceMinor>7||sourceMinor===7&&sourcePatch>=7
+  if(postcards)record.found.push('photo/0')
+  if(sourceMinor>7||sourceMinor===7&&sourcePatch>=8){
+    Object.assign(record.times,{echo3:16640,perfect3:18180})
+  }
   await page.addInitScript(({key,record})=>{
     if(!sessionStorage.getItem('seeded')){
       localStorage.setItem(key,JSON.stringify(record))
@@ -137,6 +143,30 @@ try{
   await page.goto('http://localhost:4182/MilkyOdyssey/',{waitUntil:'domcontentloaded'})
   await loaded(from.version)
   await resume()
+  if(postcards){
+    // A committed postcard uses IndexedDB, independent of the journey and
+    // of the installer's CacheStorage rotation. Exercise its real reader.
+    await page.evaluate(async()=>{
+      const c=document.createElement('canvas')
+      c.width=127;c.height=73
+      const ctx=c.getContext('2d')
+      ctx.fillStyle='#f1bb60';ctx.fillRect(0,0,c.width,c.height)
+      const data=await (await new Promise(resolve=>c.toBlob(resolve,'image/jpeg'))).arrayBuffer()
+      await new Promise((resolve,reject)=>{
+        const open=indexedDB.open('milky-odyssey:postcards',1)
+        open.onupgradeneeded=()=>open.result.createObjectStore('prints')
+        open.onerror=()=>reject(open.error)
+        open.onsuccess=()=>{
+          const db=open.result
+          const tx=db.transaction('prints','readwrite')
+          tx.objectStore('prints').add(data,0)
+          tx.oncomplete=resolve
+          tx.onabort=()=>reject(tx.error)
+          db.close()
+        }
+      })
+    })
+  }
   console.log('Resumed previous release',from.id)
   execFileSync('npm',['run','build'],{stdio:'inherit'})
   const next=read('dist/build.json')
@@ -190,6 +220,12 @@ try{
   assert.ok(restored.updatedAt>=saved.updatedAt)
   assert.deepEqual(restored,{...saved,updatedAt:restored.updatedAt})
   await resume()
+  if(postcards){
+    await page.locator('[data-do=postbox]').tap()
+    await page.waitForFunction(()=>document.querySelector('#proof0 img')?.naturalWidth===127)
+    assert.equal(await page.locator('#proof0 img').evaluate(el=>el.naturalHeight),73)
+    console.log('Postmark and IndexedDB print opened offline')
+  }
   assert.deepEqual(errors,[])
   console.log('Production upgrade and offline resume passed',from.version,'→',next.id,record.at,record.coins,record.flags)
 }finally{await browser.close()}

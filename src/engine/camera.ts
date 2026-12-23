@@ -71,7 +71,11 @@ export class Chase {
       const side=Math.abs(dx*sz-dz*sx)
       if(side>radius+1.07)continue
       const weight=smooth(.18,.85,depth)*(1-smooth(radius*.55,radius+.94,side))
-      const y=obj.position.y+height+.21-p.y-.94-.96*depth/Math.max(.4,limit)
+      // A resident's dialogue anchor is at eye level. When the same
+      // character walks between the lens and the leader, make room for
+      // the full crown, from the rooster's comb to the rabbit's ears.
+      const crown=host?.82:0
+      const y=obj.position.y+height+crown+.21-p.y-.94-.96*depth/Math.max(.4,limit)
       // The well and the stall have overhanging eaves. Lift above the
       // near roof edge while passing them instead of aiming past the post.
       const roof=height>3.2

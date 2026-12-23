@@ -29,6 +29,7 @@ import { Travel,stopName,type Passage } from './travel.ts'
 import { Expedition } from './expedition.ts'
 import type { Locality } from './locality.ts'
 import { disposeTree } from '../art/mesh.ts'
+import { Chimes } from '../ui/chimes.ts'
 import { Workshop } from '../ui/workshop.ts'
 import { reward,unclaimed } from './economy.ts'
 import { Journal, SAVE_KEY } from './save.ts'
@@ -52,6 +53,7 @@ export class Adventure {
   input:Input
   ui:Shell
   book=new Journal()
+  chimes=new Chimes(this)
   workshop=new Workshop(this)
   photo=new Photo(this)
   village:Locality
@@ -241,7 +243,7 @@ export class Adventure {
       this.book.stale?option('reconnect','讀取新進度','book'):'',
       option('close',this.book.stale?'繼續遊玩（無法存檔）':'繼續旅程','play'),option('map','區域地圖','map'),
       option('party','旅伴圖鑑','heart',state.party.length+' / 17'),
-      option('journal','委託與回憶','scroll'),this.photo.menu(),
+      option('journal','委託與回憶','scroll'),this.photo.menu(),this.chimes.menu(),
       this.book.has('chapter0')?option('routes','山河驛路','hill'):'',
       option('gear','旅裝舖','attack',state.inventory.length+' / 9'),
       option('learn','山風道場','skill'),option('town','白河重建','home',unclaimed(state)?'可收 '+unclaimed(state)+' 蛙幣':state.houses.reduce((a,b)=>a+b,0)+' / 9'),
@@ -250,6 +252,7 @@ export class Adventure {
     ].join(''))
   }
   command(id:string) {
+    if(this.chimes.command(id))return
     if(id!=='snap')this.audio.play('ui',0,.7)
     if(this.photo.command(id)||chooseJourney(this,id)||this.travel.command(id)||this.party.album.command(id)||this.workshop.command(id))return
     if(this.ui.page==='party'||this.ui.page==='gear'||this.ui.page==='town'){
@@ -397,7 +400,8 @@ export class Adventure {
     if(this.ui.mode!=='playing'){
       this.ui.navigate(h)
       h.end()
-      if(this.ui.page==='party'||this.ui.page==='gear')this.party.album.draw(dt)
+      if(this.ui.page==='chimes')this.chimes.frame(dt)
+      else if(this.ui.page==='party'||this.ui.page==='gear')this.party.album.draw(dt)
       else if(this.ui.page==='town')this.workshop.frame(dt)
       else if(this.ui.mode==='title'&&(!this.ui.page||this.display.dirty))this.draw(dt)
       else if(this.ui.mode==='paused'&&this.display.dirty)this.display.draw()

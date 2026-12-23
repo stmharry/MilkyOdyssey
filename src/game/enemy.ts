@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Refrain } from './refrain.ts'
 import { Warning } from '../art/battle.ts'
 import type { EnemyKind } from '../art/contracts.ts'
 import { enemyArt, bossNames } from '../art/enemies.ts'
@@ -17,6 +18,7 @@ export class Enemy {
   shadow=dropShadow()
   home:T.Vector3
   warning=new Warning()
+  refrain?:Refrain
   health:number
   max:number
   guard=0
@@ -42,6 +44,7 @@ export class Enemy {
     const {world,saveData}=fight.game
     const region=world.land.id
     this.home=new T.Vector3(at.x,world.land.floor(at.x,at.z),at.z)
+    if(region&&this.boss&&fight.trial)this.refrain=new Refrain(this)
     this.health=this.max=hpFor(kind,region,saveData.run)
     this.actor=enemyArt(kind,region)
     this.position.copy(this.home)
@@ -64,6 +67,7 @@ export class Enemy {
   get part(){return this.duration>0?clamp(1-this.delay/this.duration):0}
   get aggro(){return this.state!=='idle'&&this.alive}
   private transition(state:EnemyState,duration=0){
+    if(state==='rage'||state==='dead'||state==='idle'||state==='exposed')this.refrain?.clear()
     this.state=state;this.duration=this.delay=duration
     this.warning.mesh.visible=false
     this.speed=0
@@ -101,6 +105,7 @@ export class Enemy {
   testDodge() {
     const f=this.fight
     const p=f.game.motor.position
+    if(this.refrain?.dodge())return true
     if(this.state==='wind'&&this.delay<.218&&!this.reacted&&inside(this.zone,p,f.altitude)){
       this.reacted=this.hit=true
       f.perfect()
@@ -151,6 +156,7 @@ export class Enemy {
   private release() {
     const {game:g}=this.fight,s=this.zone.strike
     this.transition('strike',s.active)
+    this.refrain?.start(this.target)
     const point=this.zone.origin
     const location=new T.Vector3(point.x,g.world.land.floor(point.x,point.z),point.z)
     const fx=this.attack==='bolt'?'shock':this.attack==='seal'||this.attack==='echo'?'fire':
@@ -178,6 +184,7 @@ export class Enemy {
       if(!this.delay)this.root.visible=false
       return
     }
+    this.refrain?.step(dt)
     this.age+=dt
     const dist=distance(this.position,p)
     const toward=heading(this.position,p)
@@ -202,7 +209,7 @@ export class Enemy {
         this.yaw=turn(this.yaw,toward,decay(8.45,dt))
         const kind=nextPattern(this.kind,g.world.land.id,this.phase,this.order,dist)
         const move=attacks[kind]
-        if(dist<move.range&&this.ready<=0&&f.mayStrike(this)){
+        if(dist<move.range&&this.ready<=0&&!this.refrain?.pending&&f.mayStrike(this)){
           this.order++;this.windup(kind,p)
         }else {
           const back=!this.boss&&this.kind==='caster'&&dist<4

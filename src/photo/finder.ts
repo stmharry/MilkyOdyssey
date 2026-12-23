@@ -1,3 +1,4 @@
+import { onTouchRelease } from '../ui/release.ts'
 import * as T from 'three'
 import type { Adventure } from '../game/adventure.ts'
 import type { ViewSite } from '../game/viewsites.ts'
@@ -88,19 +89,7 @@ export class Finder{
     window.addEventListener('keyup',e=>this.keys.delete(e.code),{signal})
     const drag=el('glass')
     // A second finger can release the shutter while the first pans.
-    // Touch browsers can omit click after a captured drag. Act on the
-    // release, leave mouse/keyboard clicks intact, and ignore any echo.
-    const snap=el('snap')
-    let lastTouch=-Infinity
-    snap.addEventListener('pointerup',e=>{
-      if(e.pointerType!=='touch')return
-      lastTouch=performance.now()
-      const r=snap.getBoundingClientRect()
-      if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)g.command('snap')
-    })
-    snap.addEventListener('click',e=>{
-      if(e.detail&&performance.now()-lastTouch<650){e.preventDefault();e.stopPropagation()}
-    })
+    onTouchRelease(el('snap'),()=>g.command('snap'))
     const touches=new Map<number,Pointer>()
     window.addEventListener('blur',()=>{this.keys.clear();touches.clear()},{signal})
     drag.addEventListener('pointerdown',e=>{

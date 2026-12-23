@@ -10,6 +10,7 @@ import type { Adventure } from './adventure.ts'
 import { blows, chain, chargeReady, chargeFull, targetScore, type Blow } from './attacks.ts'
 import { active, reward } from './economy.ts'
 import { stopName } from './travel.ts'
+import { counsels } from './refrain.ts'
 import { Trial } from './trial.ts'
 import { Enemy } from './enemy.ts'
 import { prose } from './director.ts'
@@ -151,8 +152,8 @@ export class Combat {
       if(next)this.lock=next
       return
     }
-    if(again&&!(g.world.land.id===0&&g.book.has('chapter0')))return
-    this.trial=again?new Trial():undefined
+    if(again&&(!g.book.has('chapter'+g.here)||g.here===6&&!g.book.has('r6/meal')))return
+    this.trial=again?new Trial(g.here):undefined
     // A quick challenge can start before the final guard has faded out.
     for(const guard of this.foes)if(!guard.alive)guard.root.visible=false
     const at=this.arena.center
@@ -162,7 +163,9 @@ export class Combat {
     root.rotation.y=heading(at,g.motor.position)
     g.effects.clear()
     g.audio.play('boss');g.effects.burst('bell',root.position,root.rotation.y,2.2)
-    g.director.begin(root,again?[
+    g.director.begin(root,again&&g.here?[
+      prose(boss.name+'　｜　回聲試煉',counsels[g.here]+'擊破架勢，就能打斷回聲。','boss'),
+    ]:again?[
       prose('鐘野　｜　回聲試煉','這一次裡面是空的。裡面的回音說，它不這麼認為。','boss'),
     ]:g.here?g.village.battleLines:[
       prose('鐘野　｜　初鳴','草地一沉。埋在土裡的村鐘站了起來，輕輕抖掉背上的苔蘚。','boss'),
@@ -172,7 +175,7 @@ export class Combat {
       g.party.reset()
       this.lock=boss;this.danger=5
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
-      this.signal(g.here?'避開紅光　·　趁破勢使出終式':'紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
+      this.signal(again&&g.here?'紅光落下後　·　再避開紫金光':g.here?'避開紅光　·　趁破勢使出終式':'紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
     },2.59)
   }
   clear(removeAll=false) {
@@ -302,7 +305,7 @@ export class Combat {
     g.effects.burst(isBoss?'fusion':'vanish',foe.position,foe.yaw,isBoss?1.88:1.14)
     if(isBoss){
       g.book.mark(foe.id);this.winAt=1.55;this.immune=2.5;this.timeLock=0
-      this.signal(`${foe.name}　·　解放`,2.46)
+      this.signal(`${foe.name}　·　${replay?'試煉通過':'解放'}`,2.46)
       g.camera.shake=.093
     }
     g.village.refresh();g.save();g.status()
@@ -522,7 +525,10 @@ export class Combat {
         }
         this.boss=undefined
         this.health=this.maxHP
-        if(this.trial)g.ui.toast(this.trial.result,5100)
+        if(this.trial){
+          this.danger=0
+          g.ui.toast(this.trial.result,5100)
+        }
         else if(g.here){
           this.danger=0
           g.village.won()

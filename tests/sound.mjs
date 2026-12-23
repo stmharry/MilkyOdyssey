@@ -30,6 +30,7 @@ try{
   await page.evaluate(async()=>{
     const {graph,Soundscape}=await import('./src/engine/audio.ts')
     const {effect,greeting}=await import('./src/engine/sound/cues.ts')
+    const {ring,song}=await import('./src/engine/sound/chimes.ts')
     const {score}=await import('./src/engine/sound/score.ts')
     const {patch}=await import('./src/engine/sound/synth.ts')
     const {footfall}=await import('./src/engine/sound/footfalls.ts')
@@ -52,9 +53,18 @@ try{
       synth.effects.gain.value=.85
       const surfaces=['grass','earth','stone','wood','water','sand','snow']
       const steps=mood==='footsteps'
-      const part=steps?{eighth:.277}:score(region,mood)
-      let step=0
+      const bells=mood==='bells'
+      const part=steps||bells?{eighth:.277}:score(region,mood)
+      let step=0,cue=.025
       function schedule(through){
+        if(bells){
+          while(step<song.length&&cue<through){
+            const [key,span]=song[step++]
+            ring(patch(synth,'effects',cue),key)
+            cue+=span
+          }
+          return
+        }
         for(let t=.025+step*part.eighth;t<through;t=.025+step*part.eighth){
           if(steps){
             const surface=surfaces[Math.floor(step/5)]
@@ -121,6 +131,7 @@ try{
     s.scene(4,'boss');s.play('slam');s.scene(4,'fury')
     s.play('hit');s.voice('frog')
     s.setVolume(.87,.68,.85)
+    s.instrument(true);s.ring(3);s.instrument(false)
     s.pause(true)
   })
   await state('suspended')
@@ -133,10 +144,11 @@ try{
     [0,'title'],[2,'story'],[3,'battle'],[6,'boss'],[6,'fury'],[6,'ending'],[0,'home'],[0,'night'],
     [6,'fury',true],[0,'title',false,true],
   ]
-  for(const [region,mood,effects=false,mute=false] of [...process.env.STEPS_ONLY?[]:clips,[0,'footsteps']]){
+  const reel=process.env.BELLS_ONLY?[[0,'bells']]:process.env.STEPS_ONLY?[[0,'footsteps']]:[...clips,[0,'footsteps'],[0,'bells']]
+  for(const [region,mood,effects=false,mute=false] of reel){
     const include=!!folder&&!mute&&!effects&&mood!=='story'&&mood!=='battle'
     const name=region+'-'+mood+(effects?'-hits':mute?'-mute':'')
-    const duration=mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
+    const duration=mood==='bells'?13.4:mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
     const {wav:audio,...stats}=await page.evaluate(o=>perform(o),{region,mood,duration,effects,mute,include})
     const {peak,rms,side,clipped,hz}=stats
     console.log(name,'peak',peak.toFixed(4),'rms',rms.toFixed(4),'side',side.toFixed(4),'clipped',clipped)

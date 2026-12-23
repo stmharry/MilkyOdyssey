@@ -11,7 +11,7 @@ export class Warning {
   private sides=48
   private progress={value:0}
   private borders={value:0}
-  constructor(){
+  constructor(answer=false){
     const geometry=new T.BufferGeometry(),uv:number[]=[],idx:number[]=[]
     const columns=this.sides+1
     for(let j=0;j<=this.rows;j++)for(let i=0;i<columns;i++){
@@ -23,13 +23,14 @@ export class Warning {
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geometry.setIndex(idx)
     const mat=new T.ShaderMaterial({
-      uniforms:{warn:this.progress,borders:this.borders},
+      uniforms:{warn:this.progress,borders:this.borders,answer:{value:answer}},
       transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
       vertexShader:`varying vec2 local;
         void main(){local=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`
         varying vec2 local;
         uniform float warn,borders;
+        uniform bool answer;
         void main(){
           // Measure the inset in screen pixels. A bright lip with a dark
           // inner edge stays distinct on both gold inlay and dark ground.
@@ -49,6 +50,12 @@ export class Warning {
           warm=mix(warm,vec3(1.,.71,.22),stripe);
           warm=mix(warm,vec3(.55,.035,.06),keyline);
           warm=mix(warm,vec3(1.,.84,.54),rim);
+          if(answer){
+            warm=mix(vec3(.47,.08,.51),vec3(.79,.21,.47),swept);
+            warm=mix(warm,vec3(1.,.79,.38),stripe);
+            warm=mix(warm,vec3(.32,.07,.28),keyline);
+            warm=mix(warm,vec3(1.,.92,.52),rim);
+          }
           float fill=.29+.09*swept+.16*imminent;
           gl_FragColor=vec4(warm,max(fill+.38*stripe,.76*keyline+.21*rim));
         }`,

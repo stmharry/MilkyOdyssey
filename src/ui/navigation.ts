@@ -78,6 +78,11 @@ export class Navigation {
   }
   keydown=(e:KeyboardEvent)=>{
     const code=e.code
+    if(this.overlay.dataset.page==='chimes'&&!this.overlay.hidden&&/^(Digit|Numpad)[1-7]$/.test(code)){
+      e.preventDefault()
+      if(!e.repeat)this.content.querySelector<HTMLButtonElement>('[data-note="'+(Number(code.slice(-1))-1)+'"]')?.click()
+      return
+    }
     const activate=['Space','Enter','NumpadEnter','KeyK','KeyE'].includes(code)
     const back=code==='Escape'||code==='KeyL'||code==='Backspace'
     const page=code==='PageUp'||code==='PageDown'
