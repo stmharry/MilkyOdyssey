@@ -1,11 +1,30 @@
 // This file is versioned with the build by scripts/offline.mjs.
-const version = 'milky-odyssey@0.9.2-4c8a2908c037'
-const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-lV13paSQ.woff2","assets/Shoretext-RaXbQl-j.woff2","assets/craft-l3ktosZf.js","assets/grass_path_3_diff_1k-B8ds0KqN.jpg","assets/index-gv6zfT6E.js","assets/index-wQgyKOBi.css","assets/leaf-B_vttV3S.js","assets/leafy_grass_diff_1k-vig3bC4b.jpg","assets/lens-BAhorAJY.js","assets/mesh-DNMybd2V.js","assets/physics-DXUDuc3Z.js","assets/pigment-D1UphN8T.js","assets/rapier_wasm3d_bg-C6GCbKVJ.wasm","assets/region-CMba_Ffn.js","assets/rock_face_03_diff_1k-Clx6WbHJ.jpg","assets/sakura_bark_diff_1k-DVR2ktcH.jpg","assets/three-BRil0zLq.js","assets/wood_table_001_diff_1k-CPC0paOh.jpg","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/surfaces.txt","licenses/three.txt","manifest.webmanifest"]
-const integrity = ["sha256-Bz0klB+KIYof1naDQLB328iiUBuuBL+qTa4Kj9XfWzc=","sha256-Q8pDGJK26ovOsL+Y+7VdQPGSl3Jun0dAWePwde4fH+Q=","sha256-pYIP/DgbZEC1qwPh86U9SPLMmt5cfsq+89XIyku76II=","sha256-MfS3shWzUti9V9BQQ+oTN7g9UEI9Uk7420d7MV+g1Wk=","sha256-hMApSdIWoTciEsok0jVC4GhqYSZMZTnJPqtcQJr015M=","sha256-cbClFLu2Wg7Ccx6CtrrQuzoeCJy2cc9pe/5T919dqUM=","sha256-7jeI4qSpNJC06qYONodC8KwRg4jlcYc6dluY1UgAYWo=","sha256-LIusYP5Dd6Sje9cJPA8s7/4qi5C97cPFA36BXUu44VE=","sha256-7coLIT/PSw2e6vTUnTw12z9U78wofjv8RBWBq8N8LxY=","sha256-z6QLydlBfRhS24dTqNWRfxEMQBARefY1Q8OC45vAXko=","sha256-/MwmVGh4vySV3PUB21sFoSLQSev/IP6/txpxYtvzMNU=","sha256-owjC3bv4z87Otrrt8iTlBtMHHiR314mlXKCkqM6lkXg=","sha256-Zs4WmH1Ilc+YWirneLwSAsQ3pLj/UdGaxQRtscwOp6M=","sha256-xea7nHr+OdleR8apDHs2TN+rahE9XVSZD8VMpwHwTfE=","sha256-F8+oDuvY3gKRuUhJbb/7pyS5i0iWh/gnLKI2p7vx3Us=","sha256-PlpdyJ8qTCMhUNcqk42YUanwZ39w7AUCP6OZgw0U78s=","sha256-6kjg5HrULIvTEkdheLEkjsZvDrGRVqJqHCIvKkDKry0=","sha256-BwBYOdrStvcp+80bfPcmCBnpK3tOlbskFFK1Wd3bbgk=","sha256-3gFrln4uFjm/M4ZLlRJInkFeKG9+JZ4HZW83m+beHeI=","sha256-Rg3QjSQPSh8CmCQVBIw8XCAPOF2yEtoY3H4t9ov00L4=","sha256-5WTwbQGOe5W8NZTJahfx1Bhlr0A4w3XnqpdN1p3zhgI=","sha256-HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k=","sha256-Xg2iEPsEBYqMAIeYXS1Fa5McJXmBGkllVyHTzww2ttY=","sha256-kNFPLxwQsY++iIHJ2tLthdJZP9sFUOD9IB8VZ6llgD8=","sha256-mO7AnYc+anw5Lf66xy9NleLmIxIcFthCIqEaH2+G2pk=","sha256-+0sukevV5lU9avCMRwr8fjAwiVbqcEPWgA/3r32OB4I=","sha256-4t8WzTECWG+PkOHuQrXEFnaNNA1nERl611QbGusWG4M=","sha256-TAVVVwXj795gH7ElKuSPHWOZKvio+4lHdFt/qDTo9Rk=","sha256-DJAfrYvMqjpTym/yqxstfPHJgjkK3YNY3mujWN4MOEI=","sha256-izeOvmDi/lABWMsKxxy16LfZKVPCq8xjoOuQSZZTtbw=","sha256-+dVWLjVrIGYcn5l+VEpB4ZtQ6jaTetjUDDYTAWWiJZI="]
-const routes = {"1":[["assets/region-1-Bkvep2AC.js","sha256-q1kVywqTL564s7hkCap9b0uLc2ZD9P+5P2gLbXSk20Y="],["assets/region-1-ots3iQvX.js","sha256-TByDUHcb/YUcjAzL+rLPkInu0YoWI0YPgyWVKyuD9u0="]],"2":[["assets/region-2-Dt6G_RMr.js","sha256-8OOaTelWJXp51HXQiKeCRui05IKGMGzqqf1TahlvJQk="],["assets/region-2-uBMl-EzE.js","sha256-9vj9WxtD4DkOlDx9A2k84uMuGT2fJe7+isB2Hjdrl/s="]],"3":[["assets/region-3-DvlJB0jX.js","sha256-g0H0CH/D/90rUNacPt7+Q/JOaK6XelWIoezFV7nK/0I="],["assets/region-3-KtXdjn1x.js","sha256-bbtBvdJEYdINkZI2zNoMlkowM0UZhciTSzs8LOLecAQ="]],"4":[["assets/region-4-BvF0t7wD.js","sha256-OcIsQ2v3tXl2910MwqIL6GT9wT86xXYCvyq8t8Nt9qI="],["assets/region-4-urhUCAYc.js","sha256-tUFSVveC4sBwnjLmHRPk8yWIeGe7UJBu0Wt4axUuIr0="]],"5":[["assets/region-5-Bm6lGHzL.js","sha256-BmTmmZL+lS+FHUtdhCN0jtqoPC9pU2cYu1j/e4G/Vsg="],["assets/region-5-Cbf89pnE.js","sha256-kFipL+FhL6Hpn9iCId7JhRCniJbU52EnNrxNDTVh75U="]],"6":[["assets/region-6-BSxFt4uN.js","sha256-VLiEN/X6AAEp1wAuDpmyGIAWVqma/XxmxjCROrwwtXo="],["assets/region-6-C5_qOZ-L.js","sha256-4PT50pU2lwNg+y9Rc69Kt6DGxpecA8Lhh5YacT5meqE="]]}
+const version = 'milky-odyssey@0.9.3-64409f4576ef'
+const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-CMqO7Vmr.woff2","assets/Shoretext-DNLtm3n1.woff2","assets/craft-BQhJ7K59.js","assets/grass_path_3_diff_1k-B8ds0KqN.jpg","assets/index-BaMMkqdk.js","assets/index-DZzsr_TW.css","assets/leaf-B4pVgMKK.js","assets/leafy_grass_diff_1k-vig3bC4b.jpg","assets/mesh-jkV5Q4g-.js","assets/physics-DXUDuc3Z.js","assets/rapier_wasm3d_bg-C6GCbKVJ.wasm","assets/region-CUU_AcEl.js","assets/rock_face_03_diff_1k-Clx6WbHJ.jpg","assets/sakura_bark_diff_1k-DVR2ktcH.jpg","assets/three-BAeaWv1T.js","assets/wood_table_001_diff_1k-CPC0paOh.jpg","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/surfaces.txt","licenses/three.txt","manifest.webmanifest"]
+const integrity = ["sha256-Bz0klB+KIYof1naDQLB328iiUBuuBL+qTa4Kj9XfWzc=","sha256-Q8pDGJK26ovOsL+Y+7VdQPGSl3Jun0dAWePwde4fH+Q=","sha256-8FCQrcW271POjzq5uO9C/7sd6rXV0Ct145Kj+vraEcE=","sha256-1ipXCshXeBtgvV7LXiHC3r+GuVYfqw/bieerS52wMuw=","sha256-sJ5qmIV6ggVafmW2MR98b+O2RxJDQiejjA4UnDB3d0M=","sha256-cbClFLu2Wg7Ccx6CtrrQuzoeCJy2cc9pe/5T919dqUM=","sha256-92eMw9Av/QAwb7Wn/z+kCYEmDrpLjSxeArzmErNeAcE=","sha256-G/pVXUifY7fSr93JbQJTz1tAVIhLlziaOYSTS+voM7Q=","sha256-33DkiRUGPeXme5Nn/C5jteW8OXY4qBFajOnbVtRE6YI=","sha256-z6QLydlBfRhS24dTqNWRfxEMQBARefY1Q8OC45vAXko=","sha256-zO5+QyZarA9UOQBL2AglEteTL3Ydmesw4zGMzPZYGuw=","sha256-Zs4WmH1Ilc+YWirneLwSAsQ3pLj/UdGaxQRtscwOp6M=","sha256-F8+oDuvY3gKRuUhJbb/7pyS5i0iWh/gnLKI2p7vx3Us=","sha256-GpUHUi/RMQr9NRVX90kwPwrBKjyNagmrbQ/aRQ/UTH4=","sha256-6kjg5HrULIvTEkdheLEkjsZvDrGRVqJqHCIvKkDKry0=","sha256-BwBYOdrStvcp+80bfPcmCBnpK3tOlbskFFK1Wd3bbgk=","sha256-Fv0PG6oIe7iUwIc/dUZRcti819SCtJYN8uuDO1QkNZs=","sha256-Rg3QjSQPSh8CmCQVBIw8XCAPOF2yEtoY3H4t9ov00L4=","sha256-5WTwbQGOe5W8NZTJahfx1Bhlr0A4w3XnqpdN1p3zhgI=","sha256-HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k=","sha256-Xg2iEPsEBYqMAIeYXS1Fa5McJXmBGkllVyHTzww2ttY=","sha256-kNFPLxwQsY++iIHJ2tLthdJZP9sFUOD9IB8VZ6llgD8=","sha256-mO7AnYc+anw5Lf66xy9NleLmIxIcFthCIqEaH2+G2pk=","sha256-+0sukevV5lU9avCMRwr8fjAwiVbqcEPWgA/3r32OB4I=","sha256-jnBv6ZFFX9UatobiUTUjXkvNoVEJ0tr+2BNFdItCsTY=","sha256-TAVVVwXj795gH7ElKuSPHWOZKvio+4lHdFt/qDTo9Rk=","sha256-DJAfrYvMqjpTym/yqxstfPHJgjkK3YNY3mujWN4MOEI=","sha256-izeOvmDi/lABWMsKxxy16LfZKVPCq8xjoOuQSZZTtbw=","sha256-+dVWLjVrIGYcn5l+VEpB4ZtQ6jaTetjUDDYTAWWiJZI="]
+const routes = {"1":[["assets/region-1-BwMxWvOt.js","sha256-eAv++TNws/reDoAl8UTmoUzE7wqfABLhOo8zV24p93o="],["assets/region-1-UXHmrSMF.js","sha256-1f5EI9UswdUtzac9GG6yHRmksAR6SIijEnhuwiwIzxA="]],"2":[["assets/region-2-CNXRbS19.js","sha256-m7CYdUMIyXL0tEWeBEOmSyDXuimVsUnyGdd7td7SEZI="],["assets/region-2-CS0ZLsjh.js","sha256-7MhLuzXc/OXLr/jgkoN8yVks4JcL/YjjlJZTJfKc65k="]],"3":[["assets/region-3-B-hbFPTn.js","sha256-qVFXSza9NM+Oo8wvglAXuhvU2yMUCg23G31vXnhSQ3I="],["assets/region-3-CRHpAuES.js","sha256-JfVfILqDWcAITlF1KyUw5clYedHMOj9+uYfXlZjsbuU="]],"4":[["assets/region-4-DI_8rp9J.js","sha256-3Ev3VxymyqNXEepMV4z6v9WrktuCrlSSxt2Ijv0Mjpg="],["assets/region-4-iK2wVqlp.js","sha256-H7New+uxxyhWgcCxSUEDP86VuWIwhsYLbyB4dpC2jWY="]],"5":[["assets/region-5-Bz9sE6bP.js","sha256-1NhzX8p/svdbBvzmBTllNQZE3MBMbxJRwntpj36NUoY="],["assets/region-5-Cv7xv5x-.js","sha256-BcPSYShVfhg7sxgPwoku0OIB356mPrjuFch11OABzSU="]],"6":[["assets/region-6-2FM2hcg4.js","sha256-O7ftpGO5T8zdpwnBsiF91JvsAQL9YK2LJMq9knEY5do="],["assets/region-6-91wVO9AV.js","sha256-e6DMZyQdH43/4oEv1So8TK3ych7PR0R3KeKk24tGQ+E="]]}
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
+const releaseHome = new URL(home)
+releaseHome.searchParams.set('release',version.slice(scopePrefix.length))
+
+// index.html can lag behind the new worker at the same edge. Fetch its
+// release URL with the rest of the verified batch, then keep the canonical
+// key for inventory, offline navigation and older clients.
+async function store(cache,requests){
+  await cache.addAll(requests)
+  if(requests.some(request=>request.url===releaseHome.href)){
+    await cache.put(home,await cache.match(releaseHome))
+    await cache.delete(releaseHome)
+  }
+}
+function coreRequest(file,i,refresh){
+  return new Request(file==='index.html'?releaseHome:new URL(file,base),{
+    cache:!refresh&&file.startsWith('assets/')?'force-cache':'reload',
+    integrity:integrity[i],
+  })
+}
 
 // A terrain module and its quest module are one offline unit. Cache the
 // full pair with integrity. Parallel dynamic imports share a single fetch.
@@ -36,10 +55,8 @@ self.addEventListener('message',event=>{
         if(event.data.type==='restore'){
           // A browser may evict only part of this installation. Replace
           // missing files with bytes belonging to this exact release.
-          const missing=assets.flatMap((file,i)=>has(file)?[]:[new Request(new URL(file,base),{
-            integrity:integrity[i],cache:'reload',
-          })])
-          if(missing.length)await cache.addAll(missing)
+          const missing=assets.flatMap((file,i)=>has(file)?[]:[coreRequest(file,i,true)])
+          if(missing.length)await store(cache,missing)
           port.postMessage(true)
           return
         }
@@ -64,20 +81,20 @@ self.addEventListener('message',event=>{
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    // An automatic update at the previous script URL may already have
+    // activated this build. A failed re-registration must keep its cache.
+    const existing = await caches.has(version)
     const cache = await caches.open(version)
     // Do not activate a mixed release if a CDN edge has the new worker
     // but is still serving some previous files or a fallback HTML page.
     // A fresh page already fetched its content-hashed modules, fonts and
     // textures. Reuse the HTTP cache for those files only. Keep the SRI
     // check and the atomic Cache.addAll even when a local copy is found.
-    const files=refresh=>assets.map((path,i)=>new Request(new URL(path,base),{
-      cache:!refresh&&path.startsWith('assets/')?'force-cache':'reload',
-      integrity:integrity[i],
-    }))
+    const files=refresh=>assets.map((file,i)=>coreRequest(file,i,refresh))
     try{
-      try{await cache.addAll(files(false))}catch{
+      try{await store(cache,files(false))}catch{
         // A stale HTTP entry must not block a valid release indefinitely.
-        await cache.addAll(files(true))
+        await store(cache,files(true))
       }
       // Retain the user's previous offline journey through an update.
       // Never install later regions for a first-time visitor.
@@ -88,7 +105,7 @@ self.addEventListener('install', event => {
         for(const id of used)if(routes[id])await prepare(id,cache)
       }
     }catch(error){
-      await caches.delete(version)
+      if(!existing)await caches.delete(version)
       throw error
     }
     await self.skipWaiting()
