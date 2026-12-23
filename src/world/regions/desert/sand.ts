@@ -3,6 +3,7 @@ import { Craft, cos, random, sin, TAU } from '../../../art/landmarks/craft.ts'
 import { tint } from '../../../art/mesh.ts'
 import { smooth } from '../../../engine/math.ts'
 import type { Land, Wall } from '../../valley.ts'
+import { erode } from './erosion.ts'
 import { spall } from './stone.ts'
 
 // Resistant caprock over a red sandstone bed and a softer purple shale.
@@ -95,6 +96,7 @@ export function sandstone(land:Land,walls:Wall[]){
   ])bluff(x,z,r,h)
   const root=new T.Group()
   const stone=new T.MeshLambertMaterial({vertexColors:true})
+  erode(stone)
   for(const sector of sectors)root.add(sector.mesh(stone))
   return {root}
 }

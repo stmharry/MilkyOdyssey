@@ -4,6 +4,7 @@ import { assemble, Craft, cos, PI, random, sin, TAU } from '../../../art/landmar
 import { tint } from '../../../art/mesh.ts'
 import type { Land, Wall } from '../../valley.ts'
 import { ashlar, spall } from './stone.ts'
+import { erode } from './erosion.ts'
 import { causeway } from './causeway.ts'
 
 const chalk=0xffdc9b,clay=0xc27242,bronze=0x793e32,tile=0x174459,jade=0x169591,gold=0xffb838
@@ -198,6 +199,8 @@ export function sanctuary(land:Land,walls:Wall[]){
       walls.push({x:u,y:y+h/2-.82,z:v,width:1.24,height:h,depth:1.12,yaw})
     }
   }
-  props.push(assemble({shape:b}))
+  const masonry=assemble({shape:b})
+  masonry.root.traverse(o=>{if(o instanceof T.Mesh)erode(o.material,true)})
+  props.push(masonry)
   return props
 }

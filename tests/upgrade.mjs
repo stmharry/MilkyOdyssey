@@ -83,6 +83,13 @@ try{
         record.flags.push('r5/purified','r6/promise','r6/before','r6/now','r6/after','r6/five','r6/both','r6/duel','r6/join-sigma')
         record.bonds.sigma=6
         record.times.clock=1833
+        if(Number(from.version.split('.')[1])>=7){
+          record.flags.push('boss6','chapter6','r6/meal')
+          record.found.push('boss6','wish/egg','wish/tea','wish/sigma')
+          record.bonds.egg+=3
+          record.bonds.tea+=3
+          record.bonds.sigma+=3
+        }
       }
     }
     record.bonds.rooster=7
@@ -165,7 +172,7 @@ try{
   assert.ok(saved.schema>=3,'A pending legacy journey was not migrated')
   assert.deepEqual(saved.party,family?record.party:['frog','egg'])
   assert.equal(saved.partner,'egg')
-  assert.equal(saved.bonds.egg,family?5:1)
+  assert.equal(saved.bonds.egg,family?record.bonds.egg:1)
   console.log('New game data preserved. Reloading offline.',saved.schema,saved.party)
   await ctx.setOffline(true)
   await page.reload({waitUntil:'domcontentloaded'})

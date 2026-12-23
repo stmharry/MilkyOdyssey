@@ -35,11 +35,11 @@ export function lake():Prop{
     for(let i=0;i<path.length;i++){
       const [px,pz,width]=path[i]
       const [u,v]=path[Math.max(i-1,0)],[q,t]=path[Math.min(i+1,path.length-1)]
-      const scale=(.042+width)/Math.hypot(q-u,t-v)
-      const alpha=i===path.length-1?0:Math.min(.78,width*11)
+      const scale=(.073+width*1.72)/Math.hypot(q-u,t-v)
+      const alpha=i===path.length-1?0:Math.min(.89,width*17)
       const k=positions.length/3
-      for(const [f,c,opacity] of [[-1,0xc0edfa,0],[-.24,0xf2ffff,1],[.19,0x4189a8,.86],[1,0x81d5e2,0]]){
-        positions.push(px+(t-v)*scale*f,level,pz-(q-u)*scale*f)
+      for(const [f,c,opacity] of [[-1,0xc0edfa,0],[-.22,0xe9ffff,1],[.21,0x155584,.98],[1,0x81d5e2,0]]){
+        positions.push(px+(t-v)*scale*f,level+.008,pz-(q-u)*scale*f)
         const color=new T.Color(c)
         colors.push(color.r,color.g,color.b,alpha*opacity)
       }
@@ -55,7 +55,7 @@ export function lake():Prop{
   veins.setAttribute('color',new T.Float32BufferAttribute(colors,4))
   veins.setIndex(indices)
   const cracks=new T.Mesh(veins,new T.MeshBasicMaterial({
-    vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-3,
+    vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-4,polygonOffsetFactor:-1,
   }))
   const surface=new T.PlaneGeometry(32,29).rotateX(-Math.PI/2)
   const t={value:0}
