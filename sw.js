@@ -1,8 +1,8 @@
 // This file is versioned with the build by scripts/offline.mjs.
-const version = 'milky-odyssey@0.7.5-77c62b90f22b'
-const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-B1GPBw4G.woff2","assets/Shoretext-Duw825MM.woff2","assets/craft-BY86Vzoi.js","assets/grass_path_3_diff_1k-B8ds0KqN.jpg","assets/index-CG0A6gLO.js","assets/index-DqnwDu5y.css","assets/leafy_grass_diff_1k-vig3bC4b.jpg","assets/mesh-uVn4BfC_.js","assets/physics-Bk9zrqjz.js","assets/region-fH9MRdWP.js","assets/rock_face_03_diff_1k-Clx6WbHJ.jpg","assets/sakura_bark_diff_1k-DVR2ktcH.jpg","assets/three-tb0MRr8-.js","assets/wood_table_001_diff_1k-CPC0paOh.jpg","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/surfaces.txt","licenses/three.txt","manifest.webmanifest"]
-const integrity = ["sha256-Bz0klB+KIYof1naDQLB328iiUBuuBL+qTa4Kj9XfWzc=","sha256-Q8pDGJK26ovOsL+Y+7VdQPGSl3Jun0dAWePwde4fH+Q=","sha256-h1Akgw/MsQs2OlcGdOaDEByZjcAr+E/DehJKCAC1UDw=","sha256-YF1LuZtrYf564qglOWRZsRXEIYogM29IKf1NLFwf094=","sha256-zHMoKTH7hWNQ5U/pZgvwiiPaDHomDs7T4bj3Jm1tMfw=","sha256-cbClFLu2Wg7Ccx6CtrrQuzoeCJy2cc9pe/5T919dqUM=","sha256-Ptkb0KYGxO1qo1ytSsfp7P2R2MgVvtaxPGXY5OYwh14=","sha256-j8zf0FWntLs9tEExgReqlL1YI8HtGO6xs+GgwnOcBVI=","sha256-z6QLydlBfRhS24dTqNWRfxEMQBARefY1Q8OC45vAXko=","sha256-iVAYOZoc2Zkd6NPXfFX9dDGfZAKx6T/9cHwI0jXLpts=","sha256-vD5Ijju9BqszHtcvlf7zbLlQ5LNLz3pM9QLJ08eo8+0=","sha256-PkhlFbrnM3jAeheerD1U/+rMXHpdJNxnF3Q3NEp0Ofo=","sha256-6kjg5HrULIvTEkdheLEkjsZvDrGRVqJqHCIvKkDKry0=","sha256-BwBYOdrStvcp+80bfPcmCBnpK3tOlbskFFK1Wd3bbgk=","sha256-4MmwsD6RSG6kT+WQk+eGXSghO59UhsvtbLyiLHTCU00=","sha256-Rg3QjSQPSh8CmCQVBIw8XCAPOF2yEtoY3H4t9ov00L4=","sha256-5WTwbQGOe5W8NZTJahfx1Bhlr0A4w3XnqpdN1p3zhgI=","sha256-HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k=","sha256-Xg2iEPsEBYqMAIeYXS1Fa5McJXmBGkllVyHTzww2ttY=","sha256-kNFPLxwQsY++iIHJ2tLthdJZP9sFUOD9IB8VZ6llgD8=","sha256-mO7AnYc+anw5Lf66xy9NleLmIxIcFthCIqEaH2+G2pk=","sha256-+0sukevV5lU9avCMRwr8fjAwiVbqcEPWgA/3r32OB4I=","sha256-ufhMk9bcXhaFs2GBmjxCGZ7leLcWJ2u2ONjj92iOSF8=","sha256-TAVVVwXj795gH7ElKuSPHWOZKvio+4lHdFt/qDTo9Rk=","sha256-DJAfrYvMqjpTym/yqxstfPHJgjkK3YNY3mujWN4MOEI=","sha256-izeOvmDi/lABWMsKxxy16LfZKVPCq8xjoOuQSZZTtbw=","sha256-+dVWLjVrIGYcn5l+VEpB4ZtQ6jaTetjUDDYTAWWiJZI="]
-const routes = {"1":[["assets/region-1-CkZ6Qx0N.js","sha256-8Vbzvngb6W2ZK+HSUGDKKKTUSGHIvaogFoAMzrU/NGc="],["assets/region-1-D0OH1g4D.js","sha256-GnG2zvc/IlZ70Faz1lh2AgmArpTuAcJ0zGFcQ7QuTbo="]],"2":[["assets/region-2-Cs4uFjo4.js","sha256-nQG2HwpTgs7j61FHUz6Mic/bTp2PgKFpvGgJ73cjPMQ="],["assets/region-2-Hsmkof7l.js","sha256-OBac4uHQTXBLxSPlyjWW+YKh3is+iKiSMpHIo2axxwg="]],"3":[["assets/region-3-B7xX_lyj.js","sha256-NsHBCT2Kwvt649cQEXoh47N/Nc29/Z2H0zDmzvicCBs="],["assets/region-3-CVJnk5XL.js","sha256-YX62XpUJz22Iqr29knBkj+rQkk6wnsavrSbf0vw7x7c="]],"4":[["assets/region-4-CuzT-1KR.js","sha256-kYrNkikjzAZ5uXyiGTuDFxMXRSn3foZxnzGweTTL8Xc="],["assets/region-4-Kuu8YBZH.js","sha256-sPREV0y9uja5xedcsdMrzou9dM9uBKTaNV2wPPXGFjU="]],"5":[["assets/region-5-CL-jxcVu.js","sha256-aDxbVkifWEHXUGovbFxynTamE5OqLc0uSClMsNLaaLw="],["assets/region-5-ChWkuyei.js","sha256-PYNfmPq2lbdxh0k0TB0NpkpI0bqt0FF36D3YQHUPiRU="]],"6":[["assets/region-6-B6MSCk_X.js","sha256-c2HzgOe8WCtxyokJmQNa3qeQhAzFPCj/pC5H4JCn5tw="],["assets/region-6-CgOf0Gvs.js","sha256-EW0M1ILNHBmbgxTjU2tXElfYhgyi3DvjazF4PvN9Muk="]]}
+const version = 'milky-odyssey@0.7.6-c5f004c6659d'
+const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-lx08QF2y.woff2","assets/Shoretext-DrcIqGQL.woff2","assets/craft-BY86Vzoi.js","assets/grass_path_3_diff_1k-B8ds0KqN.jpg","assets/index-CtUpK6Cb.css","assets/index-JaxB37QW.js","assets/leafy_grass_diff_1k-vig3bC4b.jpg","assets/mesh-uVn4BfC_.js","assets/physics-DXUDuc3Z.js","assets/rapier_wasm3d_bg-C6GCbKVJ.wasm","assets/region-D0ryozEH.js","assets/rock_face_03_diff_1k-Clx6WbHJ.jpg","assets/sakura_bark_diff_1k-DVR2ktcH.jpg","assets/three-tb0MRr8-.js","assets/wood_table_001_diff_1k-CPC0paOh.jpg","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/surfaces.txt","licenses/three.txt","manifest.webmanifest"]
+const integrity = ["sha256-Bz0klB+KIYof1naDQLB328iiUBuuBL+qTa4Kj9XfWzc=","sha256-Q8pDGJK26ovOsL+Y+7VdQPGSl3Jun0dAWePwde4fH+Q=","sha256-c9gw9gFaCDHX8sSX9bigcPrwjFsBwl8oejSiHn4b2iY=","sha256-EB/LK4T64DZrraH7nexd2eOjtx6KPflU5xlbloS8u8Y=","sha256-zHMoKTH7hWNQ5U/pZgvwiiPaDHomDs7T4bj3Jm1tMfw=","sha256-cbClFLu2Wg7Ccx6CtrrQuzoeCJy2cc9pe/5T919dqUM=","sha256-itHaQmw2s/s+DMneQ4J4k3+tuglmCzbyWe578yE5Wpo=","sha256-jSTLKFyWvZc1Hs0K4oG24nd5Z8LjIDp62X4Tg/8WYDI=","sha256-z6QLydlBfRhS24dTqNWRfxEMQBARefY1Q8OC45vAXko=","sha256-iVAYOZoc2Zkd6NPXfFX9dDGfZAKx6T/9cHwI0jXLpts=","sha256-Zs4WmH1Ilc+YWirneLwSAsQ3pLj/UdGaxQRtscwOp6M=","sha256-F8+oDuvY3gKRuUhJbb/7pyS5i0iWh/gnLKI2p7vx3Us=","sha256-vKVLS+7UUkWL7o2rZXgNah20W/ntnNn2YeCBueD8AlE=","sha256-6kjg5HrULIvTEkdheLEkjsZvDrGRVqJqHCIvKkDKry0=","sha256-BwBYOdrStvcp+80bfPcmCBnpK3tOlbskFFK1Wd3bbgk=","sha256-4MmwsD6RSG6kT+WQk+eGXSghO59UhsvtbLyiLHTCU00=","sha256-Rg3QjSQPSh8CmCQVBIw8XCAPOF2yEtoY3H4t9ov00L4=","sha256-5WTwbQGOe5W8NZTJahfx1Bhlr0A4w3XnqpdN1p3zhgI=","sha256-HAXGjDT5cIQVqtpR8X4bAJLSzqcJv0qUzTgRT55z19k=","sha256-Xg2iEPsEBYqMAIeYXS1Fa5McJXmBGkllVyHTzww2ttY=","sha256-kNFPLxwQsY++iIHJ2tLthdJZP9sFUOD9IB8VZ6llgD8=","sha256-mO7AnYc+anw5Lf66xy9NleLmIxIcFthCIqEaH2+G2pk=","sha256-+0sukevV5lU9avCMRwr8fjAwiVbqcEPWgA/3r32OB4I=","sha256-dEGAXgMk66t99Olx6kENz9MHrgcpxh43F3re8amsWT4=","sha256-TAVVVwXj795gH7ElKuSPHWOZKvio+4lHdFt/qDTo9Rk=","sha256-DJAfrYvMqjpTym/yqxstfPHJgjkK3YNY3mujWN4MOEI=","sha256-izeOvmDi/lABWMsKxxy16LfZKVPCq8xjoOuQSZZTtbw=","sha256-+dVWLjVrIGYcn5l+VEpB4ZtQ6jaTetjUDDYTAWWiJZI="]
+const routes = {"1":[["assets/region-1-BbiB8MPs.js","sha256-IY9usf8teNzkvOKwz+St2ol6P7km0y9y8WJmHylnIcU="],["assets/region-1-Ec7quZQt.js","sha256-SH/HnUQQtjVBu2gCXVhVj2RjoEF1f/qexiEAAOS9NfY="]],"2":[["assets/region-2-Cou6VbUy.js","sha256-msMhYNp1F/Iq9YzAiD93CmKfb2ahnJODJxlQb2mzN5Q="],["assets/region-2-lcIPr4eT.js","sha256-6rvlaj+FXn5XQ361xJhonf15+1McKHsEoyQ31lynU0E="]],"3":[["assets/region-3-BQ34XYaY.js","sha256-t7X9GypQBjUHnTUSgub6FOB/kw2erkoWVPJSAuv2kVY="],["assets/region-3-D1m2GkxI.js","sha256-Os99MbITR2kgylH+OzU7hus4AH9HAIBvmWEoolSoLzY="]],"4":[["assets/region-4-9IZJcnw_.js","sha256-3tIImnj5q+nhebN6tZequ8tbPyYGTRqKuDNa3An221g="],["assets/region-4-CZ5Hkovi.js","sha256-cFQT4uDMu6bGwxofEoTqCmQeK8B4aXuKyEtMR/Ifs38="]],"5":[["assets/region-5-C-eMclHo.js","sha256-2ASC/RafyAB3XTVe2xDHSH6SaG8deGUyQAOyiOatNww="],["assets/region-5-CYp8Tu_j.js","sha256-lXy3BV47u6Txzw0x3IXmjaxfDnJ4B3pKTlakqbwUOFU="]],"6":[["assets/region-6-C7m0ImJv.js","sha256-BzFtAlkkpbb9mneQe7OMO609p45oAmcSKlrdouym/Qc="],["assets/region-6-DTKaqwWo.js","sha256-If2Tzm3CwOY+mYq8sg8cz4pi0MFlXW8mt+jtElJnx/g="]]}
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
@@ -25,7 +25,31 @@ function prepare(id,cache){
   return batch
 }
 self.addEventListener('message',event=>{
-  if(event.data?.type!=='journey'||!event.ports[0])return
+  if(!event.ports[0])return
+  if(event.data?.type==='inventory'||event.data?.type==='restore'){
+    event.waitUntil((async()=>{
+      const port=event.ports[0]
+      try{
+        const cache=await caches.open(version)
+        const urls=new Set((await cache.keys()).map(request=>request.url))
+        const has=file=>urls.has(new URL(file,base).href)
+        if(event.data.type==='restore'){
+          // A browser may evict only part of this installation. Replace
+          // missing files with bytes belonging to this exact release.
+          const missing=assets.flatMap((file,i)=>has(file)?[]:[new Request(new URL(file,base),{
+            integrity:integrity[i],cache:'reload',
+          })])
+          if(missing.length)await cache.addAll(missing)
+          port.postMessage(true)
+          return
+        }
+        const stored=Object.keys(routes).filter(i=>routes[i].every(([file])=>has(file))).map(Number)
+        port.postMessage({version,village:assets.every(has),stored})
+      }catch{port.postMessage(null)}
+    })())
+    return
+  }
+  if(event.data?.type!=='journey')return
   event.waitUntil((async()=>{
     const port=event.ports[0]
     try{
