@@ -207,122 +207,153 @@ export function soyArt():Actor {
   return r.finish(.52)
 }
 
-/** A stage magician. The clasp breaks into a pair of dancing cups. */
+/** A crooked little bow, as if inviting you to guess which cup is real. */
 export function teaArt():Actor {
   const r=new Rig('tea',.55)
-  const aubergine=0x401c43, berry=0xa1295a, amber=0xffbb39, tea=0x853d20
-  r.feet(.206,.536,amber,aubergine,.149)
-  // The ivory lip rises at the handle and turns back into the bowl. Leave
-  // a narrow dark meniscus at the edge, even on the low side of the roll.
+  const plum=0x371634, berry=0xac204d, amber=0xffae32, tea=0x692435
+  for(const s of sides) stepBoot(r,s,true,amber,plum)
+
+  // A low foot and a broad, flared bowl. Paint the diamonds straight onto
+  // the sash so its facets can never poke through them at a distance.
+  const band=r.positions.length
+  r.lathe([[.282,.002],[.282,.314],[.317,.369],[.358,.369],[.392,.43],
+    [.475,.476],[.561,.501],[.647,.51],[.68,.512],[.704,.5]],
+    wash(plum,berry,.361,.34),32,1)
+  r.motif(band,gold,(x,y,z)=>Math.abs(y-.475)+.134*Math.abs(sin(4*Math.atan2(x,z)))-.093)
+  r.coat(band,'cloth')
   const bowl=r.positions.length
-  r.lathe([[.305,.012],[.349,.321],[.515,.449],[.733,.46],[1.37,.516],
-    [1.563,.553],[1.623,.57],[1.633,.493],[1.531,.476],[1.497,.005]],
-    wash(0xc55226,0xffdc64,.711,.898),28)
-  const lip=[
-    [.533,1.522,amber],[.556,1.544,amber],[.56,1.552,berry],[.571,1.594,berry],
-    [.574,1.6,gold],[.59,1.62,ivory],[.601,1.656,ivory],[.587,1.686,0xfff9df],
-    [.555,1.703,0xfff9df],[.52,1.698,ivory],[.498,1.677,ivory],[.489,1.632,0xd58e48],
-    [.477,1.562,tea],
+  const wall=[
+    [.49,.673,berry],[.518,.677,gold],[.526,.708,gold],[.513,.726,amber],
+    [.518,.78,amber],[.536,.875,0xffce69],[.56,1.034,ivory],[.581,1.266,0xfff7db],
+    [.605,1.435,ivory],[.616,1.487,amber],[.631,1.502,berry],[.64,1.553,berry],
+    [.677,1.562,amber],[.7,1.58,ivory],[.715,1.624,ivory],[.701,1.666,0xfffbea],
+    [.658,1.691,0xfffbea],[.613,1.681,ivory],[.588,1.65,0xe89942],
+    [.579,1.594,tea],[.563,1.524,tea],[.001,1.52,tea],
   ]
-  const row=(v:number)=>lip[Math.round(v*(lip.length-1))]
-  r.rings(lip.length-1,32,(v,_,a)=>{
+  const row=(v:number)=>wall[Math.round(v*(wall.length-1))]
+  r.rings(wall.length-1,36,(v,_,a)=>{
     const [radius,y]=row(v)
-    return [radius*sin(a),y+(.017*sin(a)-.021*cos(a))*sin(PI*v),radius*cos(a)]
+    return [radius*sin(a),y,radius*cos(a)]
   },(_x,_y,_z,v)=>row(v)[2])
   r.coat(bowl,'enamel')
+
+  // A pulled loop, broad under the thumb and pinched back into the heel.
+  // Sweep across the back so the raised elbow leaves the hole open.
+  const handle=r.positions.length
+  const path=[
+    [.531,1.435,.105],[.689,1.478,.109],[.827,1.503,.095],[.937,1.491,.088],
+    [1.013,1.431,.083],[1.051,1.34,.079],[1.045,1.232,.075],[1.006,1.122,.071],
+    [.934,1.018,.067],[.827,.927,.067],[.711,.856,.072],[.604,.811,.089],[.457,.779,.114],
+  ]
+  r.rings(path.length-1,12,(v,_,a)=>{
+    const i=Math.round(v*(path.length-1)),[x,y,d]=path[i]
+    const [px,py]=path[max(0,i-1)], [nx,ny]=path[Math.min(i+1,path.length-1)]
+    const offset=d*cos(a)/Math.hypot(nx-px,ny-py)
+    return [x-(ny-py)*offset,y+(nx-px)*offset,-.084-.28*(x-.53)+d*sin(a)]
+  },wash(berry,amber,.92,.54))
+  r.coat(handle,'enamel')
+
+  // Keep the meniscus inside the rolled lip. Let the surface bank back
+  // a few degrees while the leaves drift around the centre of the brew.
   const liquid=r.positions.length
-  const brew=r.joint('brew',[0,1.64,0])
-  r.lathe([[1.63,.497],[1.65,.497],[1.639,.454],[1.637,.003]],wash(tea,0xb45822,1.635,.016),32,1)
+  const brew=r.joint('brew',[0,1.646,0])
+  r.lathe([[1.623,.608],[1.647,.608],[1.643,.548],[1.645,.427],[1.646,.001]],
+    (_x,_y,_z,v)=>v<.5?tea:0x923720,36,1)
   for(const s of sides) {
-    r.oval([s*.16,1.641,.016],[.074,.023,.175],s>0?0xb2d844:0x68ac46,[0,s*.84,0],12)
-    r.oval([s*.345,1.644,-s*.119],[.041,.018,.072],ivory,[0,-.46,0],8)
+    r.oval([.076+s*.137,1.654,.024],[.093,.028,.211],s>0?0xc1e236:0x6fc436,[0,s*.94,0],12)
+    r.oval([s*.439,1.65,-s*.12],[.038,.014,.133],0xffcf7d,[0,-.31,0],10)
   }
   r.coat(liquid,'glass')
-  r.motion(({t,action})=>{brew.rotation.y=.68*t+PI*action})
-  const steam=r.joint('steam',[-.182,1.641,-.117])
-  r.lathe([[1.635,.008,.008,-.117,-.182],[1.778,.057,.05,-.127,-.237],
-    [1.923,.069,.053,-.12,-.121],[2.055,.044,.04,-.097,-.199],
-    [2.145,.002,.002,-.144,-.128]],wash(0xffc978,0xfff8d8,1.694,.298),10,3)
-  r.motion(({t,run,step,action,charge})=>{
-    steam.rotation.set(-.48*run,.42*sin(3*t),.16*sin(t*4)+.18*run*cos(step))
+  const steam=r.joint('steam',[-.281,1.645,-.15])
+  r.lathe([[1.632,.013,.01,-.15,-.281],[1.747,.057,.038,-.17,-.332],
+    [1.863,.064,.043,-.18,-.232],[1.969,.048,.031,-.2,-.177],
+    [2.058,.026,.02,-.21,-.256],[2.142,.002,.002,-.23,-.215]],
+    wash(0xe79e49,0xfff8d8,1.69,.325),10,3)
+  r.motion(({t,talk,run,step,action,charge,climb})=>{
+    const beat=3.8*t, sway=(1-run)*(1-action)
+    r.body.rotation.z+=.093*sin(beat)*sway-.12*charge+.255*action
+    r.body.rotation.y=.55*r.body.rotation.y+.208*cos(beat)*sway+.206*action
+    if(climb===undefined)r.body.rotation.x+=.143-.21*run+.068*talk+.128*action
+    brew.rotation.set(-.04*Math.tanh(4*r.body.rotation.x),.62*t+PI*action,
+      -.031*Math.tanh(4*r.body.rotation.z),'XZY')
+    steam.rotation.set(-r.body.rotation.x-.42*run,.45*sin(3*t),
+      .22*sin(t*4)+.18*run*cos(step)-r.body.rotation.z)
     steam.scale.y=.94+.084*sin(3*t)+.22*action-.39*charge
   })
+
+  // An unimpressed sideways look under one heavy lid. Sink it through
+  // the glaze as the second crescent rises for the laugh.
+  const eye=r.positions.length
+  const lid=r.joint('blink.-1',[-.237,1.343,.537])
+  r.oval([-.237,1.343,.537],[.164,.095,.056],0xfffdf3,[0,-.421,-.15],16)
+  const pupil=r.joint('gaze.-1',[-.193,1.335,.6],lid)
+  r.oval([-.193,1.335,.6],[.063,.06,.023],ink,[0,-.32,0])
+  r.coat(eye,'glass')
+  const lines=r.positions.length
+  r.at(lid)
+  arc(r,[-.237,1.386,.577],.163,.036,.006,-.068,plum)
+  const laugh=r.joint('laugh',[-.237,1.366,.541])
+  arc(r,[-.237,1.366,.541],.156,.041,-.09,-.07,plum)
   r.at(r.body)
-  const handle=r.positions.length
-  r.ring([.508,1.225,-.064],.298,.076,amber,[0,.29,0])
-  r.oval([.52,1.511,-.064],[.095,.097,.096],berry)
-  r.oval([.469,.929,-.064],[.09,.094,.093],berry)
-  r.coat(handle,'enamel')
-  const band=r.positions.length
-  r.lathe([[.39,.35],[.45,.43],[.64,.476],[.823,.485],[.86,.454]],wash(aubergine,berry,.433,.381),24)
-  r.coat(band,'cloth')
-  const trim=r.positions.length
-  r.pillar([0,.822,0],.49,.489,.042,gold,24)
-  // Inlaid harlequin diamonds continue around the back.
-  for(let i=0;i<10;i++) {
-    const a=i*PI/5
-    r.box([.47*sin(a),.649,.47*cos(a)],[.139,.139,.029],i%2?gold:ivory,[0,a,PI/4])
-  }
-  r.coat(trim,'brass')
-  r.motion(({t,talk,run,action,charge,climb})=>{
-    const sway=sin(t*3.8)*(.079+.053*talk)*(1-run)
-    r.body.rotation.z+=sway-.096*charge+.095*action
-    r.body.rotation.y=.59*r.body.rotation.y+.134*cos(t*3.8)*(1-run)
-    if(climb===undefined)r.body.rotation.x+=.067+.099*charge+.258*action+.075*talk
+  arc(r,[.237,1.379,.54],.157,.04,-.082,.07,plum)
+  arc(r,[.382,1.292,.441],.069,.018,.006,.061,plum)
+  r.coat(lines,'ink')
+  r.motion(({t,action,talk,charge})=>{
+    const squeeze=max(smooth(.3,.78,action),smooth(.72,.98,talk),smooth(.14,.04,Math.abs(t%3.8-2)))
+    lid.scale.set(1-.55*squeeze,1-.98*squeeze,1-.92*squeeze)
+    lid.position.z=.537-.141*smooth(.32,.91,squeeze)
+    lid.rotation.z=-.17-.18*charge
+    laugh.position.z=.39+.151*smooth(.1,.61,squeeze)
+    pupil.position.x=.044+.028*cos(t*3.8)+.023*charge
+    pupil.position.z=.046+.34*pupil.position.x
   })
 
-  // Withdraw the open lens into the porcelain as the matching arch rises.
-  const eye=r.positions.length
-  const lid=r.joint('blink.-1',[-.191,1.33,.482])
-  r.oval([-.191,1.33,.482],[.119,.14,.062],ivory,[0,-.37,0],14)
-  const pupil=r.joint('gaze.-1',[-.182,1.331,.532],lid)
-  r.oval([-.182,1.331,.532],[.08,.106,.041],aubergine,[0,-.32,0])
-  r.oval([-.204,1.376,.568],[.023,.028,.015],ivory,undefined,8)
-  r.coat(eye,'glass')
-  const laugh=r.joint('laugh',[-.191,1.365,.484])
-  arc(r,[-.191,1.365,.484],.133,.031,-.072,-.052,aubergine)
-  r.motion(({t,action,talk})=>{
-    const squeeze=max(smooth(.3,.78,action),smooth(.72,.98,talk),smooth(.14,.04,Math.abs(t%3.8-2)))
-    lid.scale.set(1-.52*squeeze,1-.98*squeeze,1-.92*squeeze)
-    lid.position.z=.482-.105*smooth(.32,.91,squeeze)
-    laugh.position.z=.37+.114*smooth(.1,.61,squeeze)
-    pupil.position.x=.009+.018*sin(t*3.8)+.039*action
-  })
-  r.at(r.body)
-  arc(r,[.191,1.365,.484],.133,.031,-.072,.052,aubergine)
-  for(const s of sides) r.oval([s*.314,1.205,.393],[.071,.031,.024],0xed7233,[0,s*.69,0],10)
-  // Lifted corners around a dark hollow. The tongue follows the lower jaw.
-  const smile=r.joint('mouth',[0,1.187,.503])
-  r.rings(14,12,(v,_,a)=>{
+  // Curl a wide, off-centre laugh round the cup. The upper teeth stay
+  // tucked under the high corner as the tongue drops with the jaw.
+  const mouth=r.positions.length
+  const smile=r.joint('mouth',[0,1.195,.57])
+  r.rings(18,12,(v,_,a)=>{
     const k=2*v-1, width=Math.sqrt(1-k*k)
-    return [.181*k,1.137+.079*k*k+.014*k-.121*width*sin(a),.497-.034*k*k+.034*width*cos(a)]
+    return [.29*k,1.076+.107*k*k+.036*k-.144*width*sin(a),
+      .56-.071*k*k+.042*width*cos(a)]
   },ink)
-  r.oval([.007,1.075,.523],[.093,.039,.017],0xff685c,[0,0,.136])
-  r.oval([-.021,1.227,.525],[.106,.025,.014],ivory,[0,0,.085])
+  r.oval([.028,.999,.593],[.127,.05,.022],0xff6152,[0,0,.157])
+  arc(r,[-.026,1.188,.596],.17,.029,.008,-.009,ivory)
+  r.coat(mouth,'ink')
   r.motion(({talk,action,charge})=>{
-    smile.scale.y=.63+.37*talk+.48*action-.28*charge
-    smile.scale.x=.93+.13*action
+    smile.scale.y=.62+.34*talk+.49*action-.29*charge
+    smile.scale.x=.95+.083*action
   })
+
   for(const s of sides) {
-    r.at(r.body)
-    // Arms fold around the round cup. Rotate at the elbow to bring the palms together.
-    const arm=r.joint('arm.'+s,[s*.407,1.035,.163])
-    r.beam([s*.407,1.035,.163],[s*.509,.878,.476],.134,amber,.105,10)
-    r.oval([s*.407,1.035,.163],[.133,.137,.142],amber)
-    const elbow=r.joint('elbow.'+s,[s*.509,.878,.476],arm)
-    r.oval([s*.509,.878,.476],[.111,.111,.111],amber)
-    r.beam([s*.509,.878,.476],[s*.128,.871,.661],.106,amber,.082,10)
-    r.beam([s*.287,.874,.584],[s*.222,.873,.616],.119,berry,.12,12)
-    const hand=r.joint('hand.'+s,[s*.128,.871,.661],elbow)
-    r.oval([s*.128,.871,.661],[.131,.11,.108],aubergine)
-    r.oval([s*.119,.955,.677],[.068,.058,.069],aubergine,undefined,10)
+    const shoulder:Point=[s*.472,1.019,.193], crook:Point=[s*.638,.729,.493]
+    const palm:Point=[s*.122,.786,.724]
+    const sleeve=r.positions.length
+    const arm=r.joint('arm.'+s,shoulder)
+    r.beam(shoulder,crook,.095,amber,.072,12)
+    r.oval(shoulder,[.103,.107,.113],amber)
+    const elbow=r.joint('elbow.'+s,crook,arm)
+    r.oval(crook,[.076,.077,.076],amber,undefined,10)
+    r.beam(crook,palm,.073,amber,.064,12)
+    r.beam([s*.361,.76,.617],[s*.277,.769,.655],.092,berry,.112,12)
+    r.coat(sleeve,'cloth')
+    const glove=r.positions.length
+    const hand=r.joint('hand.'+s,palm,elbow)
+    r.oval(palm,[.162,.081,.099],plum,[0,s*.31,s*.29])
+    r.oval([s*.131,.862,.764],[.061,.089,.057],plum,[0,0,-s*.65],10)
+    r.coat(glove,'leather')
     r.motion(({t,talk,run,step,charge,action,air})=>{
-      const beat=sin(t*3.8)
-      const open=(1-charge)*(.14+.09*beat+.44*run+.35*talk+(1.34+.23*s)*action+.72*air)
-      arm.rotation.x=.12*s*run*cos(step)-.12*talk+(.14*s-.21)*action
-      elbow.rotation.y=s*open
-      elbow.rotation.x=.072*s*beat+(.36*s-.19)*action
-      hand.rotation.y=-s*.56*open
+      // Rub the hands together, then throw one high and the other low.
+      // Lead with alternate elbows between bows.
+      const beat=sin(3.8*t), reach=s*beat*(1-run)*(1-charge)
+      const push=.46*smooth(.34,1,reach)
+      const open=(1-charge)*(1-action)*(.09+push+.47*run+.28*talk+.72*air)
+      const swing=.27*s*run*cos(step)+.113*reach-.14*talk
+      arm.rotation.set(swing*(1-action)+(.53*s-.48)*action,
+        s*(.17*open+.45*run*(1-action)+.41*action),-.33*action,'ZXY')
+      elbow.rotation.y=s*(open+(1.34+.19*s)*action)
+      elbow.rotation.x=.17*reach*(1-action)+(.39*s-.12)*action
+      hand.rotation.set(-.26*reach,-s*(.54*open+.78*action),s*(.13*beat+.67*action))
     })
 
     // Orbit independently of the bow. The twins fan out before climbing,
@@ -331,7 +362,7 @@ export function teaArt():Actor {
     const x=s*.839
     const double=r.joint('double.'+s,[x,1.12,.04],r.body.parent!)
     r.lathe([[.945,.01,.01,.04,x],[.979,.124,.124,.04,x],[1.239,.18,.18,.04,x],
-      [1.274,.165,.165,.04,x],[1.27,.009,.009,.04,x]],wash(berry,aubergine,1,.19),12)
+      [1.274,.165,.165,.04,x],[1.27,.009,.009,.04,x]],wash(berry,plum,1,.19),12)
     r.ring([x,1.252,.04],.164,.024,ivory,[PI/2,0,0],12)
     r.ring([x+s*.157,1.131,.04],.077,.021,gold,[0,0,0],10)
     for(const k of sides) r.oval([x+k*.059,1.133,.18],[.027,.043,.023],ivory,undefined,8)
@@ -339,8 +370,8 @@ export function teaArt():Actor {
     r.prop(decoy)
     r.motion(({t,action,charge,run,step})=>{
       const flare=smooth(0,.62,action)
-      const aroundHandle=s>0?.122*(1-flare):0
-      double.position.set(s*(.921+.41*flare+aroundHandle-.091*charge),
+      const aroundHandle=s>0?.285:0
+      double.position.set(s*(1.04+.49*flare+aroundHandle-.091*charge),
         .646+.065*sin(3.8*t+s)+.079*run*cos(step+s)+(.804+.123*s)*action,
         -.216+.673*action-.108*charge)
       double.scale.setScalar(.71+.39*action-.25*charge)
