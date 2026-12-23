@@ -24,10 +24,23 @@ function domain(r:Expedition):Story{
   const near=()=>r.has('both')
   const front=r.region.points.sigma
   const ready=()=>times.every(k=>r.has(k))
-  const say=(words:Line[],done?:()=>void)=>r.say('sigma',words,done)
+  const say=(words:Line[],done?:()=>void)=>{
+    // Both platforms are open. Look past the thumb from the player's side,
+    // leaving a little space ahead of the rival's gaze on each reply.
+    const yaw=heading(rival.root.position,m.position)-.41
+    const x=Math.sin(yaw),z=Math.cos(yaw)
+    const portrait=(l:Line)=>{
+      if(l.actor!=='sigma')return
+      l.insert=[3.31*x,1.77,3.31*z,.28*z,1.48,-.28*x,38]
+      l.detail=[2.37,.14,1.25,.79]
+      for(const choice of l.choices??[])choice.reply.forEach(portrait)
+    }
+    words.forEach(portrait)
+    r.say('sigma',words,done)
+  }
   const response=()=>{
     g.director.stage=new Mirror(rival.root,r.root)
-    say([
+    r.say('sigma',[
       prose('第三聲','鏡子那頭的人沒再學你。兩個人站了好久。','far'),
       line('sigma','哥。'),
       line('frog','你肩膀怎麼了？','hero'),
@@ -274,7 +287,8 @@ export const chapter:Chapter={
   id:6,keepsake:timepiece,title:'我有揮手啊',start:'sigma',
   intro:[
     {...prose('第七章　｜　西格瑪神域','再一分鐘就天亮了。白河從頭頂流過去。','far'),view:[8.55,13.49,37.1,-9,11.73,-6.5,61]},
-    line('sigma','早。喂。早。'),
+    // Let the first greeting show the palm holding up the elbow.
+    {...line('sigma','早。喂。早。'),insert:[-1.59,1.47,3.87,.31,1.18,.12,40],detail:[2.37,.14,.66,.87]},
   ],
   boss:[
     prose('斷刻守衛','門上的長針脫離鐘面。這一分鐘，守衛每天都來打卡。','boss'),

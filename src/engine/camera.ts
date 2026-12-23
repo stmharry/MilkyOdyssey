@@ -212,9 +212,15 @@ export class Chase {
         if(candidate>=minimum+.77)break
       }
     }
+    // A grazing cast sees the trunk beside a strafing hero. Don't
+    // crane up through the forks unless the orbit really turns into it.
+    const grazing=flank&&!look&&distance>=minimum
+    if(grazing&&tilt+lift>1.4)lift=Math.min(lift,.63)
     const eased=mix(this.lift,lift,decay(lift>this.lift?6.6:4.61,dt))
     const rise=smooth(1.187,1.32,lift)
-    const next=lift>this.lift?mix(eased,Math.min(lift,this.lift+dt*4.56),rise):eased
+    // An edge probe can change in a single tick during a sideways dodge.
+    const next=grazing?Math.min(eased,this.lift+dt*5.8)
+      :lift>this.lift?mix(eased,Math.min(lift,this.lift+dt*4.56),rise):eased
     this.lift=clamp(this.initialized?next:lift,0,Math.max(0,1.539-tilt))
     if(this.lift>.003) {
       distance=physics.clearLength(this.focus,this.ray(tilt+this.lift),ideal)

@@ -47,6 +47,7 @@ export class Mirror implements Stage{
         glance,look:role==='frog'?.087:lower?-.06+.174*(1-smooth(0,1,age)):-.179,
         mouth:speaking?articulation(age,role):0})
     }
+    const close=answer||confide
     const narrow=view.aspect<1.19
     const speaker=this.cast[frog?0:1].actor.root
     const mark=speaker.position.y+taller(frog?'frog':'sigma')
@@ -54,22 +55,23 @@ export class Mirror implements Stage{
       eye.set(.46+.34*breath,2.629+breath*.153,(narrow?7.9:4.697)+breath*.47)
       at.set(0,1.147,.017)
       view.fov=44
+    }else if(frog){
+      eye.set(1.766,mark+1.03,2.328+.36*breath)
+      at.set(-.458,mark-.02,.198)
+      view.fov=narrow?51:34
     }else{
-      const side=frog?-1:1
-      // Look over the listener's shoulder, with a tighter single on the answer.
-      const close=answer||confide
-      const d=close?1.93:2.64
-      eye.set(-side*(close?.243:1.221),mark+.34,d+.36*breath)
-      at.set(side*(close?.939:.744),mark-(frog?.054:confide?.08:.164),.198)
+      // Meet his eyes from below the brow when he looks down. After
+      // the admission, cut back across his brother to the palm at his elbow.
+      eye.set(close?-.918:-1.226,mark-(close?.31:.056),(close?1.335:2.54)+.36*breath)
+      at.set(close?.849:.88,mark-(close?.365:.654),.198)
       view.fov=narrow?51:close?35:34
     }
     view.position.copy(court.localToWorld(eye))
     view.lookAt(court.localToWorld(at))
-    // Keep the knuckles under the chin in the frame on “七年。” even
-    // when the next line wraps to two rows of large type.
+    // Protect the curled fingers during the close-up and both hands on the reverse.
     if(wide)framing.fit(view,court.position,court.rotation.y,[2.36,0,.82,.76])
     else framing.fit(view,speaker.getWorldPosition(this.anchor),court.rotation.y+speaker.rotation.y,
-      frog?[2.31,.27,1.16,.7]:[2.36,.12,1.35,.73])
+      frog?[2.31,.27,1.16,.7]:close?[2.36,.17,1.2,.86]:[2.36,.17,.76,.84])
     view.updateProjectionMatrix();view.updateMatrixWorld()
     return {distance:eye.distanceTo(at),aperture:wide?.335:.95}
   }

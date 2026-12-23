@@ -137,11 +137,15 @@ test('西格瑪奶蛙 keeps his knuckles under his chin and his palm under the e
       for(let i=0;i<6;i++){
         actor.animate(.34,pose)
         actor.root.updateMatrixWorld(true)
-        const chin=overlap('head',new T.Vector3(.101,pose.mouth ? .254 : .277,1),
-          new T.Vector3(0,0,-1),'hand.1','body')
-        const palm=overlap('body',new T.Vector3(.401,-.45,.622),
-          new T.Vector3(0,1,0),'hand.-1','arm.1')
-        assert.ok(chin>-.003&&chin<.031,'chin contact '+chin)
+        // The index, rather than the bottom of a clenched fist, now
+        // carries the jaw. Probe two points under the moving chin.
+        for(const x of [-.095,-.05]){
+          const chin=overlap('head',new T.Vector3(x,.32-.027*(pose.mouth??0),1),
+            new T.Vector3(0,0,-1),'hand.-1','body')
+          assert.ok(chin>-.003&&chin<.031,'chin contact '+chin)
+        }
+        const palm=overlap('body',new T.Vector3(-.401,-.45,.763),
+          new T.Vector3(0,1,0),'hand.1','arm.-1')
         assert.ok(palm>.005&&palm<.06,'elbow support '+palm)
       }
     }
@@ -199,7 +203,7 @@ test('小奶蛙 balances over a planted foot, shows the opposite sole and waves 
 
 test('the bare silhouettes keep a low round belly and a tapered chest, with the dial inside the shoulders',()=>{
   for(const art of [littleArt,sigmaArt]){
-    const actor=art(),{g,ids,joint,part}=study(actor,false)
+    const actor=art(),{mesh,g,ids,joint,part}=study(actor,false)
     const carried:[number,number][]=g.userData.carry
     const prop=(i:number)=>carried.some(([a,b])=>i>=a&&i<b)
     const p=g.attributes.position
@@ -209,7 +213,12 @@ test('the bare silhouettes keep a low round belly and a tapered chest, with the 
     assert.ok(ids.some(prop))
     for(const i of ids){
       if(/^(hand|leg|boot|gaze|elbow)\./.test(joint(i)))assert.ok(!prop(i))
-      if(/^(ribbon|dial|clock|wrist)/.test(joint(i)))assert.ok(prop(i))
+      if(/^(ribbon|dial|clock)/.test(joint(i)))assert.ok(prop(i))
+      if(joint(i).startsWith('wrist.')){
+        // The final row of skin bridges the cuff to the turned palm.
+        const second=g.attributes.skinIndex.getY(i)
+        assert.equal(prop(i),!mesh.skeleton.bones[second].name.startsWith('hand.'))
+      }
     }
     assert.ok(g.hasAttribute('finish'))
     if(art===sigmaArt){

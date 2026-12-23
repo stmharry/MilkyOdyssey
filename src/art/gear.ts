@@ -4,6 +4,7 @@ import type { Role } from '../game/roster.ts'
 import type { Actor } from './contracts.ts'
 import type { Pose } from './hero.ts'
 import { disposeTree, type Point } from './mesh.ts'
+import { rivalGrip,rivalSize } from './gear/impact.ts'
 import { weapon } from './gear/weapons.ts'
 import { charm } from './gear/charms.ts'
 import { collar, hat, type EarFit } from './gear/outfits.ts'
@@ -18,6 +19,7 @@ interface Fit {
   hat:number
   ears?:EarFit
   butt?:number
+  underarm?:boolean
   socket?:[string,Point]
 }
 const hero:Fit={
@@ -35,7 +37,8 @@ const fits:Record<Role,Fit>={
     socket:['wing.-1',[-.323,-.377,.198]]},
   fish:{neck:[.198,.532,.68,-.072],crown:[0,1.104,-.061],hook:[-.411,.339,-.68],size:.88,hat:1,
     socket:['paddle.-1',[-.307,-.284,.109]]},
-  sigma:{neck:[.936,.514,.419],crown:[0,.743,.072],hook:[-.318,.605,-.621],size:.97,hat:.79,butt:.39},
+  sigma:{neck:[.913,.527,.446,.025],crown:[0,.778,.141],hook:[-.318,.605,-.621],size:rivalSize,hat:.704,butt:.39,
+    socket:['hand.-1',rivalGrip],underarm:true},
   trickster:{neck:[.404,.585,.519],crown:[-.039,1.225,-.034],hook:[-.319,.373,-.584],size:.84,hat:.89},
   // The guard unfolds in front of the free palm. Grip at the wrist itself.
   veil:{neck:[1.758,.23,.236,.016],crown:[0,.403,.063],hook:[-.151,1.361,-.233],size:.81,hat:.47,
@@ -107,7 +110,7 @@ export class Wardrobe {
 
   equip(weaponId:string,charmId:string,outfitId:string):void {
     const {body,head,fit}=this
-    this.weapon.wear(weaponId,()=>[weapon(weaponId,body,this.grip,this.offset,fit.size,fit.butt)])
+    this.weapon.wear(weaponId,()=>[weapon(weaponId,body,this.grip,this.offset,fit.size,fit.butt,fit.underarm)])
     this.charm.wear(charmId,()=>[charm(charmId,body,fit.hook,fit.size)])
     this.outfit.wear(outfitId,()=>{
       if(outfitId==='scarf') return [collar(body,fit.neck,fit.size)]

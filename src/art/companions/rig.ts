@@ -19,6 +19,9 @@ export function wash(bottom:number, top:number, floor:number, height:number) {
 
 interface Motion {
   finishing:boolean
+  punchAt?:T.Vector3
+  weapon?:string
+  halt:number
   glance:number
   climb?:number
   t:number
@@ -266,7 +269,7 @@ export class Rig extends DetailBuilder {
         body.rotation.x=dart?-.93:-.16
         if(split)head.rotation.x=-.18
       }
-      const motion = {carry:pose.carry??0,finishing:!!pose.contact,glance:pose.glance??0,climb:pose.climb,t,punch,run,step,air,action,talk,glide,charge}
+      const motion = {carry:pose.carry??0,finishing:!!pose.contact,punchAt:pose.punchAt,weapon:pose.weapon,halt:pose.halt??0,glance:pose.glance??0,climb:pose.climb,t,punch,run,step,air,action,talk,glide,charge}
       for(const move of motions) move(motion)
       if(roll>0&&roll<1)settle((dart?.141:.07)*dodge)
       mat.emissive.set(0xff7836).multiplyScalar(hurt)

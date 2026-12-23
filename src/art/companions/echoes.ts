@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { clamp, mix, smooth } from '../../engine/math.ts'
 import type { Actor } from '../contracts.ts'
+import { rivalGrip,rivalSize,weaponEnd } from '../gear/impact.ts'
+import { footing } from './footing.ts'
 import type { Point, Profile } from '../mesh.ts'
 import { gold, ink, ivory, Rig, sides, wash } from './rig.ts'
 
@@ -78,7 +80,7 @@ function lip(r:Rig,y:number,z:number,w:number,bend:number,cue:Expression) {
   r.bind = () => [head,lower,weight]
   const start=r.positions.length
   r.rings(20,12,(v,_,a)=>{
-    const u = 2*v-1, radius = .015*(1-.94*u*u)
+    const u = 2*v-1, radius = (bend<0?.008:.015)*(1-.94*u*u)
     weight = (1-cos(a))*.5*(1-u*u)
     return [u*w,y+bend*u*u+radius*cos(a),z-(bend>0?.034:.025)*u*u+radius*sin(a)]
   },ink)
@@ -249,20 +251,58 @@ export function littleArt():Actor {
 
 const down = new T.Vector3(0,-1,0), forward = new T.Vector3(0,0,1)
 const extend=new T.Quaternion().setFromUnitVectors(down,forward)
-const elbow = new T.Vector3(.401,1.062,.622)
+const elbow=new T.Vector3(-.401,1.062,.763), brace=new T.Vector3(.507,.943,.536)
 
-/** A curved palm with three padded knuckles. The bracing fingers curl a
- * little farther around the outside of the other elbow. */
-function fist(r:Rig,x:number,y:number,z:number,s:number){
+/** The pointing finger folds around the elbow in the thinking pose.
+ * A second hinge opens the fingertip once the palm is in the air. */
+function waitFinger(r:Rig,hand:T.Bone,origin:T.Vector3,undo:T.Quaternion){
+  const local=(x:number,y:number,z:number)=>new T.Vector3(x,y,z).applyQuaternion(undo).add(origin)
+  const a=local(-.113,.008,.064),b=local(-.213,.091,.073),c=local(-.263,.027,.003)
+  const first=r.joint('index',[a.x,a.y,a.z],hand)
+  const base=new T.Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(),down)
+  const tip=base.clone().invert().multiply(new T.Quaternion().setFromUnitVectors(c.clone().sub(b).normalize(),down))
+  r.beam(a.toArray(),b.toArray(),.051,0x624929,.049,10)
+  r.oval(b.toArray(),[.051,.051,.051],0x654d31)
+  const fold=r.joint('fingertip',b.toArray(),first)
+  r.beam(b.toArray(),c.toArray(),.048,0x674d30,.043,10)
+  r.oval(c.toArray(),[.044,.045,.044],0x74583a)
+  r.motion(({halt})=>{
+    first.quaternion.identity().slerp(base,smooth(.11,.73,halt))
+    fold.quaternion.identity().slerp(tip,smooth(.48,.92,halt))
+  })
+}
+
+/** Sculpt the two soft mittens in the held pose, then undo the wrist
+ * turn once at bind time. The same web and thumb fold into the punch. */
+function fist(r:Rig,hand:T.Bone,x:number,y:number,z:number,chin:boolean,rest:T.Quaternion){
   const start=r.positions.length
-  const shade=wash(0x774638,0x492b30,y-.17,.16)
-  r.oval([x,y-.052,z],[.132,.129,.108],shade,undefined,16)
-  for(let i=-1;i<=1;i++){
-    const length=s>0?.115:.145
-    r.oval([x+i*.071,y-length+.018*i*i,z+.024],
-      [.061,.086,.089],shade,[-.23,0,i*.097],12)
+  const shade=wash(0x473c25,0x916426,-.15,.176)
+  const pad=(p:Point,size:Point,tilt:number,roll=0,sides=12)=>{
+    r.oval(p,size,(u,h)=>shade(0,chin?-h:u),[roll,0,tilt],sides)
   }
-  r.oval([x-s*.093,y-.06,z+.074],[.062,.099,.06],shade,[-.57,0,-s*.46],12)
+  if(chin){
+    // The index rests across the chin. Nest two shorter fingers into
+    // the web and leave the thumb standing beside the cheek.
+    pad([.001,.06,-.003],[.114,.115,.075],-.26,0,16)
+    pad([.077,.149,-.095],[.114,.054,.079],.09,0,18)
+    pad([.077,.091,-.05],[.098,.056,.085],.03)
+    pad([.066,.042,-.03],[.08,.05,.072],-.11)
+    pad([-.096,.107,-.057],[.051,.118,.055],.4,-.38)
+  }else{
+    // The heel bears the weight. Roll the near thumb up the outside
+    // of the hinge, with the fingers cupped round the far edge.
+    pad([-.087,0,0],[.143,.097,.117],-.06,0,16)
+    for(let i=-1;i<=0;i++){
+      pad([-.19+.011*i*i,.043,.063*i],[.097,.052,.054],-.65)
+    }
+    pad([-.082,.07,.111],[.054,.114,.056],.44,.52)
+  }
+  const undo=rest.clone().invert(),offset=new T.Vector3(x,y,z)
+  const v=new T.Vector3()
+  for(let i=start;i<r.positions.length;i+=3){
+    v.fromArray(r.positions,i).applyQuaternion(undo).add(offset).toArray(r.positions,i)
+  }
+  if(!chin)waitFinger(r,hand,offset,undo)
   r.coat(start,'leather')
 }
 
@@ -272,31 +312,66 @@ function fist(r:Rig,x:number,y:number,z:number,s:number){
 function rivalArm(r:Rig,s:number) {
   const x=s*.71,y=1.436,z=.128
   const pivot=new T.Vector3(x,y,z)
-  const bend=s>0?elbow:new T.Vector3(-.507,.943,.536)
-  const hinge=y-bend.distanceTo(pivot), wrist=hinge-.644
+  const chin=s<0
+  const bend=chin?elbow:brace
+  // Unfold to the original attack sockets regardless of where the elbow rests.
+  const span=chin?.6714:.6924
+  const hinge=y-span, wrist=hinge-.644
   const arm=r.joint('arm.'+s,[x,y,z],r.body)
-  const shoulder=r.positions.length
-  r.lathe([
-    [hinge-.144,.006,.006,z,x],[hinge-.095,.128,.12,z,x],
-    [hinge+.025,.18,.178,z,x],[hinge+.218,.266,.271,z+.014,x+s*.055],
-    [y-.25,.306,.297,z,x+s*.058],[y-.083,.349,.344,z-.054,x+s*.025],
-    [y+.103,.343,.311,z-.074,x-s*.047],[y+.226,.225,.196,z-.071,x-s*.105],
-    [y+.281,.004,.004,z-.064,x-s*.157],
-  ],wash(0xe5901d,yolk,hinge,.44),24,2)
-  r.coat(shoulder,'shell')
+  const top=r.bind!(0,0)[0]
+  const arc=r.joint('bend.'+s,[x,hinge,z],arm)
+  const mid=r.bind!(0,0)[0]
   const fore=r.joint('elbow.'+s,[x,hinge,z],arm)
-  const base=r.bind!(0,0)[0]
   const slide=r.joint('wrist.'+s,[x,wrist,z],fore)
   const tip=r.bind!(0,0)[0]
-  r.bind = h => [base,tip,clamp((hinge-h)/(hinge-wrist-.157))]
+  const hand=r.joint('hand.'+s,[x,wrist,z],fore)
+  const palm=r.bind!(0,0)[0]
+
+  // Keep a round outside to the folded arm. The hinge turns halfway
+  // between the two bones so the skin keeps its volume on the hold.
   const muscle=r.positions.length
-  const bow=s>0?.043:0
+  const bow=chin?.012:.026
+  r.bind=h=>{
+    const d=h-hinge
+    // Ease the knuckle turn back into the wrist. The far edge of
+    // the webbing shares the palm even under the widest head turn.
+    if(h<wrist+.043)return [tip,palm,smooth(wrist+.043,wrist-.058,h)]
+    if(d>=0)return [top,mid,clamp(1-d/.29)]
+    return [mid,tip,clamp(-d/(hinge-wrist-.137))]
+  }
+  const wristShade=wash(0x765732,yolk,wrist+.002,.172)
+  const elbowShade=wash(0xe99724,yolk,0,.32)
   r.lathe([
-    [wrist-.062,.047,.05,z,x],[wrist,.105,.113,z,x],
-    [wrist+.164,.134,.143,z,x],[hinge-.216,.185,.184,z-bow,x],
-    [hinge-.077,.184,.186,z-.4*bow,x],[hinge+.036,.155,.157,z,x],
-    [hinge+.139,.006,.006,z,x],
-  ],wash(apricot,yolk,wrist,.53),20,2)
+    [wrist-.065,.068,.07,z,x],[wrist,.108,.109,z,x],
+    [wrist+.153,.119,.125,z,x],[hinge-.34,.163,.163,z-bow*.72,x-s*.009],
+    [hinge-.205,.177,.181,z-bow,x-s*.003],
+    [hinge-.098,.175,.177,z-bow*.48,x+s*.007],
+    [hinge,.173,.175,z,x],[hinge+.094,.168,.167,z,x+s*.021],
+    [hinge+.208,.208,.219,z+.013,x+s*.052],
+    [hinge+.299,.225,.232,z+.03,x+s*.064],
+    [y-.25,.239,.223,z-.016,x+s*.078],
+    [y-.119,.294,.285,z-.05,x+s*.066],
+    [y+.021,.322,.314,z-.045,x+s*.051],
+    [y+.172,.253,.243,z-.033,x-s*.024],
+    [y+.254,.006,.006,z-.03,x-s*.094],
+  ],(_,h)=>h<hinge-.32?wristShade(0,h):elbowShade(0,abs(h-hinge)),20,3)
+  // The forearm turns from thumb to elbow. The raised ridge winds with
+  // it so the crook still reads as a fold when the arm straightens.
+  for(let i=muscle;i<r.positions.length;i+=3){
+    const u=s*(r.positions[i]-x),v=r.positions[i+1]-hinge,w=r.positions[i+2]-z
+    const a=Math.atan2(w,u)
+    const tendon=smooth(-.59,-.33,v)*smooth(-.056,-.21,v)
+    const roll=cos(4*a+4.1*v)
+    const hollow=smooth(.063,.013,abs(v-.416-.05*cos(a)))
+    const bicep=smooth(.06,.202,v)*smooth(.438,.254,v)*smooth(-.144,.177,w)
+    const ridge=.012*tendon*roll-.008*hollow+.012*bicep
+    r.positions[i]+=s*ridge*cos(a)
+    r.positions[i+2]+=ridge*sin(a)
+    const shade=.083*hollow+.065*tendon*(1-roll)
+    r.colors[i]*=1-.64*shade
+    r.colors[i+1]*=1-1.32*shade
+    r.colors[i+2]*=1-1.49*shade
+  }
   r.coat(muscle,'shell')
   r.at(slide)
   const cuff=r.positions.length
@@ -309,47 +384,109 @@ function rivalArm(r:Rig,s:number) {
   r.ring([x,wrist+.126,z],.147,.016,s>0?mint:gold,[PI/2,0,0],20)
   r.coat(edge,s>0?'enamel':'brass')
   r.prop(cuff)
-  const hand=r.joint('hand.'+s,[x,wrist,z],fore)
-  fist(r,x,wrist,z-.028,s)
+  r.at(hand)
+  const rest=new T.Quaternion().setFromEuler(chin?new T.Euler(-.33,0,PI-.3):new T.Euler(0,.08,-1.43))
+  fist(r,hand,x,wrist,z,chin,rest)
 
   // Work in body coordinates so the root, the hips and all gear can
   // continue to move independently of the two points of contact.
   const upper=new T.Quaternion().setFromUnitVectors(down,bend.clone().sub(pivot).normalize())
-  const rest=new T.Quaternion().setFromEuler(s>0?new T.Euler(-.495,0,PI+.36):new T.Euler(0,0,1.66))
+  const folded=bend.distanceTo(pivot)
   const direction=new T.Vector3(), target=new T.Quaternion(), angles=new T.Euler()
   const lower=new T.Quaternion(), grip=new T.Quaternion(), axis=new T.Vector3()
   const open=new T.Quaternion().setFromEuler(new T.Euler(-1,0,-s*1.14))
-  r.motion(({run,step,air,action,punch,charge,talk,glide})=>{
-    const reach=action*(s*punch<0?.38:1)
-    const release=clamp(run+air+action+charge)
+  // At short range bend the elbow. Beyond the ordinary span both
+  // segments lengthen, with a little more give below the elbow.
+  const pole=new T.Vector3()
+  const waitUpper=new T.Quaternion().setFromUnitVectors(down,new T.Vector3(.333,-.264,.528).normalize())
+  const waitFore=new T.Vector3(-.079,.934,.183).normalize()
+  const waitPalm=new T.Quaternion().setFromEuler(new T.Euler(.11,.31,PI-.083,'YXZ'))
+  const knuckle=(chin?new T.Vector3(.076,.139,-.078):new T.Vector3(-.173,.046,0))
+    .applyQuaternion(rest.clone().invert()).normalize()
+  r.motion(({run,step,air,action,punch,charge,talk,glide,punchAt,weapon,halt})=>{
+    const reach=action*(s*punch<0?punchAt?.09:.38:1)
+    const release=clamp(run+air+action+charge)*(1-halt)
     const swing=run*s*.49*cos(step), lift=s*(.28+.55*air+.52*glide+.23*charge)
-    target.setFromEuler(angles.set(swing-.24-1.31*reach,0,lift))
+    target.setFromEuler(angles.set(swing-.24-1.31*reach-.31*charge,0,lift))
     arm.quaternion.copy(upper).slerp(target,release)
 
-    if(s>0){
-      direction.set(.158,1.522-neck-.03*talk,.514-.019*talk)
+    fore.position.y=-mix(folded,span,release)
+    if(chin){
+      direction.set(-.165,1.561-neck-.018*talk,.564-.028*talk)
         .applyQuaternion(r.head.quaternion).add(r.head.position)
       direction.y+=hip
       grip.copy(r.head.quaternion).multiply(rest)
     }else{
-      direction.copy(elbow).addScaledVector(down,.246)
-      direction.x-=.133
+      direction.copy(elbow).addScaledVector(down,.217)
+      direction.x+=.125
       grip.copy(rest)
     }
+    // Turn the wrist out so the cuff clears his chest. Keep the knuckle
+    // against the chin until the hand starts to leave the guard.
+    const liftOut=chin?.057*(1-release):0
+    direction.z+=liftOut
     direction.sub(bend)
     slide.position.y=hand.position.y=-mix(direction.length(),hinge-wrist,release)
     // Sweep forward on release. The guard points nearly straight up,
     // so a shortest-arc blend from it can flip sides during a small nod.
     // Tuck the longer arm clear of the ground on a low charging stride.
-    const tuck=run*(.16+.24*charge)
-    target.setFromEuler(angles.set(swing-1.13-.74*reach-.19*charge-tuck,-s*.32,lift))
+    const tuck=run*(.677-.263*charge)+.48*charge*(1-charge)
+    target.setFromEuler(angles.set(swing-1.13-.74*reach-.86*charge-tuck,-s*.32,lift))
     axis.copy(down).applyQuaternion(target)
     direction.normalize().lerp(axis,release).addScaledVector(forward,2*release*(1-release))
+    if(halt&&!chin){
+      arm.quaternion.slerp(waitUpper,halt)
+      fore.position.y=mix(fore.position.y,-span,halt)
+      slide.position.y=hand.position.y=mix(slide.position.y,-.695,halt)
+      direction.lerp(waitFore,halt).addScaledVector(forward,2.4*halt*(1-halt))
+    }
     lower.setFromUnitVectors(forward,direction.normalize()).multiply(extend)
-    fore.quaternion.copy(arm.quaternion).invert().multiply(lower)
     target.multiply(hand.quaternion.setFromEuler(angles.set(.16-.42*reach,s*.39,-s*.15)))
     grip.slerp(open,clamp(2*release)).slerp(target,clamp(2*release-1))
-    hand.quaternion.copy(lower).invert().multiply(grip)
+    if(halt&&!chin)grip.slerp(waitPalm,halt)
+    if(punchAt&&punch*s>0){
+      const hit=smooth(.02,.985,abs(punch))
+      axis.copy(punchAt)
+      r.body.worldToLocal(axis).sub(arm.position)
+      const tip=chin?weaponEnd(weapon)?.tip:undefined
+      if(tip){
+        // The weapon completes the reach. At close range bring it in
+        // from the outside, with a bent elbow and a clear path past the face.
+        const length=tip.length()*rivalSize*(1+.16*reach)
+        const distance=Math.max(.01,axis.length())
+        const armSpan=Math.max(1.118,distance-length+.11,length-distance+.075)
+        const forward=(armSpan*armSpan+distance*distance-length*length)/(2*distance)
+        axis.normalize()
+        pole.set(-1,.328,.29)
+        pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+        axis.multiplyScalar(forward).addScaledVector(pole,Math.sqrt(Math.max(0,armSpan*armSpan-forward*forward)))
+        target.setFromUnitVectors(knuckle,direction.copy(axis).normalize())
+        axis.addScaledVector(direction.set(...rivalGrip).applyQuaternion(target),-1-.15*reach)
+      }
+      const d=clamp(axis.length()-(tip?0:.185),.23,5.3)
+      axis.normalize()
+      const extra=Math.max(0,d+.022-span-(hinge-wrist))
+      const a=span+.347*extra,b=hinge-wrist+.653*extra
+      const along=(a*a-b*b+d*d)/(2*d)
+      pole.set(s*.82,-1,-.17)
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+      pole.multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along)
+      direction.copy(axis).multiplyScalar(d).sub(pole).normalize()
+      arm.quaternion.slerp(target.setFromUnitVectors(down,pole.normalize()),hit)
+      lower.slerp(target.setFromUnitVectors(down,direction),hit)
+      grip.slerp(target.setFromUnitVectors(knuckle,axis),hit)
+      fore.position.y=mix(fore.position.y,-a,hit)
+      slide.position.y=hand.position.y=mix(slide.position.y,-b,hit)
+    }
+    fore.quaternion.copy(arm.quaternion).invert().multiply(lower)
+    arc.position.y=fore.position.y
+    arc.quaternion.identity().slerp(fore.quaternion,.5)
+    hand.quaternion.copy(lower).invert()
+    if(chin){
+      hand.position.set(0,0,-liftOut).applyQuaternion(hand.quaternion)
+      hand.position.y+=slide.position.y
+    }
+    hand.quaternion.multiply(grip)
     hand.scale.setScalar(1+.15*reach)
   })
 }
@@ -388,7 +525,14 @@ function astrolabe(r:Rig) {
     r.oval([0,y+len*.39,depth],[.032,len*.63,.021],s>0?mint:gold,undefined,14)
     r.rock([0,y+len*.91,depth],[.048,.066,.027],s>0?mint:gold)
     r.coat(pointer,s>0?'enamel':'brass')
-    r.motion(({t,action})=>{hand.rotation.z=s>0?t*.38+action*PI:1.2+t*.04})
+    // Pick one revolution for the gesture, even if a hand crosses six.
+    let noon:number|undefined
+    r.motion(({t,action,halt})=>{
+      const angle=s>0?t*.38+action*PI:1.2+t*.04
+      if(!halt)noon=undefined
+      else noon??=2*PI*Math.round(angle/(2*PI))
+      hand.rotation.z=mix(angle,noon??angle,halt)
+    })
   }
   r.at(dial)
   const jewel=r.positions.length
@@ -401,7 +545,7 @@ function astrolabe(r:Rig) {
     r.positions[i+1]=y+(r.positions[i+1]-y)*.808
   }
   r.prop(start)
-  r.motion(({t,charge,action})=>{dial.rotation.z=.041*sin(t)-PI*.5*action+.42*charge})
+  r.motion(({t,charge,action,halt})=>{dial.rotation.z=(.041*sin(t)-PI*.5*action+.42*charge)*(1-halt)})
 }
 
 /** Splay the knees and flatten the web against the ground. Equal leg
@@ -431,36 +575,56 @@ function plantedLeg(r:Rig,s:number,cue:{commit:number}){
     r.positions[i+2]+=.024*spread*cos(46*offset)
   }
   r.coat(start,'shell')
-  r.motion(({step,run,air,charge})=>{
-    const stride=-s*.73*run*cos(step)-air*(.21+s*.62)
-    const lift=Math.max(0,s*sin(step))*run
+  // The rig caps its gait at 5.8 m/s. Keep the same beat as the arms,
+  // and measure travel at a sprint. Average across fixed physics ticks.
+  const root=r.body.parent!.parent!
+  let prevX=0,prevZ=0,prevT=0,travel=0
+  r.motion(({t,step,run,air,charge})=>{
+    const {x,z}=root.position,dt=t-prevT
+    const speed=dt>0?Math.hypot(x-prevX,z-prevZ)/dt:0
+    prevX=x;prevZ=z;prevT=t
+    travel=mix(travel,Math.min(speed,16),1-Math.exp(-10*dt))
+    // At mid-stance the opposite arm comes through. Shorten contact
+    // at speed so the web can clear the floor before the leg runs out.
+    const phase=Math.atan2(-s*cos(step),s*sin(step))
+    const cadence=(5+9*run)*clamp(run*6,.25,1)
+    const pace=run*clamp(travel,5.8,7.08)/(cadence*root.scale.x)
+    const half=Math.min(1.71,(.303-.071*charge)/Math.max(.001,pace))
+    const swing=Math.max(0,abs(phase)-half)
+    const u=swing/(PI-half)
+    const lift=.11*clamp(run*14)*smooth(half-.29,half,abs(phase))+.89*run*smooth(0,1,u)
     const bend=.17+.35*cue.commit+.49*lift*(1-charge)+.39*air+.54*charge
+    // Carry the pad past toe-off, then fold the knee for the return.
+    const arc=half*cos(u*PI/2)+swing*clamp(1-swing/.51)**2
+    const padZ=-Math.sign(phase)*pace*(swing?arc:abs(phase))
+    const stride=-Math.asin(clamp(padZ/(.52*cos(bend)),-.88,.88))-air*(.21+s*.62)
     leg.rotation.set(stride-bend,0,s*.093*air)
     knee.rotation.x=2*bend
     foot.rotation.set(-stride-bend+.19*lift+.26*air,s*.31,0)
     leg.position.y=.128+.52*cos(bend)*cos(stride)+.169*lift+.148*air
   })
+  return foot
 }
 
 /** The eyes find the mark, the chin follows, then nothing moves until the
  * shoulders have reached a decision. The summit cue drives the same beats. */
 function deliberate(r:Rig) {
   const cue={glance:0,lift:0,grin:0,commit:0}
-  r.motion(({t,run,air,climb,action,charge,glance})=>{
+  r.motion(({t,run,air,climb,action,charge,glance,halt})=>{
     const still=climb===undefined?1-clamp(run+air+action+charge):0
     const phase=(t+2.65)%4.8
     // A directed look already has a target. Settle before the summit
     // cue even if the free idle was halfway through a turn.
     const sway=.07*sin(.86*t)
     const look=r.head.rotation.y-sway
-    const idle=still*(1-smooth(.03,.18,abs(look)+abs(glance)))
+    const idle=still*(1-smooth(.03,.18,abs(look)+abs(glance)))*(1-halt)
     const release=smooth(2.45,3.1,phase)
     const dart=(smooth(.12,.21,phase)-smooth(2.13,2.26,phase))*idle+smooth(0,.16,glance)
     const tip=(smooth(.31,.56,phase)-release)*idle+smooth(.18,.47,glance)
     const commit=(smooth(1.41,1.67,phase)-release)*idle+still*smooth(.73,1,glance)
     cue.commit=commit
-    cue.glance=-.013*dart+.008*commit
-    cue.lift=-.008*dart+.003*action
+    cue.glance=-.013*dart+.008*commit+.014*halt
+    cue.lift=-.008*dart+.003*action+.008*halt
     // Cancel the free sway on the hold while retaining look, stance and speech.
     r.body.position.y-=.016*sin(2.68*t)*still+.065*commit
     r.body.rotation.z-=.029*sin(1.7*t)*still
@@ -468,73 +632,133 @@ function deliberate(r:Rig) {
     r.body.rotation.x+=.156*commit
     r.head.rotation.x+=.168*tip-.09*commit+.043*charge-.04*sin(2.68*t)*still
     r.head.rotation.y-=.182*tip-.122*commit+sway*still
-    r.head.rotation.z-=.045*sin(2*t)*still
+    // Lean on one hand. Let both eyes tilt together until the turn.
+    r.head.rotation.z+=(.164-.045*sin(2*t))*still-.061*commit
+    r.head.rotation.x+=.057*still-.036*commit
+    r.head.position.z=.075*still
   })
   return cue
 }
 
-/** Flat upper lids cut across the pupil. A sliver of olive shows along
- * the lower edge when the eyes move, with no painted catchlights. */
+/** The rival has the same wide-eyed stare as the frog on the hill. Roll
+ * the iris with the eye, so it still hugs the cornea in profile. Keeping
+ * them on one skin also prevents a floating pupil at the coarser LOD. */
 function stare(r:Rig,cue:Expression) {
+  const radius=.076,y=1.962,z=.391,half=.154,eyes=r.positions.length
   for(const s of sides){
-    const x=s*.133,y=1.933,z=.391
+    const x=s*half
     const lid=r.joint('blink.'+s,[x,y,z])
-    const start=r.positions.length
-    r.oval([x,y,z],[.076,.054,.029],0x66702c,undefined,16)
-    const pupil=r.joint('gaze.'+s,[x,y,z+.018],lid)
-    r.oval([x,y,z+.018],[.064,.05,.024],0x1b1420,undefined,16)
-    for(let i=start+1;i<r.positions.length;i+=3){
-      if(r.positions[i]>y)r.positions[i]=y+(r.positions[i]-y)*.33
-    }
-    r.coat(start,'ink')
+    const globe=r.joint('gaze.'+s,[x,y,z],lid)
+    // Latitude runs around the gaze axis. Both meshes keep the iris
+    // edge on one ring even when the sphere has only twelve sides.
+    r.rings(12,24,(v,_,a)=>{
+      const p=PI*v,d=radius*sin(p)
+      return [x+d*cos(a),y+d*sin(a),z-radius*cos(p)]
+    },wash(0x489350,0xa7da71,y-radius,radius*2))
     r.motion(({t,action,charge})=>{
-      const blink=smooth(.103,.018,abs(t%4.8-1.05))
-      lid.rotation.set(-.23,s*.55,s*.057,'YXZ')
-      lid.scale.set(1,(1-.91*blink)*(1-.21*action-.18*charge),1-.43*blink)
-      pupil.position.set(cue.glance,cue.lift,-.04*blink+.018)
+      const blink=smooth(.091,.013,abs(t%4.8-1.05))
+      lid.rotation.set(-.05,s*.411,0,'YXZ')
+      lid.scale.set(1,(1-.938*blink)*(1-.054*action-.034*charge),.664-.343*blink)
+      globe.rotation.set(-cue.lift*13+.006,cue.glance*10-s*.235,0,'YXZ')
     })
   }
+  r.motif(eyes,0x060e0a,(_x,_y,d)=>(z-d)/radius+.837)
+  r.coat(eyes,'ink')
+  r.at(r.head)
+}
+
+function rivalBody(r:Rig){
+  r.at(r.body)
+  const body=r.bind!(0,0)[0]
+  r.at(r.head)
+  const head=r.bind!(0,0)[0]
+  r.bind=y=>[body,head,smooth(1.465,1.667,y)]
+  const start=r.positions.length
+
+  // Let the throat sweep back to the shoulders. The face projects beyond
+  // the breastbone, with space between the jaw, thumb and collar.
+  r.lathe([
+    [.35,.009],[.419,.287,.268],[.54,.38,.342],[.694,.392,.354,.012],
+    [.83,.404,.36,.022],[.986,.48,.372,.024],[1.105,.601,.395,.013],
+    [1.238,.709,.424,.012],[1.357,.785,.436,-.004],[1.457,.76,.384,-.012],
+    [1.561,.577,.342,.004],[1.655,.414,.294,.04],[1.71,.347,.302,.112],
+    [1.794,.289,.306,.15],[1.89,.27,.297,.163],[1.975,.266,.283,.168],
+    [2.074,.238,.245,.148],[2.155,.178,.192,.124],[2.204,.09,.107,.114],[2.217,.004,.005,.11],
+  ],yolk,40,3)
+  const gold=new T.Color(0xffc633),light=new T.Color(0xffe4a0),shadow=new T.Color(0xe99824)
+  const color=new T.Color()
+  for(let i=start;i<r.positions.length;i+=3){
+    const x=abs(r.positions[i]),y=r.positions[i+1],z=r.positions[i+2]
+    const front=smooth(.037,.312,z)
+    const back=smooth(-.051,-.308,z)
+    const ridge=(d:number,w:number)=>smooth(w,0,abs(d))
+    const cleft=ridge(x,.115)
+    const pec=Math.hypot((x-.302)/.317,(y-1.351-.168*x)/.231)
+    const crest=smooth(1.09,.188,pec)
+    const sternum=smooth(1.083,1.247,y)*smooth(1.629,1.471,y)
+    const breast=ridge(pec-1.006,.284)*smooth(1.531,1.217,y)
+    const belly=smooth(.67,.772,y)*smooth(1.234,1.082,y)*smooth(.342,.215,x)
+    const arc=cos((y-.922)*37.12-x*1.17)
+    const dimple=belly*(1-.58*cleft)*arc
+    const shelf=smooth(1.425,1.611,y)*smooth(1.897,1.685,y)
+    const tendons=ridge((1.871-y)*.749+.131-x,.075)*shelf
+    const under=smooth(1.661,1.61,y)*smooth(1.515,1.609,y)*smooth(.35,.185,x)
+    const throat=ridge(y-1.646-.18*x,.039)*smooth(.36,.205,x)
+    const brow=smooth(.126,.034,Math.hypot(x-.151,y-1.963))
+    const cheek=smooth(.105,.028,Math.hypot(x-.173,y-1.858))
+    // Separate the collar and the front of the shoulder with the
+    // same soft groove that breaks up the profile in side light.
+    const collar=ridge(y-1.49-.17*x,.048)*smooth(.085,.182,x)*smooth(.534,.342,x)
+    const socket=ridge(x+.313*(1.4-y)-.554,.102)*smooth(1.103,1.356,y)*smooth(1.559,1.47,y)
+    const shoulderBlade=smooth(.764,1.362,y)*smooth(1.753,1.485,y)
+    const wing=smooth(.987,.26,Math.hypot((x-.355)/.43,(y-1.323+.222*x)/.39))
+    r.positions[i+2]+=front*(.113*crest-.033*breast-.064*sternum*cleft+
+      .055*tendons+.021*cheek-.011*brow-.032*under-.061*socket-.021*collar+.039*dimple-.026*belly*cleft)
+      -back*(.058*wing+.018*shoulderBlade*(1-1.94*cleft))
+    // A single cream patch follows the round belly, as on his brother.
+    const chestEdge=(y-.858)/.415
+    const bib=smooth(1.084,.916,Math.hypot(x*(1+.144*chestEdge)/.319,chestEdge))*front
+    color.copy(shadow).lerp(gold,smooth(.646,1.46,y)).lerp(light,bib)
+    const groove=front*(.183*brow+.31*under+.225*throat+.139*cleft*(sternum+.75*belly)
+      +.22*breast+.125*socket+.106*collar+.113*(belly-dimple)+.075*shelf*(1-tendons))
+    const spine=.159*back*cleft*shoulderBlade
+    color.r*=1-.62*(groove+spine)
+    color.g*=1-1.13*(groove+spine)
+    color.b*=1-1.35*(groove+spine)
+    color.toArray(r.colors,i)
+  }
+  r.coat(start,'shell')
   r.at(r.head)
 }
 
 export function sigmaArt():Actor {
   const r=new Rig('sigma',hip,neck)
   const cue=deliberate(r)
-  for(const s of sides)plantedLeg(r,s,cue)
-
-  const torso=skin(r,[
-    [.356,.008],[.41,.295,.268],[.535,.394,.344],[.684,.389,.344,.013],
-    [.859,.43,.366,.024],[1.003,.527,.386,.026],[1.138,.653,.411,.021],
-    [1.275,.761,.441,.016],[1.403,.835,.448,-.004],[1.5,.803,.416,-.014],
-    [1.584,.66,.382,.01],[1.676,.438,.354,.065],[1.766,.297,.307,.149],
-    [1.899,.255,.275,.166],[2.027,.239,.25,.139],[2.121,.178,.199,.11],
-    [2.175,.093,.117,.093],[2.19,.006,.006,.084],
-  ],1.465,1.667,[.867,.372,.387])
-  // Carve the sternum and sweep both sides up into the deltoids. Keep
-  // the spine and shoulder blades part of the same turning surface.
-  for(let i=torso;i<r.positions.length;i+=3){
-    const x=abs(r.positions[i]),y=r.positions[i+1],z=r.positions[i+2]
-    const slope=y-.17*x
-    const width=smooth(0,.17,x)*smooth(.788,.3,x)
-    const front=smooth(1.024,1.192,slope)*smooth(1.539,1.276,slope)
-    const back=smooth(.82,1.163,slope)*smooth(1.588,1.328,slope)
-    r.positions[i+2]+=width*(.14*front*smooth(.09,.35,z)-.095*back*smooth(-.09,-.32,z))
-  }
+  const feet=sides.map(s=>plantedLeg(r,s,cue))
+  rivalBody(r)
   stare(r,cue)
-  lip(r,1.794,.456,.09,-.023,cue)
+  lip(r,1.798,.461,.111,-.012,cue)
   for(const s of sides)rivalArm(r,s)
   r.at(r.body)
   const belt=r.positions.length
-  r.oval([0,.617,.007],[.421,.115,.371],midnight,[0,0,.102],20)
-  r.oval([0,.65,.007],[.427,.053,.375],pool,[0,0,.102],20)
+  // Both trims follow the same cylinder, even at half resolution.
+  // An ellipsoid here sinks through the belly at the broadest point.
+  r.lathe([
+    [.539,.375,.335,.01],[.553,.421,.38,.01],[.579,.427,.386,.01],
+    [.641,.431,.393,.01],[.654,.433,.394,.01],[.69,.429,.393,.01],
+    [.703,.426,.389,.01],[.716,.377,.339,.01],
+  ],(_,y)=>y<.642||y>.697?midnight:pool,32,1)
+  for(let i=belt;i<r.positions.length;i+=3)r.positions[i+1]+=.102*r.positions[i]
   r.coat(belt,'leather')
   const buckle=r.positions.length
-  r.rock([0,.623,.382],[.098,.112,.052],gold)
+  r.rock([0,.623,.407],[.098,.112,.052],gold)
   r.coat(buckle,'brass')
   const gem=r.positions.length
-  r.rock([0,.623,.421],[.049,.068,.027],mint)
+  r.rock([0,.623,.446],[.049,.068,.027],mint)
   r.coat(gem,'enamel')
   r.prop(belt)
   astrolabe(r)
-  return r.finish(.54)
+  const actor=r.finish(.54)
+  actor.conform=footing(actor.root,feet)
+  return actor
 }

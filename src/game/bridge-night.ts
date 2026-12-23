@@ -91,10 +91,7 @@ export class BridgeNight implements Stage{
       actor.animate(dt,{stance:speaking?'talk':role==='frog'&&u===0&&!this.words?'ponder':'walk',
         look:-sign*(exchange?.276:brother?.127:.083),glance:exchange?-.31:.27,
         mouth:speaking?articulation(age,role):0})
-      if(reach&&(this.words||l.shot==='prop')){
-        reach(lamp.position,1-smooth(.03,.34,u))
-        if(role==='sigma')actor.root.getObjectByName('wrist.1')!.position.y=actor.root.getObjectByName('hand.1')!.position.y
-      }
+      if(reach&&(this.words||l.shot==='prop'))reach(lamp.position,1-smooth(.03,.34,u))
     }
     const speaker=family.find(f=>f.role===l.actor)
     const drift=reduced?0:.31*Math.exp(-age*.69)

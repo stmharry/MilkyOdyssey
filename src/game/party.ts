@@ -56,6 +56,7 @@ export class Party {
   private standing=0
   private revival=0
   private castTime=0
+  private asksPlayer=false
   private supportPending=0
   private delay=0
   private nearTime=0
@@ -199,6 +200,16 @@ export class Party {
     this.gain(2,'egg')
     return true
   }
+  private get signalTime(){
+    return !this.fusion.active&&this.buddyId==='sigma'?this.castTime/.71:0
+  }
+  private get raisedHand(){
+    const t=this.signalTime
+    return smooth(0,.36,t)*(1-smooth(.69,1,t))
+  }
+  get waitSignal(){
+    return this.asksPlayer?this.raisedHand:0
+  }
   // Even during the rescue the face is immobile. Wait until the first
   // burst has cleared before giving the body one tiny, late lean.
   get rescueLean(){
@@ -262,6 +273,7 @@ export class Party {
       for(const e of f.foes)if(e.alive&&distance(e.position,origin)<r+e.radius*.54)this.strike(p,e,damage*strength,guard)
     }
     if(partner){
+      this.asksPlayer=role==='sigma'&&!foe&&m.speed<1
       this.castTime=.71;this.cooldown=(role==='egg'?10:7.8)*f.supportScale/strength
       g.audio.voice(voice)
       this.origin.copy(this.buddy?.root.position??p)
@@ -402,7 +414,10 @@ export class Party {
     // Give both actors room as the camera swings around a finisher.
     // Movement input and the lead's heading keep their original axes.
     const a=g.camera.companionYaw
-    const side=m.diving?1.89:g.fight.activeFight?2.06+1.68*g.camera.companionStep:1.65
+    // Give the timekeeper's elbows and the lead's ladle room. Close
+    // ranks when the player zooms in or a wall brings the camera forward.
+    const room=this.buddyId==='sigma'?.51*smooth(5.3,7,Math.min(g.camera.zoom,g.camera.distance)):0
+    const side=m.diving?1.89:g.fight.activeFight?2.06+1.68*g.camera.companionStep:1.65+room
     const tail=m.diving?-.24:g.fight.activeFight?.83-1.29*g.camera.companionStep:.74
     const tracking=this.buddyId==='dog'&&!g.fight.activeFight&&this.trace
     if(tracking){
@@ -412,7 +427,22 @@ export class Party {
       this.offset.set(Math.sin(y),0,Math.cos(y))
       const clear=g.physics.clearLength(sight,this.offset,Math.min(1.92,distance(p,goal)))
       this.follow.copy(p).addScaledVector(this.offset,clear)
-    }else this.path.target(this.follow,p,a,side,tail,g.physics,m.diving,snap)
+    }else{
+      // On resume the render camera still points at the title. Choose the
+      // first shoulder from the saved view before either actor is drawn.
+      let lens=g.display.camera.position
+      if(snap){
+        const {pitch,zoom}=g.camera
+        const depth=zoom*Math.cos(pitch)
+        lens=this.offset.set(Math.sin(a)*depth,1.99+zoom*Math.sin(pitch),Math.cos(a)*depth).add(p)
+      }
+      const travel=m.diving||g.fight.activeFight?undefined:{
+        lens,velocity:m.velocity,height:c.root.scale.y*.8,dt,
+        // Keep the timekeeper's raised finger above the compact action pad.
+        farSide:this.buddyId==='sigma'&&g.input.touch&&innerWidth<=690?(g.input.rightStick?-1:1):0,
+      }
+      this.path.target(this.follow,p,a,side,tail,g.physics,m.diving,snap,travel)
+    }
     this.follow.y=land.floor(this.follow.x,this.follow.z)
     const d=distance(position,this.follow)
     const speed=snap||d>8.5?1:Math.min(1,dt*(d>.41?clamp(4+d*2,4,12)/d:6))
@@ -492,14 +522,22 @@ export class Party {
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
     const hold=this.buddyId==='egg'&&this.revival>0&&this.speed<.92&&!this.fusion.active
-    const yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,position):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const holdTime=this.signalTime
+    let yaw=hold?heading(position,g.display.camera.position):this.fusion.active||flying||this.powers.swinging||this.powers.climb?m.facing:d>.4?heading(this.last,position):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    // When called at rest, ask the player for a second. Facing straight
+    // into the pair would hide the raised hand behind his own head.
+    if(holdTime&&this.asksPlayer){
+      const glance=heading(position,g.display.camera.position)-.45
+      yaw=turn(yaw,glance,smooth(.04,.35,holdTime))
+    }
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:mix(decay(9.4,dt),1,close))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     if(this.powers.climb)this.shadow.visible=false
     this.shadow.scale.setScalar(c.root.scale.x*.91)
-    const cast=this.fusion.active?1:Math.sin((this.castTime/.71)*Math.PI)
+    const halt=this.raisedHand
+    const cast=this.fusion.active?1:holdTime?0:Math.sin((this.castTime/.71)*Math.PI)
     c.detail?.(!this.fusion.active&&position.distanceToSquared(g.display.camera.position)>(8+g.display.quality*3.8)**2)
-    c.animate(dt,hold?{glance:this.rescueLean}:{carry:this.lift,climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
+    c.animate(dt,hold?{glance:this.rescueLean}:{halt,carry:this.lift,climb:this.powers.climb?.phase,speed:this.leap||this.fusion.active?0:this.speed,air:this.leap||!m.grounded||this.fusion.active?1:0,punch:cast,stance:flying?'glide':cast>.4?'proud':'walk',mouth:cast*.46})
     c.conform?.(dt,g.physics,m.diving)
   }
   animate(dt:number){

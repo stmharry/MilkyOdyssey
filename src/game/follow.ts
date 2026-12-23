@@ -2,6 +2,14 @@ import { Vector3 } from 'three'
 import { clamp, decay, mix } from '../engine/math.ts'
 import type { Collision } from '../engine/physics.ts'
 
+interface Travel {
+  lens:Vector3
+  velocity:Vector3
+  height:number
+  dt:number
+  farSide?:number
+}
+
 // Measure angles from the far side of the leader. Interpolating across zero
 // then takes a companion around the leader, away from the lens.
 export class CompanionPath {
@@ -9,18 +17,60 @@ export class CompanionPath {
   private singleFile=false
   private ray=new Vector3()
   private eye=new Vector3()
+  private alternate=new Vector3()
+  private drift=new Vector3()
+  private sight=new Vector3()
+  private hold=0
 
-  target(out:Vector3,p:Vector3,yaw:number,width:number,tail:number,world:Collision,diving:boolean,snap:boolean){
-    if(snap){this.side=-1;this.singleFile=false}
+  private screened(offset:Vector3,world:Collision,{lens,velocity,height}:Travel){
+    // Leave time to walk around the lead before hitting a trunk sideways.
+    const v=this.sight.addVectors(offset,this.drift)
+    const span=v.length()
+    if(span>.1&&world.solidLength(this.eye,v.normalize(),span)<span)return true
+    // A shoulder can be reachable but hidden from the actual lens. Look a
+    // little way into the next stride, keeping the target on the hillside.
+    const x=this.eye.x+offset.x+velocity.x*.1,z=this.eye.z+offset.z+velocity.z*.1
+    v.set(x,world.land.floor(x,z)+height,z).sub(lens)
+    const distance=v.length()
+    return world.solidLength(lens,v.normalize(),distance)<distance
+  }
+
+  target(out:Vector3,p:Vector3,yaw:number,width:number,tail:number,world:Collision,diving:boolean,snap:boolean,travel?:Travel){
+    if(snap){this.side=-1;this.singleFile=false;this.hold=0}
     const eye=this.eye.copy(p)
     eye.y=diving?p.y+.88:(world.land?.floor(p.x,p.z)??p.y)+.54
     const sin=Math.sin(yaw),cos=Math.cos(yaw),span=Math.hypot(width,tail)
-    const ray=this.ray.set(this.side*cos*width+sin*tail,0,-this.side*sin*width+cos*tail).normalize()
+    // Reversing depth keeps both shoulders the same distance from the lead.
+    const depth=travel?.farSide===this.side?-tail:tail
+    const alternate=travel?.farSide===-this.side?-tail:tail
+    let ray=this.ray.set(this.side*cos*width+sin*depth,0,-this.side*sin*width+cos*depth)
+    let other=this.alternate.set(-this.side*cos*width+sin*alternate,0,this.side*sin*width+cos*alternate)
+    if(travel){
+      this.hold=Math.max(0,this.hold-travel.dt)
+      const across=(travel.velocity.x*cos-travel.velocity.z*sin)*.25
+      this.drift.set(across*cos,0,-across*sin)
+      if(!this.hold&&this.screened(ray,world,travel)&&!this.screened(other,world,travel)){
+        this.side=-this.side
+        const previous=ray
+        ray=other
+        other=previous
+        this.hold=.46
+      }
+    }
+    ray.normalize()
     let reach=world.clearLength(eye,ray,span,diving)
+    // If only the slope cuts the low ray short, allow an uphill step
+    // instead of steering back behind the obstacle. Solid walls still win.
+    if(travel&&reach<1.26&&world.solidLength(eye,ray,span)>=span&&
+      (this.hold>0||this.screened(other,world,travel))){
+      eye.y+=.46
+      reach=world.clearLength(eye,ray,span)
+      eye.y-=.46
+    }
     if(reach<1.26||this.singleFile){
       // Stay on the new shoulder after clearing a doorway. A few centimetres
       // of change at a wall edge should never send us back and forth.
-      const other=out.set(-this.side*cos*width+sin*tail,0,this.side*sin*width+cos*tail).normalize()
+      other.normalize()
       const space=world.clearLength(eye,other,span,diving)
       if(space>reach+.32){
         this.side=-this.side

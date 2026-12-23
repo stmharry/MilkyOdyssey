@@ -17,9 +17,17 @@ const routes=[
   ['orbit',1.25,26,0,[[.9,1,0,1],[.45,-1,0,1,1],[.98,0,-1,-1],[.56,1,0,-1,1]]],
   ['east',4.8,25.41,Math.PI,[[.91,-1],[.6,0,-1,.6],[.38,1,0,-1,1],[.72,-1,0,-1]],'dog'],
 ]
+const poses={
+  '60Hz':{tree:[23,32,44,58,66,81,198],east:[55,72],orbit:[74,82,92],well:[156],alley:[54],steps:[215]},
+  '30Hz':{orbit:[36]},
+  mixed:{orbit:[36,37,38]},
+}
 const cadence={'60Hz':[1000/60],'30Hz':[1000/30],mixed:[8,24,42,11,35,80]}
 const rows=[]
 await withGame(async page=>{
+  if(process.env.SHOTS)await page.exposeFunction('capturePose',async label=>{
+    await page.screenshot({path:process.env.SHOTS+'/'+label+'.png',animations:'disabled'})
+  })
   await page.evaluate(()=>{
     game.command('begin')
     const pad=window.pair={index:1,id:'Joy-Con (L/R) Extended Gamepad',mapping:'standard',connected:true,
@@ -27,7 +35,7 @@ await withGame(async page=>{
     Object.defineProperty(navigator,'getGamepads',{value:()=>[null,pad]})
   })
   for(const [rate,intervals] of Object.entries(cadence))for(const route of routes){
-    const frames=await page.evaluate(({route:[name,x,z,yaw,legs,lead='frog'],intervals,fixed})=>{
+    const frames=await page.evaluate(async({rate,shots,route:[name,x,z,yaw,legs,lead='frog'],intervals,fixed})=>{
       const g=game,{motor,party,camera,physics,display}=g,view=display.camera
       if(party.leadId!==lead)party.select('lead',lead)
       if(party.leadId!==lead||party.buddyId!=='egg'||g.here!==0)throw Error('Expected egg in village')
@@ -43,6 +51,13 @@ await withGame(async page=>{
       const raf=window.requestAnimationFrame,sample=display.sample
       window.requestAnimationFrame=cb=>cb===g.tick?0:raf.call(window,cb)
       display.sample=()=>true
+      // Draw just the requested one-based poses when saving phone captures.
+      const draw=display.draw,mirror=g.world.mirror.render
+      const selected=()=>shots?.includes(log.length+1)
+      if(window.capturePose){
+        display.draw=function(...args){if(selected())draw.apply(this,args)}
+        g.world.mirror.render=function(...args){if(selected())mirror.apply(this,args)}
+      }
       g.accumulator=0
       let elapsed=0,end=0
       try{
@@ -55,6 +70,13 @@ await withGame(async page=>{
             elapsed+=ms
             g.last=1
             g.tick(1+ms)
+            if(window.capturePose&&selected()){
+              // The pending animation callback must not tick an extra frame
+              // while Playwright waits for the GPU and the page composite.
+              display.sample=sample
+              await window.capturePose(name+'-'+rate+'-'+(log.length+1))
+              display.sample=()=>true
+            }
             if(g.ui.mode!=='playing'||g.input.labels?.name!=='Joy-Con')throw Error(name+' interrupted at '+elapsed)
             let mesh=false
             root.traverseVisible(o=>{if(o.isSkinnedMesh&&o.material.visible&&o.geometry.drawRange.count>0)mesh=true})
@@ -82,7 +104,11 @@ await withGame(async page=>{
             const focusWall=physics.world.projectPoint(camera.focus,true,fixed)
             const focusClear=camera.focus.distanceTo(focusWall.point)
             const hit=wall.collider.translation()
-            log.push({scale,ms,t:elapsed,x:p.x,z:p.z,bx:b.x,bz:b.z,by:b.y,yaw:camera.yaw,
+            const aim=p.clone()
+            aim.y+=1
+            const leadBlocked=!!physics.world.castRay({origin,dir:aim.sub(origin)},1,true,fixed)
+            const tilt=Math.asin(camera.direction.y)
+            log.push({leadBlocked,tilt,cam:origin.toArray(),q:view.quaternion.toArray(),scale,ms,t:elapsed,x:p.x,z:p.z,bx:b.x,bz:b.z,by:b.y,yaw:camera.yaw,
               gap:Math.hypot(p.x-b.x,p.z-b.z),speed:Math.hypot(b.x-last.x,b.z-last.z)*1000/ms,
               dy:Math.abs(b.y-last.y),roll:motor.roll,air:!motor.grounded,hidden:!root.visible||!mesh||root.parent!==display.scene,
               px:(ndc.x+1)*innerWidth/2,py:(1-ndc.y)*innerHeight/2,
@@ -92,10 +118,12 @@ await withGame(async page=>{
         }
       }finally{
         window.requestAnimationFrame=raf
+        display.draw=draw
+        g.world.mirror.render=mirror
         display.sample=sample
       }
       return log
-    },{route,intervals,fixed:R.QueryFilterFlags.ONLY_FIXED})
+    },{rate,shots:poses[rate][route[0]],route,intervals,fixed:R.QueryFilterFlags.ONLY_FIXED})
     rows.push({name:route[0],rate,frames})
   }
 },{viewport:{width:568,height:320},save:{schema:6,started:true,party:['frog','egg','dog'],partner:'egg',settings:{sound:false,quality:1,largeText:true},
@@ -106,7 +134,7 @@ const summary=rows.map(({name,rate,frames})=>{
   const count=fn=>frames.filter(fn).length
   const peak=(key,fn=Math.max)=>+fn(...frames.map(f=>f[key])).toFixed(3)
   return {name,rate,n:frames.length,hidden:count(f=>f.hidden),outside:count(f=>f.outside),lead:count(f=>f.leadOutside),
-    blocked:count(f=>f.blocked),covered:count(f=>f.covered),inside:count(f=>f.clearance<0),clear:peak('clearance',Math.min),
+    leadBlocked:count(f=>f.leadBlocked),blocked:count(f=>f.blocked),covered:count(f=>f.covered),inside:count(f=>f.clearance<0),clear:peak('clearance',Math.min),
     min:peak('gap',Math.min),max:peak('gap'),speed:peak('speed'),dy:peak('dy'),roll:count(f=>f.roll>0),air:count(f=>f.air)}
 })
 console.table(summary)
@@ -121,4 +149,15 @@ for(const r of summary){
   assert.equal(r.outside,0,label+' lost the egg centre')
   assert.ok(r.speed<=18.1,label+' skipped')
   assert.equal(r.inside,0,label+' egg centre crossed a wall')
+  assert.equal(r.leadBlocked,0,label+' scenery covered the leader')
+  assert.equal(r.covered,0,label+' scenery covered all five egg samples')
+  // The low boulder's collider grazes the shell on a long dodge frame.
+  const allowed=r.name==='orbit'&&r.rate==='mixed'?3:0
+  assert.ok(r.blocked<=allowed,label+' obstructed the egg centre')
+}
+// The forks are rendered above the trunk collider. A clear Rapier ray
+// alone cannot catch a camera that rises through them during a side step.
+for(const {name,rate,frames} of rows)if(name==='tree'||name==='east'){
+  const approach=frames.filter(f=>f.t<=900)
+  assert.ok(approach.every(f=>f.tilt<.9),name+' '+rate+' climbed into the canopy')
 }

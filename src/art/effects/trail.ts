@@ -4,11 +4,8 @@ import type { Blow } from '../../game/attacks.ts'
 import type { Actor } from '../contracts.ts'
 import type { Pose } from '../hero.ts'
 
-// In gear/weapons.ts the origin is the grip. Follow the jade finial, rolled
-// lip and offset crystal point respectively, never the swinging tassel.
-const reed={tip:new T.Vector3(0,2,0),color:0x9ce83a}
-const ladle={tip:new T.Vector3(0,1.876,-.018),color:0xff7725}
-const blade={tip:new T.Vector3(.119,1.593,0),color:0x13e7d5}
+import { weaponEnd } from '../gear/impact.ts'
+
 const frost=new T.Color(0xfff9d9)
 const life=.145, segments=26, columns=8, stride=7
 
@@ -94,7 +91,7 @@ export class StrikeTrail {
     const root=actor.root
     // The equipped weapon stays in the bracing hand for the finisher.
     // Draw the line from the side that actually makes contact.
-    if(pose.contact)weapon=''
+    if(pose.contact||pose.punchAt&&(pose.punch??0)>0)weapon=''
     if(!blow||!root.visible||pose.climb!==undefined||pose.roll||pose.stance==='stun'||!(dt>=0&&dt<life)){
       this.clear()
       return
@@ -108,7 +105,7 @@ export class StrikeTrail {
       this.weapon=weapon
       this.side=side
       this.blow=blow
-      const style=weapon==='reed'?reed:weapon==='ladle'?ladle:weapon==='blade'?blade:undefined
+      const style=weaponEnd(weapon)
       if(style){
         this.socket=root.getObjectByName('gear.'+weapon)
         this.anchor.copy(style.tip)
@@ -147,6 +144,7 @@ export class StrikeTrail {
       this.point.copy(this.anchor).applyMatrix4(socket.matrixWorld)
       // An elastic fist reaches the shell in person. With shorter limbs,
       // the tip of the stroke completes the last part of the arc.
+      if(pose.punchAt&&!weapon)this.point.lerp(pose.punchAt,smooth(.42,.985,pulse))
       if(pose.contact&&!('pink' in actor)){
         this.point.lerp(pose.contact,smooth(.16,.928,pulse))
       }

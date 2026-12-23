@@ -8,7 +8,7 @@ export interface Actor {
   root: T.Group
   detail?(compact:boolean):void
   kit?(show:boolean):void
-  /** Pose a trailing appendage against the local terrain after movement. */
+  /** Pose feet or a trailing appendage against the local terrain after movement. */
   conform?(dt:number,world:Pick<Collision,'land'|'solidLength'>,below?:boolean):void
   animate(dt: number, pose: Pose): void
 }

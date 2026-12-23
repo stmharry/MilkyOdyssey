@@ -113,10 +113,8 @@ class AllTogether implements Stage{
         look:brothers&&!front?side*(speaking?.15:.34):speaking?0:-actor.root.position.x*.043,
         stance:speaking?'talk':l.shot==='far'?'proud':'walk'})
       if(reach&&offer){
-        // Compare hands just above the table edge. The moving cuff and
-        // wrist are separate bones on the larger arm.
-        offer(cast.localToWorld(this.mark.set(-side*(.105+.19*(1-settle)),1.34,-1.02)),1)
-        if(role==='sigma')actor.root.getObjectByName('wrist.-1')!.position.y=actor.root.getObjectByName('hand.-1')!.position.y
+        // Compare the two outstretched hands above the table edge.
+        offer(cast.localToWorld(this.mark.set(-side*(.105+.19*(1-settle)),1.414,-1.02)),1)
       }
     }
     const drift=reduced?0:.27*Math.exp(-age*.594)
@@ -139,7 +137,7 @@ class AllTogether implements Stage{
     }else{
       const {x,y,z,role,yaw}=speaker
       const pair=role==='frog'||role==='sigma'
-      const depth=(pair?3.06:role==='dog'?2.32:2.1)+drift
+      const depth=(reach?3.34:pair?3.06:role==='dog'?2.32:2.1)+drift
       at.set(pair?x*.54:x,y+taller(role)-(pair?.15:.104),z)
       eye.set(x+Math.sin(yaw)*depth*.658,at.y+(pair?.346:.51),z+depth*(portrait?1.38:1))
       c.fov=portrait?48:pair?37:39

@@ -8,7 +8,7 @@ import {resolve} from 'node:path'
 const base=process.argv[2]||'http://localhost:4182/MilkyOdyssey/'
 const version=JSON.parse(readFileSync('dist/build.json')).version
 const key='milky-odyssey:journey'
-export async function offlineTrip(first,play){
+export async function offlineTrip(first,play,ready='#interact button'){
   const browser=process.env.WEBKIT_BIN?await webkit.launch({headless:true,executablePath:process.env.WEBKIT_BIN}):
     await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_BIN||undefined,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
   try{
@@ -51,8 +51,8 @@ export async function offlineTrip(first,play){
       assert.equal(await page.evaluate(()=>!!window.game?.simulate),false)
       await page.waitForFunction(()=>navigator.serviceWorker?.controller?.state==='activated')
       await tap('.begin')
-      await page.waitForSelector('#interact button')
-      return page.locator('#interact button').innerText()
+      await page.waitForSelector(ready)
+      return page.locator(ready).innerText()
     }
 
     const step=async(selector)=>{

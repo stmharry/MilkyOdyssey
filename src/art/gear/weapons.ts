@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { smooth, TAU } from '../../engine/math.ts'
 import type { Pose } from '../hero.ts'
+import { weaponEnd } from './impact.ts'
 import { tint, type Point } from '../mesh.ts'
 import { bronze, coral, Craft, dark, gold, ink, jade, pale, sides } from './craft.ts'
 
@@ -114,7 +115,7 @@ function blade(b:Craft) {
   return new T.Mesh(gem.geometry(),new T.MeshBasicMaterial({vertexColors:true}))
 }
 
-export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,scale:number,buttScale?:number) {
+export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,scale:number,buttScale?:number,underarm=false) {
   const b=new Craft()
   let fringe:T.Mesh|undefined, crystal:ReturnType<typeof blade>|undefined
   if(id==='reed') fringe=reed(b)
@@ -143,6 +144,7 @@ export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,sc
   mount.add(root)
   const axis=new T.Vector3(),up=new T.Vector3(0,1,0)
   const aim=new T.Vector3(),torso=new T.Quaternion()
+  const tip=underarm?weaponEnd(id)?.tip:undefined
   function animate(t:number,pose:Pose,wind:number,tuck:number) {
     // Follow the grip in torso space so IK stretch and fist squash don't shear the prop.
     root.position.set(...offset)
@@ -160,7 +162,15 @@ export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,sc
     const carry=.56+.17*wind+.07*sin(2.76*t)+.72*dazed+.95*front
     axis.set(-carry-.44*tuck,1-.45*tuck-.53*dazed-.98*chin,
       -.11-.32*wind+.1*sin(3.2*t)-.51*charge*(1-front)-.49*dazed+.56*front)
+    // A wrist that props up the chin rests the shaft across the
+    // forearm. Let it tip back up as the hand leaves the cheek.
+    if(underarm&&!dazed){
+      const brace=smooth(.4,.79,root.position.y)*smooth(.28,.555,root.position.z)
+      axis.y-=1.36*brace
+      axis.z+=.18*brace
+    }
     if(planted) axis.set(-.87-.23*wind,1,.24+.15*sin(3*t))
+    if(pose.lower&&!dazed)axis.lerp(aim.set(-.14,.05,1),pose.lower*(1-strike))
     if(!planted&&(strike>0||tuck>0)) {
       torso.copy(body.quaternion)
       if(body.parent?.name==='pelvis') torso.premultiply(body.parent.quaternion)
@@ -188,6 +198,14 @@ export function weapon(id:string,body:T.Object3D,grip:T.Object3D,offset:Point,sc
     }
     root.quaternion.setFromUnitVectors(up,axis.normalize())
     root.rotateY(.21*sin(t*2.16)+1.13*swing+.53*punch)
+    // The wrist has already made room for the shaft. Swing the
+    // painted tip onto the same point, including the curve of the blade.
+    if(tip&&pose.punchAt&&punch<0){
+      mount.worldToLocal(aim.copy(pose.punchAt)).sub(root.position).normalize()
+      axis.copy(tip).normalize().applyQuaternion(root.quaternion)
+      torso.setFromUnitVectors(axis,aim).multiply(root.quaternion)
+      root.quaternion.slerp(torso,smooth(.13,.98,strike))
+    }
     root.scale.setScalar(scale*(1-.63*tuck+.16*strike))
     if(fringe) {
       fringe.quaternion.copy(root.quaternion).invert()

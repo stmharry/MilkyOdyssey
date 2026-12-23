@@ -82,6 +82,9 @@ export class Combat {
   private wind=false
   private finisher?:Enemy
   private mark=new T.Vector3()
+  private punchTarget?:Enemy
+  private knuckles=new T.Vector3()
+  private release=0
   private breakWindow=0
   private jumpWindow=0
   private interruption=0
@@ -359,11 +362,14 @@ export class Combat {
     const spec=blows[kind]
     this.active=kind;this.progress=0;this.used=false
     this.power=(kind==='heavy'?.85+.38*clamp(this.charge/chargeFull):1)*(this.counter>0?2:1)
+    this.release=kind==='heavy'&&g.saveData.lead==='sigma'?smooth(.18,.68,this.charge):0
     this.charge=this.queued=0;this.heavy=false
     this.comboWindow=.97
     const directed=kind==='heavy'?this.aimedYaw:undefined
     const yaw=directed??(Math.hypot(dx,dz)>.21?Math.atan2(dx,dz):m.facing)
     const target=kind==='finish'?this.finisher:this.target(this.reach(kind)+.86,yaw,directed!==undefined)
+    this.punchTarget=g.saveData.lead==='sigma'&&(kind==='jab'||kind==='cross'||kind==='rise'||kind==='heavy')?
+      target:undefined
     if(kind==='heavy')this.aimedYaw=undefined
     this.aim=target?heading(m.position,target.position):yaw
     m.facing=this.aim
@@ -381,6 +387,16 @@ export class Combat {
     }
     if(spec.travel)m.push(this.aim,spec.travel)
     g.audio.play(kind==='heavy'||kind==='rise'?'heavy':'punch',0,.62,.91+this.index*.069)
+  }
+  // Track the near side through windup. Keep the contact fixed while
+  // the enemy recoils. The damage arc and the player's capsule stay put.
+  private aimPunch(foe:Enemy,kind:Blow){
+    const from=this.game.motor.position
+    const d=Math.max(.001,distance(from,foe.position))
+    const reach=this.reach(kind)
+    const travel=clamp(d-.64*foe.radius,.32,reach)
+    this.knuckles.lerpVectors(from,foe.position,travel/d)
+    this.knuckles.y=foe.position.y+foe.top*(kind==='rise'?.64:.47)
   }
   private canTouch(target:XZ,r:number,arc:number) {
     const p=this.game.motor.position
@@ -479,6 +495,10 @@ export class Combat {
         strikePoint(m.position,this.finisher,this.mark,g.saveData.lead)
         closeStep(m,this.finisher,g.saveData.lead,g.here,this.aim,this.progress,dt)
       }
+      if(!this.used&&this.punchTarget){
+        if(this.punchTarget.alive)this.aimPunch(this.punchTarget,kind)
+        else this.punchTarget=undefined
+      }
       if(!this.used&&this.progress>=s.contact&&(kind!=='air'||m.grounded||this.altitude<.31)){
         this.used=true;this.connect(kind)
       }
@@ -504,10 +524,17 @@ export class Combat {
     this.pose={
       punch:s==='finish'?drive(this.progress):s==='cross'||s==='heavy'?-pulse:s==='rise'||s==='jab'?pulse:0,
       contact:s==='finish'?this.mark:undefined,
+      punchAt:s&&this.punchTarget&&pulse?this.knuckles:undefined,
+      weapon:s&&this.punchTarget?this.game.saveData.gear[0]:undefined,
       swing:s==='wheel'?pulse:0,
       slam:s==='air'||s==='skill'?pulse:0,
-      hurt:this.red*.68,charge:s==='finish'?windBack(this.progress):s?0:smooth(.18,.68,this.charge),
+      hurt:this.red*.68,charge:s==='finish'?windBack(this.progress):
+        s?this.release*(1-smooth(0,crest,t)):smooth(.18,.68,this.charge),
       stance:this.flinch>0?'stun':'walk',
+    }
+    if(s==='skill'&&this.game.saveData.lead==='sigma'){
+      this.pose.slam=0
+      this.pose.halt=smooth(0,.313,t)*(1-smooth(.637,1,t))
     }
   }
   step(real:number,dx:number,dz:number) {

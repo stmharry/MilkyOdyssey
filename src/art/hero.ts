@@ -14,6 +14,13 @@ export interface Pose {
   punch?: number
   /** World-space contact during the final strike. */
   contact?: T.Vector3
+  /** The near side of a soft target during an ordinary punch. */
+  punchAt?: T.Vector3
+  weapon?: string
+  /** The timekeeper signals for one second with a single raised finger. */
+  halt?: number
+  /** Lower a carried weapon to let the companion give a signal. */
+  lower?: number
   swing?: number
   charge?: number
   slam?: number

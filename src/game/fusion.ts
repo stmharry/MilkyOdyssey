@@ -154,7 +154,8 @@ export class Fusion {
     if(!this.active)return
     const m=this.party.g.motor,t=this.age
     m.facing=turn(m.facing,this.yaw,1-Math.exp(-dt*22))
-    pose.charge=1-smooth(.317,.467,t)
+    const gather=this.party.leadId==='sigma'?smooth(0,.179,t):1
+    pose.charge=gather*(1-smooth(.317,.467,t))
     pose.slam=smooth(.31,.607,t)*(1-smooth(.68,1.06,t))
     pose.punch=pose.slam
   }

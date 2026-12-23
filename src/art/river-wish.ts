@@ -69,6 +69,7 @@ export function support(root:T.Group,side:number,offset=new T.Vector3()){
   const fore=root.getObjectByName('elbow.'+side)!
   const hand=(root.getObjectByName('palm.'+side)??root.getObjectByName('hand.'+side))!
   const bend=root.getObjectByName('bend.'+side)
+  const cuff=root.getObjectByName('wrist.'+side)
   const down=new T.Vector3(0,-1,0),target=new T.Vector3()
   const upper=new T.Vector3(),lower=new T.Vector3(),reach=new T.Vector3()
   const q=new T.Quaternion(),local=new T.Quaternion()
@@ -94,6 +95,13 @@ export function support(root:T.Group,side:number,offset=new T.Vector3()){
     local.setFromUnitVectors(down,lower)
     fore.quaternion.slerp(local,amount)
     if(bend)bend.quaternion.identity().slerp(fore.quaternion,.5)
+    // The thinking hand is tucked behind a sliding cuff. Unfold it
+    // onto the forearm axis before offering a palm or holding the lamp.
+    if(cuff){
+      hand.position.x*=1-amount
+      hand.position.z*=1-amount
+      cuff.position.y=mix(cuff.position.y,-b,amount)
+    }
     hand.position.y=mix(hand.position.y,-b,amount)
     // Curl the fingers inward over the edge.
     lower.set(-side*.26,.205,.85).normalize().applyQuaternion(q).applyQuaternion(local.invert())

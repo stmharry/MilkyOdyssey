@@ -532,6 +532,7 @@ export class Adventure {
       if(this.party.leadId==='egg')pose.glance=this.party.rescueLean
       if(m.gliding||m.diving)pose.stance='glide'
       pose.carry=this.party.lift
+      pose.lower=this.party.waitSignal
       if(this.party.powers.climb){
         pose.climb=this.party.powers.climb.phase;pose.air=1;pose.speed=0
       }

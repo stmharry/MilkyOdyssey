@@ -2,9 +2,15 @@
 
 一款免費、單人的繁體中文 3D 動作冒險。建議把手機橫過來玩。
 
-[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md)
+[前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
-## 還沒開始就玩起來了 · v0.9.3
+## 等一下，我還在想 · v0.9.4
+
+山上的人看了你一眼。過了一會兒，肩膀也跟著看了你一眼。
+
+等西格瑪奶蛙加入後，進旅伴圖鑑，轉到側面看看托著下巴的手。帶他回村，替奶蛙裝備湯勺。站定按支援，留意這兩個人各自把手放在哪裡。換他當領隊，試試停刻接蓄力拳。
+
+## 從標題畫面開始
 
 還沒按「啟程」也可以玩。在標題畫面的空白處拖曳讓奶蛙走動，點一下揮拳，往下快滑翻身，往上快滑試飛。鍵盤用 WASD、J、Shift、Q，手把用左搖桿、攻擊、閃避和技能。方向鍵仍可切換選項，確認照常開始。開啟設定後，牠會先乖乖站好。
 
