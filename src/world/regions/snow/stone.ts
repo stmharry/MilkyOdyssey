@@ -1,0 +1,103 @@
+import { cos, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
+import { tint } from '../../../art/mesh.ts'
+import type { Pass } from './pass.ts'
+
+const slate=0x425279,rift=0x253c5a,shale=0x757d9e,blue=0x9fbde1,snow=0xfff7eb
+
+// Duplicate the vertices along each arris to keep the faces sharp. The
+// bedding dips east, then curls back up at the lip of a hanging cornice.
+function tooth({body:b,rng:r,solid}:Pass,x:number,z:number,y:number,w:number,h:number){
+  const turn=r(0,TAU),tilt=r(-.39,.17)
+  const rows=[
+    [-.48,1.21,rift],[.23,.96,slate],[.27,.86,rift],[.31,.89,shale],[.56,.71,slate],
+    [.62,.66,rift],[.63,.73,blue],[.65,.74,snow],[.69,.61,shale],
+    [.86,.44,slate],[.88,.51,blue],[.91,.56,snow],[.97,.34,snow],[1,0,snow],
+  ]
+  const sides=8
+  function edge(i:number,j:number):Point{
+    const [t,d]=rows[j],a=turn+TAU*i/sides
+    const k=d*w*(.91+.17*sin(3*a+1.3*t)+.13*cos(5*a))
+    const fold=.09*sin(2*a)+.044*cos(3*a)
+    return [x+tilt*w*t+k*sin(a)+w*.13*Math.max(0,t-.88)*7,
+      y+h*(t+fold*d),z+k*.87*cos(a)]
+  }
+  for(let i=0;i<sides;i++)for(let j=0;j<rows.length-1;j++){
+    const c=tint(rows[j][2],r(.81,1.11))
+    const offset=b.positions.length/3
+    for(const [u,v] of [[i,j],[i+1,j],[i+1,j+1],[i,j+1]])b.vertex(...edge(u,v),c)
+    b.quad(offset,offset+1,offset+2,offset+3)
+  }
+  if(Math.hypot(x,z)<46+1.5*w)solid(x,z,y-.42*h,1.36*h,1.9*w)
+}
+
+export function skyline(p:Pass){
+  for(const [x,z,y,w,h] of [
+    [-43,32,4,7,16],[-49,18,4,8,28],[-53,9,5,9,23],[-47,5,4,6,15],
+    [-53,-7,8,8,32],[-46,-10,9,7,20],[-41,-26,12,7,26],[-35,-34,12,7,22],
+    [-29,-44,13,8,29],[-18,-49,14,7,22],[-12,-53,13,8,15],[1,-55,13,6,10],
+    [20,-51,13,7,17],[27,-44,13,8,24],[35,-37,13,7,18],[45,-28,11,7,19],
+    [49,-14,7,8,26],[44,-6,6,6,15],[51,2,4,7,21],[48,17,5,7,17],[42,28,3,7,14],
+    [-36,8,5,3,8],[-38,3,5,4,15],[-34,-22,13,3,10],[36,13,5,3,8],[38,9,4,4,12],
+    [-12,-30,14,2.7,7],[0,-42,14,3,8],
+  ])tooth(p,x,z,y,w,h)
+}
+
+export function icefall(p:Pass,x:number,z:number,w:number,h:number){
+  const {body:b,glow:g,rng:r,solid}=p
+  const base=p.land.ground(x,z)
+  tooth(p,x,z,base,w,h)
+  const lip=base+h*.89
+  // A folded shelf extends from the rock to every broken column.
+  // The front edge follows the frozen pipes, the rear edge tucks into
+  // the peak. The underside grades from indigo to reflected lake blue.
+  const shelf=[
+    [-1.9,.12,.21,rift],[-1.14,.83,.86,0x4086b6],[-.15,1,1,0x8cdcf1],
+    [.21,1,1,0xc5f2ff],[.44,.81,.87,snow],[.49,.03,.03,snow],
+  ]
+  b.rings(shelf.length-1,40,(t,_,a)=>{
+    const [dy,dx,dz]=shelf[Math.round(t*(shelf.length-1))]
+    const f=.81*sin(a)
+    return [x+f*w*dx,lip+dy+dx*(.59*cos(f*8.46)+.72*sin(4*f)),
+      z+w*(.36+cos(a)*.42)*dz]
+  },(_,__,___,t)=>shelf[Math.round(t*(shelf.length-1))][3])
+  for(let i=-8;i<=8;i++){
+    const f=i/9,u=x+w*.88*f,v=z+w*(.43+.34*Math.sqrt(1-f*f))+.09*sin(8*i)
+    const top=lip+.59*cos(i*.94)+.72*sin(4*f)
+    // Return the lip across the full depth, including the outer flutes.
+    b.beam([u,top-.16,v],[x+(u-x)*.65,top-.48,z+.26*w],w*.071,0xb4ebfc,w*.15,7)
+    const end=p.land.ground(u,v)
+    const s=w*r(.057,.087)
+    // Vary the termination: some pipes reach the lake and others break
+    // short, leaving deep shadow between the tips and the upturned shards.
+    const low=i%3?end-.44:r(end+1,top-3)
+    b.stack(u,v,[[low,.014,0xcdffff],[low+(top-low)*.24,s*.76,0x4592ba],
+      [top-2.5,s*.96,0x72dce4],[top-.48,s,0xc7faff],[top,s*1.46,blue],
+      [top+.28,s*1.24,snow],[top+.32,.01,snow]],7)
+    for(let j=-1;j<=1;j++){
+      const k=s*r(.17,.55)
+      const px=u+j*s*.57,pz=v+s*.84
+      b.stack(px,pz,[[top-r(1.2,5),.004,0xbafaff],[top-.96,k,0x8bd6f1],[top-.21,k*1.2,snow]],5)
+      if(j===0&&i%2)g.jewel([px,top-.89,pz+k],.037,1.06,0xe3ffff,4)
+    }
+    const y=Math.max(.15,end)
+    const size=r(.53,1.23)
+    b.rock([u,y,v],[.62,size,.56],i%3?0x86cde9:0xd6faff,[.42,.17,i*.67])
+    solid(u,v,end-1,top-end+1.23,s*2.25)
+  }
+}
+
+export function fir({land,body:b,rng:r,solid}:Pass,x:number,z:number,h:number){
+  const y=land.ground(x,z)
+  b.pillar([x,y+h*.31,z],h*.034,h*.016,h*.83,0x533944,7)
+  solid(x,z,y-.42,h*.89,h*.078)
+  const lean=r(.023,.11)
+  for(let i=0;i<5;i++){
+    const d=h*(.21-.029*i),base=y+h*(.18+.141*i),a0=r(0,TAU)
+    b.rings(4,16,(t,_,a)=>{
+      const branch=.84+.19*cos(8*a)+.09*sin(5*a+a0)
+      const l=d*branch*[.1,1,.94,.72,.025][t*4]
+      const k=(base-y)/h+t*.25
+      return [x+sin(a+a0)*l+lean*k*k*h,base+h*(t*t*.272-.04*branch)+.15*l*sin(3*a+a0),z+cos(a+a0)*l]
+    },(_,__,___,t)=>[0x142c40,0x204557,0x377078,0xbfd8e9,snow][t*4])
+  }
+}
