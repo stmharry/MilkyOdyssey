@@ -103,17 +103,21 @@ export class Journal {
   error=''
   protected=false
   private leaving=false
+  // Compare the active key verbatim, even when data came from a migrated backup.
+  private expected:string|null=null
+  private recovered=false
   get canBegin(){return this.has('chapter6')&&this.has('r6/meal')&&this.data.run<999}
   constructor(private storage?:Store) {
     try {
       this.storage??=window.localStorage
       const backup=this.storage.getItem(SAVE_KEY+':backup')
       const current=this.storage.getItem(SAVE_KEY)
+      this.expected=current
       for(const raw of [current,backup]){
         if(!raw)continue
         try{
           this.data=migrate(JSON.parse(raw))
-          if(raw!==current)this.error='已從上一份存檔復原'
+          if(raw!==current){this.recovered=true;this.error='已從上一份存檔復原'}
           return
         }catch(e){
           if(e instanceof NewerSave){this.protected=true;this.error='存檔版本較新，請連線更新遊戲。原存檔已保留。';return}
@@ -124,6 +128,31 @@ export class Journal {
         this.error='存檔讀取失敗。已保留原檔，本次進度暫存於記憶體。'
       }
     }catch{this.error='儲存空間無法使用，本次進度只保留到離開。'}
+  }
+  private changed(live:string|null){
+    if(live===this.expected)return false
+    this.protected=true
+    this.error='這個分頁的進度已過期，請重新開啟遊戲。'
+    if(live){
+      try{
+        if(migrate(JSON.parse(live)).run!==this.data.run)this.error='另一個分頁已切換旅程。請重新開啟遊戲。'
+      }catch(e){
+        if(e instanceof NewerSave)this.error='請連線更新遊戲，原存檔已保留。'
+      }
+    }
+    return true
+  }
+  /** Report a newly detected conflict once, even if storage events arrive late. */
+  checkForChanges():boolean{
+    if(this.protected||this.leaving||!this.storage)return false
+    try{return this.changed(this.storage.getItem(SAVE_KEY))}
+    catch{return false}
+  }
+  private commit(db:Store,data:Save){
+    const raw=JSON.stringify(data)
+    db.setItem(SAVE_KEY,raw)
+    this.expected=raw
+    this.recovered=false
   }
   archived(run:number){
     if(run<1||run>999||!Number.isInteger(run))return
@@ -140,19 +169,19 @@ export class Journal {
     const db=this.storage,current=this.data
     if(!Number.isInteger(run)||Math.abs(run-current.run)!==1||run<1||run>999)return false
     try{
+      const live=db.getItem(SAVE_KEY)
+      if(this.changed(live)||(!live&&!this.recovered))return false
       const archived=this.archived(run)
       if(create&&(!this.canBegin||archived||run!==current.run+1))return false
       const next=create?anotherMorning(current):archived
       if(!next)return false
-      const live=db.getItem(SAVE_KEY)
-      if(!live||migrate(JSON.parse(live)).run!==current.run)return false
       this.archived(current.run) // protect a newer-format archive in this slot
       const before=JSON.stringify(current)
       next.settings={...current.settings}
       next.updatedAt=Date.now()
       db.setItem(slot(current.run),before)
       db.setItem(SAVE_KEY+':backup',before)
-      db.setItem(SAVE_KEY,JSON.stringify(next))
+      this.commit(db,next)
       // A pagehide autosave on the way to the title must not undo the switch.
       this.leaving=true
       return true
@@ -166,18 +195,12 @@ export class Journal {
     if(this.protected||!this.storage)return false
     try{
       const old=this.storage.getItem(SAVE_KEY)
-      if(old) {
-        try{
-          if(migrate(JSON.parse(old)).run!==this.data.run){
-            this.protected=true;this.error='另一個分頁已切換旅程。請重新開啟遊戲。';return false
-          }
-          this.storage.setItem(SAVE_KEY+':backup',old)
-        }catch(e){
-          if(e instanceof NewerSave){this.protected=true;this.error='請連線更新遊戲，原存檔已保留。';return false}
-        }
+      if(this.changed(old))return false
+      if(old&&!this.recovered){
+        try{this.storage.setItem(SAVE_KEY+':backup',old)}catch{} // best effort under quota
       }
       this.data.updatedAt=Date.now()
-      this.storage.setItem(SAVE_KEY,JSON.stringify(this.data))
+      this.commit(this.storage,this.data)
       this.error=''
       return true
     }catch{
