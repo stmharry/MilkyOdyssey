@@ -40,3 +40,10 @@ test('new forest fusions are independent of party order',()=>{
     assert.equal(together(id,'frog'),move)
   }
 })
+
+test('the desert adds a distinct ultimate for each new companion',()=>{
+  for(const [role,move] of [['powder','amber'],['mouse','merchant'],['bean','dunes']] as const){
+    assert.equal(together(role,'frog'),move)
+    assert.equal(together('frog',role),move)
+  }
+})

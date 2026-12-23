@@ -1,11 +1,24 @@
 import * as T from 'three'
 import { knot } from '../art/ritual.ts'
-import { distance } from '../engine/math.ts'
+import { Lariat } from '../art/lariat.ts'
+import type { Enemy } from './enemy.ts'
+import { clamp, distance, heading, smooth, turn, decay } from '../engine/math.ts'
 import type { Party } from './party.ts'
 
 /** Abilities that outlive a cast. All timers use simulation time and stop
  * in menus. Their world anchors are discarded on restart and at gates. */
 export class Powers {
+  private silk?:Lariat
+  private pull?:{time:number;duration:number;strength:number;combat:boolean;complete?:(arrived:boolean)=>void}
+  private anchor=new T.Vector3()
+  private from=new T.Vector3()
+  private to=new T.Vector3()
+  private stepGoal=new T.Vector3()
+  private spin=0
+  private spinStrength=1
+  private spinYaw=0
+  private spinClock=0
+  private knocked=new Set<Enemy>()
   private trap?:ReturnType<typeof knot>
   private trigger=0
   private force=1
@@ -14,6 +27,104 @@ export class Powers {
   clear(){
     if(this.trap)this.trap.root.visible=false
     this.trigger=0
+    this.stopMotion()
+  }
+  get moving(){return !!this.pull||this.spin>0}
+  get swinging(){return !!this.pull}
+  get arc(){
+    const p=this.pull
+    return p?.complete&&!this.g.saveData.settings.reduced?1.09*Math.sin(Math.PI*p.time/p.duration)**2:0
+  }
+  get rolling(){return this.spin>0}
+  get rotation(){return (this.spinClock*3.36)%1}
+  stopMotion(){
+    this.pull=undefined
+    this.spin=this.spinClock=0
+    this.knocked.clear()
+    if(this.silk)this.silk.root.visible=false
+  }
+  hook(destination:T.Vector3,strength:number,foe?:Enemy,complete?:(arrived:boolean)=>void){
+    const g=this.g,m=g.motor
+    this.stopMotion()
+    if(!this.silk){
+      this.silk=new Lariat()
+      g.display.scene.add(this.silk.root)
+    }
+    const yaw=heading(m.position,destination)
+    this.from.copy(m.position)
+    this.to.copy(destination)
+    if(foe){
+      const offset=Math.min(foe.radius+1.1,distance(this.from,this.to))
+      this.to.x-=Math.sin(yaw)*offset
+      this.to.z-=Math.cos(yaw)*offset
+    }
+    this.to.y=g.world.land.floor(this.to.x,this.to.z)
+    this.anchor.copy(destination)
+    this.anchor.y+=foe?foe.top*.72:complete?2.86:1.22
+    const duration=complete?1.21:.46+distance(m.position,this.to)*.025
+    this.pull={time:0,duration,strength,combat:!complete,complete}
+    m.roll=0;m.velocity.setScalar(0);m.impulse.setScalar(0);m.facing=yaw
+    g.fight.immune=Math.max(g.fight.immune,duration+.18)
+    g.effects.burst('grapple',this.anchor,yaw,1.2,0xffe692)
+    g.audio.play('dash',0,.9,1.28)
+  }
+  roll(yaw:number,strength:number,seconds=.87){
+    this.stopMotion()
+    this.spin=seconds
+    this.spinYaw=yaw
+    this.spinStrength=strength
+    this.g.motor.roll=0
+    this.g.effects.burst('dust',this.g.motor.position,yaw,1.27)
+    this.g.audio.play('dash',0,.9,.72)
+  }
+  move(dt:number,x:number,z:number){
+    const g=this.g,m=g.motor,f=g.fight
+    const tether=this.pull
+    if(tether){
+      tether.time+=dt
+      const u=clamp((tether.time-.144)/(tether.duration-.144))
+      const t=smooth(0,1,u)
+      const goal=this.stepGoal.lerpVectors(this.from,this.to,t)
+      goal.y+=(tether.combat?1.44:3.52)*4*t*(1-t)
+      const step=goal.sub(m.position)
+      // Sweep every centimetre against the same capsule as a normal jump.
+      // Cap lateral catch-up so a column doesn't cause a teleport on release.
+      step.clampLength(0,.52)
+      m.grounded=m.physics.move(m.position,step,false).onGround
+      m.velocity.copy(step).multiplyScalar(1/dt)
+      if(t>=1){
+        m.velocity.setScalar(0)
+        const arrived=m.position.distanceTo(this.to)<1.52
+        this.stopMotion()
+        g.effects.burst('slam',m.position,m.facing,1.31,0xfda591)
+        g.audio.play('heavy')
+        if(tether.combat){
+          for(const e of f.foes)if(e.alive&&distance(e.position,m.position)<3.85+e.radius)
+            this.party.strike(m.position,e,43*tether.strength,59)
+        }
+        tether.complete?.(arrived)
+      }
+      return true
+    }
+    if(this.spin>0){
+      const hold=Math.hypot(x,z)
+      if(hold>.1)this.spinYaw=turn(this.spinYaw,Math.atan2(x,z),decay(6.5,dt))
+      this.spinClock+=dt
+      this.spin-=dt
+      const sprint=9.8+hold*3.6
+      m.update(dt,{x:Math.sin(this.spinYaw),z:Math.cos(this.spinYaw),speed:sprint,
+        jump:false,jumpHeld:false,dodge:false,face:this.spinYaw})
+      if(~~(this.spinClock*10)!==~~((this.spinClock-dt)*10))g.effects.burst('dust',m.position,m.facing,.45)
+      if(this.spinStrength>0)for(const e of f.foes){
+        if(e.alive&&!this.knocked.has(e)&&distance(e.position,m.position)<1.51+e.radius){
+          this.party.strike(m.position,e,41*this.spinStrength,63)
+          this.knocked.add(e)
+        }
+      }
+      if(this.spin<=0)this.stopMotion()
+      return true
+    }
+    return false
   }
   mine(strength:number){
     const g=this.g
@@ -55,6 +166,10 @@ export class Powers {
     }
   }
   animate(_dt:number,playing:boolean){
+    if(this.silk){
+      if(playing&&this.pull)this.silk.draw(this.g.motor.position,this.anchor,this.pull.time,this.g.motor.facing)
+      else this.silk.root.visible=false
+    }
     if(playing&&this.trap?.root.visible)this.trap.update(this.g.elapsed)
   }
 }

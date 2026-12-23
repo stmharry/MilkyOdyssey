@@ -21,6 +21,8 @@ export interface Story {
   event?:(action:MotionEvent|Blow)=>void
   animate?:(t:number,dt:number)=>void
   useSkill?:(role:Role,partner:boolean)=>boolean
+  refresh?:()=>void
+  record?:()=>string
   finish?:()=>void
 }
 export interface Chapter{
@@ -97,7 +99,7 @@ export class Expedition extends Locality {
     return point
   }
   spot(id:string,label:string,use:()=>void,prop?:Prop,enabled?:()=>boolean,height=1.26,radius=2.59){
-    const [x,z]=this.region.points[id]
+    const [x,z]=this.region.points[id.split(':',1)[0]]
     const model=prop??this.region.landmark('relic',this.id*125+this.points.length)
     const p=this.point(id,label,model.root,x,z,use,height,radius)
     if(enabled)p.enabled=enabled
@@ -142,6 +144,7 @@ export class Expedition extends Locality {
     for(const {role,poi} of this.actors){
       poi.root.visible=!this.joined(role)||!this.g.party.has(role)||this.g.director.focus===poi.root
     }
+    this.story.refresh?.()
     const task=this.story.objective()
     const battle=!this.g.fight.boss&&!this.complete&&!this.defeated&&!task
     this.pulse.visible=battle
@@ -161,6 +164,7 @@ export class Expedition extends Locality {
     return `<div id="questNotes">
       <div class="record"><h3>第 ${this.id+1} 章　${this.ch.title}</h3><p>${this.complete?'已完成　·　':''}${this.objective.label}</p></div>
       <div class="record"><h3>失散的家人</h3><p>${roles.map(k=>(this.joined(k)?'● ':'○ ')+names[k]).join('　')}</p></div>
+      ${this.story.record?.()??''}
       ${this.region.secrets.map(([,,name],i)=>{
         const open=this.state.found.includes('memory'+this.id+'/'+i)
         return `<div class="record"><h3>${open?name:'未拆的木匣'}</h3><p>${open?this.ch.memories[i]:name}</p></div>`

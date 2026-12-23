@@ -11,8 +11,31 @@ export async function route(region,visit,options={}){
     skills:[2,1,0],talents:[1,0,0],gear:['ladle','','scarf'],inventory:['ladle','scarf'],houses:[1,0,0],...options.save}
   await withGame(async(page,shot,ctx)=>{
     const ready=await page.evaluate(async region=>{
-      const g=game
+      const g=game,f=g.fight
       g.command('begin')
+      window.fightFrames=(frames,peace=false)=>{
+        let phase=1,perfect=0,hits=0
+        for(let i=0;i<frames;i++){
+          const o=f.boss||f.target(13)
+          if(!o?.alive||g.ui.mode!=='playing')break
+          const x=o.position.x-g.motor.position.x,z=o.position.z-g.motor.position.z,d=Math.hypot(x,z)
+          const a=Math.atan2(x,z)-g.camera.yaw
+          g.input.x=d>o.radius+1.18?Math.sin(a):0
+          g.input.z=d>o.radius+1.18?Math.cos(a):0
+          if(!peace){
+            if(d<o.radius+2.46&&i%15===0)g.input.tap('attack')
+            if(d<4.2&&f.skillTime<=0&&i%22===0)g.input.tap('skill')
+            if(d<4.2&&g.party.cooldown<=0&&i%17===0)g.input.tap('partner')
+            if(d<5&&g.party.fusion.ready)g.input.tap('fusion')
+            if(o.state==='wind'&&o.delay<.175&&o.delay>.105&&!g.motor.dodgeCooldown){g.input.tap('dodge');perfect++}
+          }
+          frameLogic(1)
+          phase=Math.max(phase,o.phase)
+          hits=Math.max(hits,f.hits)
+        }
+        g.input.x=g.input.z=0
+        return {phase,perfect,hits,hp:f.health,state:g.ui.mode,boss:f.boss?.health}
+      }
       window.where=()=>({id:g.here,task:g.village.objective.label,state:g.ui.mode,party:g.saveData.party,location:g.motor.position.toArray()})
       window.finish=()=>{for(let i=0;g.ui.mode==='scene'&&i<30;i++)g.director.next()}
       window.place=(id,dx=0,dz=1.31,yaw=0)=>{
@@ -50,34 +73,12 @@ export async function route(region,visit,options={}){
 export async function guardian(page,shot,region){
   const battle=await page.evaluate(()=>{
     const g=game,f=g.fight
-    window.fightFrames=(frames,peace=false)=>{
-      let phase=1,perfect=0,hits=0
-      for(let i=0;i<frames;i++){
-        const o=f.boss||f.target(13)
-        if(!o?.alive||g.ui.mode!=='playing')break
-        const x=o.position.x-g.motor.position.x,z=o.position.z-g.motor.position.z,d=Math.hypot(x,z)
-        const a=Math.atan2(x,z)-g.camera.yaw
-        g.input.x=d>o.radius+1.18?Math.sin(a):0
-        g.input.z=d>o.radius+1.18?Math.cos(a):0
-        if(!peace){
-          if(d<o.radius+2.46&&i%15===0)g.input.tap('attack')
-          if(d<4.2&&f.skillTime<=0&&i%22===0)g.input.tap('skill')
-          if(d<4.2&&g.party.cooldown<=0&&i%17===0)g.input.tap('partner')
-          if(d<5&&g.party.fusion.ready)g.input.tap('fusion')
-          if(o.state==='wind'&&o.delay<.175&&o.delay>.105&&!g.motor.dodgeCooldown){g.input.tap('dodge');perfect++}
-        }
-        frameLogic(1)
-        phase=Math.max(phase,o.phase)
-        hits=Math.max(hits,f.hits)
-      }
-      g.input.x=g.input.z=0
-      return {phase,perfect,hits,hp:f.health,state:g.ui.mode,boss:f.boss?.health}
-    }
     place('seal')
     const result=fightFrames(2400)
     confirm(f.canBegin(),'arena '+JSON.stringify(result))
     use('seal')
     confirm(f.boss,'summon')
+    confirm(f.foes.every(e=>e.alive||!e.root.visible),'guards visible during challenge')
     return {name:f.boss.name,guards:result}
   })
   console.log('Guardians',battle)

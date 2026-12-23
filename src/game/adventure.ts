@@ -368,11 +368,16 @@ export class Adventure {
       pose.mouth=this.director.current?.actor==='frog'?this.director.mouth:0
       if(this.village.egg&&this.director.focus===this.village.egg.root)pose.glance=this.director.current?.shot==='summit'?-.82:1
     }else{
+      const arc=this.party.powers.arc
+      this.camera.yaw+=arc
       this.camera.follow(dt,m,this.physics,this.fight.lock?.position,this.saveData.settings.reduced,!!this.fight.lock?.boss)
+      this.camera.yaw-=arc
       this.ui.arrive(smooth(.1,.75,this.camera.opening))
       this.hero.root.rotation.y=m.facing
       Object.assign(pose,this.fight.pose)
       if(m.gliding)pose.stance='glide'
+      if(this.party.powers.swinging){pose.punch=.96;pose.air=1;pose.speed=0;pose.stance='proud'}
+      if(this.party.powers.rolling){pose.roll=this.party.powers.rotation;pose.speed=0}
     }
     this.hero.root.visible=!this.director.stage&&(this.ui.mode!=='scene'||this.director.current?.actor==='frog'||this.director.focus===undefined||m.position.distanceTo(this.director.focus.position)>1.55)
     this.shadow.visible=this.hero.root.visible

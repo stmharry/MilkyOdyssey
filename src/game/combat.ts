@@ -143,6 +143,8 @@ export class Combat {
     }
     if(again&&!(g.world.land.id===0&&g.book.has('chapter0')))return
     this.trial=again?new Trial():undefined
+    // A quick challenge can start before the final guard has faded out.
+    for(const guard of this.foes)if(!guard.alive)guard.root.visible=false
     const at=this.arena.center
     const boss=this.boss=this.spawn('boss','boss'+g.world.land.id,at)
     if(this.trial)boss.health=boss.max=Math.round(boss.max*1.35)
@@ -440,7 +442,7 @@ export class Combat {
     if(this.lock&&(!this.lock.alive||distance(this.lock.position,m.position)>19.8))this.lock=undefined
     if(h.pressed('lock'))this.toggle()
     this.finisher=this.foes.find(f=>f.state==='exposed'&&distance(m.position,f.position)<4.56)
-    const fused=g.party.fusion.active
+    const fused=g.party.fusion.active||g.party.powers.moving
     if(fused){
       this.active=undefined;this.charge=this.queued=this.flinch=this.skillBuffer=0
       this.heavy=this.wind=this.wasHeld=false
@@ -454,7 +456,7 @@ export class Combat {
     const before=m.roll
     const rapid=active(g.saveData,2,1)||g.party.has('rabbit')
     const speed=this.active?2.58:this.charge>.36?3.24:6.32*(rapid?1.12:1)
-    m.update(playerTime,{
+    if(!g.party.powers.move(real,dx,dz))m.update(playerTime,{
       x:dx,z:dz,jump:h.pressed('jump')&&!this.active,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
       canGlide:g.party.has('rooster'),doubleJump:g.party.has('rabbit'),speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })

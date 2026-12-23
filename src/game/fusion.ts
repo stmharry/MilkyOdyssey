@@ -78,6 +78,12 @@ export class Fusion {
     const {g}=this.party,f=g.fight,m=g.motor
     const move=this.move
     this.struck=true
+    if(move===moves.amber)g.effects.burst('grapple',this.aim,this.yaw,2.11,0xff997f)
+    if(move===moves.dunes)g.effects.burst('dust',this.aim,this.yaw,2.73,0xfbb976)
+    if(move===moves.merchant){
+      g.effects.burst('coin',this.aim,this.yaw,1.75,0xffe797)
+      f.skillTime*=.32;this.party.cooldown*=.32
+    }
     if(move===moves.morning)g.effects.burst('petals',this.aim,this.yaw,2.4,0xffe38f)
     if(move===moves.compost)g.effects.burst('dust',this.aim,this.yaw,2.22,0xcefa7f)
     if(move===moves.dawn)f.shield=Math.max(f.shield,3.93)
@@ -102,6 +108,7 @@ export class Fusion {
   }
   step(dt:number){
     const {g}=this.party
+    if(this.party.powers.moving)return
     if(g.input.pressed('fusion'))this.buffer()
     if(this.requested>0){this.requested-=dt;this.begin()}
     if(!this.active)return

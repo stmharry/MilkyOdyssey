@@ -206,7 +206,7 @@ export class Party {
     // Little borrows the travelling partner's action but spends its own cooldown.
     if(mimic)role=partner?this.leadId:this.buddyId??'frog'
     const g=this.g,f=g.fight,m=g.motor,p=m.position
-    const foe=f.target(role==='dog'?13:7.69)
+    const foe=f.target(role==='powder'?16:role==='dog'?13:7.69)
     const target=foe?.position??p
     const strength=(1+(bondLevel(this.state,voice)-1)*.095)*(mimic?.91:1)
     const yaw=foe?heading(p,target):m.facing
@@ -251,6 +251,20 @@ export class Party {
         g.effects.burst('uppercut',p,yaw,1.54,0xffffba)
         if(!partner&&!m.grounded)m.velocity.y=Math.max(m.velocity.y,6.5)
         break
+      case 'powder':{
+        const mark=foe?target:this.aim.set(p.x+Math.sin(yaw)*6.62,p.y,p.z+Math.cos(yaw)*6.62)
+        this.powers.hook(mark,strength,foe)
+        break
+      }
+      case 'mouse':
+        area(target,4.81,partner?19:24,88)
+        g.effects.burst('coin',target,yaw,1.42,0xffdb61)
+        g.audio.play('coin',0,.96,.83)
+        break
+      case 'bean':
+        this.powers.roll(yaw,strength)
+        f.immune=Math.max(f.immune,.93)
+        break
       case 'trickster':
         this.powers.mine(strength)
         break
@@ -266,6 +280,7 @@ export class Party {
     this.powers.step(dt)
     if(!this.buddyId)return
     this.fusion.step(dt)
+    if(this.powers.moving)return
     if(g.input.pressed('partner'))this.supportPending=.26
     if(this.supportPending&&this.cooldown<=0&&!this.fusion.active){
       this.supportPending=0
@@ -311,6 +326,12 @@ export class Party {
     const flying=m.gliding&&this.buddyId==='rooster'
     if(this.fusion.active){
       this.fusion.guide(position)
+    }else if(this.powers.swinging){
+      this.follow.copy(p)
+      this.follow.x+=Math.cos(m.facing)*1.39
+      this.follow.z-=Math.sin(m.facing)*1.39
+      this.follow.y+=.61
+      position.lerp(this.follow,d>4?1:decay(17,dt))
     }else if(flying){
       this.follow.copy(p);this.follow.y+=1.84
       position.lerp(this.follow,d>5?1:decay(17,dt))
@@ -323,7 +344,7 @@ export class Party {
       position.y=land.floor(position.x,position.z)+Math.max(0,m.position.y-land.floor(p.x,p.z))*.53
     }
     this.speed=mix(this.speed,snap?0:distance(this.last,position)/Math.max(.001,dt),decay(11,dt))
-    const yaw=this.fusion.active||flying?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
+    const yaw=this.fusion.active||flying||this.powers.swinging?m.facing:d>.4?heading(this.last,this.follow):g.fight.lock?heading(position,g.fight.lock.position):m.speed>1?m.facing:heading(position,p)
     c.root.rotation.y=turn(c.root.rotation.y,yaw,snap?1:decay(9.4,dt))
     this.shadow.position.set(position.x,Math.max(land.floor(position.x,position.z),land.water)+.032,position.z)
     this.shadow.scale.setScalar(.74)

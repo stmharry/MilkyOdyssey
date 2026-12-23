@@ -41,6 +41,14 @@ try{
       houses:[2,3,1],skills:[1,2,3],talents:[0,2,1],trials:2,fastest:12565,reserve:150050,lastIncome:Date.now()-330000})
     record.flags.push('rematch')
   }
+  const stream=from.streamed?.length>0
+  if(stream){
+    // Preserve a journey already in a lazily loaded province. Keep the
+    // original order of party roles used by the schema migrator.
+    Object.assign(record,{schema:5,region:1,visits:[0,1],at:{x:10,z:9.6,yaw:.72},party:['frog','egg','dog','rooster']})
+    record.bonds.rooster=7
+    record.flags.push('r1/heard','r1/hollow','r1/brook','r1/crown','r1/forhim','r1/join-rooster')
+  }
   await page.addInitScript(({key,record})=>{
     if(!sessionStorage.getItem('seeded')){
       localStorage.setItem(key,JSON.stringify(record))
@@ -95,6 +103,14 @@ try{
     }
     throw new Error('Missing offline files or activation for '+name)
   },next)
+  if(stream){
+    const content=await page.evaluate(async id=>(await (await caches.open('milky-odyssey@'+id)).keys()).map(it=>it.url),next.id)
+    for(const file of next.streamed){
+      const visited=file.includes('/region-1-')
+      assert.equal(content.includes(new URL(file,'http://localhost:4182/MilkyOdyssey/').href),visited,file)
+    }
+    console.log('Retained visited province without loading undiscovered provinces')
+  }
   console.log('Worker caches',await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>[
     key,(await (await caches.open(key)).keys()).length]))))
   // A second tab may still be loading the previous HTML, even if the

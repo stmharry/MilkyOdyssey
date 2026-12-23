@@ -20,6 +20,8 @@ export interface Line {
   actor?:Role
   shot?:'far'|'speaker'|'hero'|'summit'|'prop'|'boss'
   choices?:Choice[]
+  // World-space establishing shot, eye, target and vertical field of view.
+  view?:[number,number,number,number,number,number,number]
 }
 export const line=(actor:Role,say:string,shot?:Line['shot']):Line=>({actor,say,who:names[actor],shot})
 export const prose=(who:string,say:string,shot?:Line['shot']):Line=>({who,say,shot})
@@ -137,6 +139,20 @@ export class Director{
   frame(dt:number) {
     const g=this.game,c=g.display.camera,hero=g.motor.position,l=this.current,focus=this.focus
     if(!l||!focus)return
+    if(l.view){
+      const [x,y,z,a,b,d,fov]=l.view
+      const shift=g.saveData.settings.reduced?0:.66*(1-Math.exp(-this.age*.47))
+      c.position.set(x-shift,y+shift*.34,z-shift*.77)
+      this.center.set(a,b,d)
+      c.lookAt(this.center)
+      c.fov=c.aspect<1.09?Math.min(76,fov+13):fov
+      this.distance=c.position.distanceTo(this.center)
+      this.aperture=.14
+      if(this.first)g.display.renderer.shadowMap.needsUpdate=true
+      c.updateProjectionMatrix();c.updateMatrixWorld()
+      this.first=false
+      return
+    }
     if(this.stage&&l.shot!=='summit'){
       if(this.first)g.display.renderer.shadowMap.needsUpdate=true
       const shot=this.stage.frame(c,l,dt,this.age,g.saveData.settings.reduced)

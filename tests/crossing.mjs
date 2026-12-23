@@ -30,7 +30,7 @@ try{
   page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)})
   page.on('response',r=>{
     if(!closed&&r.status()>=400)errors.push(r.url()+' '+r.status())
-    if(r.url().includes('/region-'))responses.push(r.url())
+    if(/\/region-\d+-/.test(r.url()))responses.push(r.url())
   })
   await page.addInitScript(({key,legacy})=>{
     if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(legacy))
@@ -69,7 +69,7 @@ try{
   await page.goto(root,{waitUntil:'domcontentloaded'})
   await launch()
   assert.equal(responses.length,0)
-  assert.ok((await cached()).every(p=>!p.includes('/region-')))
+  assert.ok((await cached()).every(p=>!/\/region-\d+-/.test(p)))
   console.log('Opening transfer contains zero streamed regions',manifest.id)
   await roads()
   if(!process.env.WEBKIT_BIN&&!process.env.FAST){
