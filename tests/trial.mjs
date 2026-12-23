@@ -49,12 +49,15 @@ await withGame(async(page,shot)=>{
     })
     g.input.x=g.input.z=0
     return {phase,result:trial.result,time:trial.ms,hurt:trial.hurt,coins:g.saveData.coins,record:g.saveData.fastest,
-      flags:g.saveData.flags,removed:!f.foes.includes(foe)&&!f.boss,credit:g.saveData.found.filter(k=>k==='boss0').length}
+      crates:g.saveData.found.filter(id=>id.startsWith('crate')),flags:g.saveData.flags,removed:!f.foes.includes(foe)&&!f.boss,credit:g.saveData.found.filter(k=>k==='boss0').length}
   })
   console.log('Bell replay',result)
   assert.equal(result.phase,2)
   assert.equal(result.record,result.time)
-  assert.equal(result.coins,result.hurt?260:290)
+  // A lunge near the southern edge can also break the single box by
+  // the bell. Count its one-time pickup separately from the trial purse.
+  if(result.crates.length)assert.deepEqual(result.crates,['crate0/4'])
+  assert.equal(result.coins-9*result.crates.length,result.hurt?260:290)
   assert.equal(result.credit,1)
   assert.ok(result.flags.includes('rematch')&&result.removed)
   const second=await page.evaluate(()=>{

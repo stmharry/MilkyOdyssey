@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Warning } from '../art/battle.ts'
 import type { Enemy } from './enemy.ts'
-import { attacks, inside, type Strike, type Zone } from './attacks.ts'
+import { attacks, evadeWindow, inside, type Strike, type Zone } from './attacks.ts'
 import type { XZ } from '../engine/math.ts'
 
 export const counsels=[
@@ -45,6 +45,9 @@ export class Refrain{
   private prior?:Zone
   private left=0
   private duration=0
+  get zone(){return this.work}
+  get remaining(){return this.left}
+  get span(){return this.duration}
   get pending(){return !!this.work}
   constructor(private boss:Enemy){boss.root.add(this.sign.mesh)}
   start(at:T.Vector3){
@@ -53,15 +56,15 @@ export class Refrain{
     this.prior=b.zone
     this.duration=this.left=this.work.strike.wind*(b.phase===1?1:.89)
     this.sign.draw(this.work,g.world.land)
-    f.signal(this.work.strike.name+(this.work.strike.air?'　可躍起':''),this.left)
+    f.soundAt('windEcho',b.position,.97,b.phase===2?1.04:.97)
   }
   clear(){
     this.work=undefined
     this.sign.mesh.visible=false
   }
-  dodge(){
+  dodge(p:XZ=this.boss.fight.game.motor.position,altitude=this.boss.fight.altitude){
     const f=this.boss.fight
-    if(!this.work||this.left>=.218||!inside(this.work,f.game.motor.position,f.altitude))return false
+    if(!this.work||this.left>=evadeWindow||!inside(this.work,p,altitude))return false
     this.clear()
     f.perfect()
     return true

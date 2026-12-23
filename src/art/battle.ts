@@ -71,9 +71,14 @@ export class Warning {
           float fill=.29+.09*swept+.16*imminent+.38*stripe;
           // Small outlined chevrons lift together on jumpable waves.
           if(crests>0.){
-            float x=abs(fract(local.x*crests)-.5)/(crests*px.x);
-            float y=(local.y-.62-.08*imminent)/px.y;
-            float mark=max(abs(y+.65*x)-1.,x-8.);
+            // Place vertices in strike space. Dividing each coordinate
+            // by a changing derivative first bends the arrow at a grazing
+            // angle, especially on the far side of a large ring.
+            float x=abs(fract(local.x*crests)-.5);
+            float y=local.y-.68-.065*imminent+.26*x;
+            float dy=clamp(fwidth(y),.003,.085);
+            float side=(x-.174)/max(.001,crests*px.x);
+            float mark=max((abs(y)-.012)/dy-.6,side);
             float shadow=1.-smoothstep(.7,2.,mark);
             float tip=1.-smoothstep(-.5,.6,mark);
             warm=mix(warm,mix(ink,gold,tip),shadow);

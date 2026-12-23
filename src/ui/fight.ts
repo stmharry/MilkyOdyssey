@@ -1,15 +1,18 @@
 import * as T from 'three'
 import { chargeFull, chargeReady } from '../game/attacks.ts'
 import type { Combat } from '../game/combat.ts'
-import { clamp, distance } from '../engine/math.ts'
+import { clamp, distance, heading } from '../engine/math.ts'
 import { el, round, action } from './shell.ts'
-import { icon } from './icons.ts'
 import './fight.css'
 
 export class FightHUD {
   private stack:HTMLElement
   private signal:HTMLElement
   private boss:HTMLElement
+  private call:HTMLElement
+  private direction:HTMLElement
+  private roll:HTMLElement
+  private key:HTMLElement
   private vitals:HTMLElement
   private hint:HTMLElement
   private tags:HTMLElement[]=[]
@@ -29,9 +32,16 @@ export class FightHUD {
       <div id="fight">
         <div id="boss" hidden><strong></strong><div class="gauge"><i></i></div><div class="gauge guard"><i></i></div></div>
         <div id="signal" hidden></div>
+        <div id="call" hidden></div>
+        <div id="offscreen" hidden aria-hidden="true">
+          <svg viewBox="0 0 42 22"><path d="M2 17 21 2l19 15-19-6Z"/></svg>
+        </div>
+        <div id="rollKey" hidden></div>
         <div id="vitals" hidden><div class="gauge"><i></i></div><span></span></div>
         <div id="combo" hidden></div>
-        <div id="focus" hidden>${icon('lock')}</div>
+        <div id="focus" hidden><svg viewBox="0 0 24 24" stroke="currentColor" fill="none">
+          <path d="M8 4H5L3 6v3m0 6v3l2 2h3m8 0h3l2-2v-3m0-6V6l-2-2h-3"/>
+        </svg></div>
         <div id="windup" hidden aria-hidden="true">
           <svg viewBox="0 0 34 78" fill="none" stroke-linecap="round">
             <path d="M4 72 Q34 42 4 12" stroke="#192a30" stroke-width="6"/>
@@ -47,6 +57,8 @@ export class FightHUD {
     `)
     this.stack=el('fight');this.signal=el('signal');this.boss=el('boss')
     this.vitals=el('vitals');this.focus=el('focus');this.hint=el('battleHint');this.count=el('combo')
+    this.call=el('call');this.direction=el('offscreen');this.key=el('rollKey')
+    this.roll=el('actions').querySelector('[data-action=dodge]')!
     this.gauge=el('windup')
     this.stroke=this.gauge.querySelector('.progress')!
     this.move=el('actions').querySelector('[data-action="skill"]')!
@@ -80,6 +92,45 @@ export class FightHUD {
     this.signal.hidden=!s
     if(s&&!el('toast').classList.contains('pickup'))el('toast').hidden=true
   }
+  private forecast() {
+    const f=this.f,g=f.game,i=f.incoming
+    const echo=f.boss?.refrain?.zone
+    const cast=echo??f.boss?.wind
+    this.call.hidden=!cast||f.timeLock>0||f.slowTime>0
+    this.stack.classList.toggle('duel',!!f.boss?.alive)
+    if(!this.call.hidden)this.signal.hidden=true
+    if(cast&&!this.call.hidden){
+      const inside=i.zone===cast
+      const hint=inside&&g.saveData.settings.guides?
+        (cast.strike.air?'　躍起或閃避':echo?'　離開紫光':'　離開紅光'):''
+      const text=cast.strike.name+hint
+      if(this.call.textContent!==text)this.call.textContent=text
+      this.call.classList.toggle('echo',!!echo)
+      this.call.classList.toggle('threat',inside)
+    }
+    const armed=!!i.zone
+    const control=g.input.touch?this.roll:this.key
+    this.key.hidden=!armed||control!==this.key
+    this.roll.classList.toggle('warning',armed&&control===this.roll)
+    this.roll.classList.toggle('evade',i.ready&&control===this.roll)
+    this.direction.hidden=true
+    if(!armed||!i.source)return
+    if(control===this.key){
+      const label=g.input.gamepad?'B':'Shift'
+      if(this.key.textContent!==label)this.key.textContent=label
+      this.key.classList.toggle('evade',i.ready)
+    }
+    control.style.setProperty('--wind',clamp(1-i.remaining/i.span)+'turn')
+    const source=i.source.position
+    this.shape.copy(source);this.shape.y+=i.source.top*.5
+    this.shape.project(g.display.camera)
+    if(this.shape.z>1||Math.abs(this.shape.x)>.991||Math.abs(this.shape.y)>.96){
+      const angle=heading(g.motor.position,source)-g.camera.yaw
+      this.direction.style.transform='translate(-50%,-50%) rotate('+(Math.PI-angle)+'rad) translateY(-25vmin)'
+      this.direction.classList.toggle('evade',i.ready)
+      this.direction.hidden=false
+    }
+  }
   update(dt:number) {
     const f=this.f
     const p=f.game.motor.position
@@ -87,6 +138,7 @@ export class FightHUD {
     this.timer-=dt
     this.time+=dt
     if(this.timer<=0)this.signal.hidden=true
+    this.forecast()
     this.boss.hidden=!boss?.alive
     if(boss?.alive){
       this.boss.firstElementChild!.textContent=f.trial?
@@ -106,7 +158,7 @@ export class FightHUD {
     this.count.hidden=f.hits<2||f.comboTimer<=0
     if(!this.count.hidden)this.count.innerHTML=`<strong>${f.hits}</strong> 連擊`
     if(f.lock?.alive){
-      this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*.54)
+      this.focus.hidden=!this.project(this.focus,f.lock.position,f.lock.top*(f.lock.boss?.421:.56))
     }else this.focus.hidden=true
     const key=el('hud').querySelector<HTMLElement>('[data-do=lock]')!
     key.classList.toggle('tracking',!!f.lock)

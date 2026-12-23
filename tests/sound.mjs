@@ -54,9 +54,25 @@ try{
       const surfaces=['grass','earth','stone','wood','water','sand','snow']
       const steps=mood==='footsteps'
       const bells=mood==='bells'
-      const part=steps||bells?{eighth:.277}:score(region,mood)
+      const warnings=mood==='warnings'
+      // Five isolated signals, then a sweep, impact, echo and clean dodge
+      // at their real offsets using the same compressor as gameplay.
+      const sequence=[
+        [0,'windArc',-.64,.97],[.7,'windLine',.65,.88],[1.4,'windWell',0,.97],
+        [2.1,'windEcho',-.2,.97],[2.8,'evade',0,.93],
+        [3.63,'windArc',.35,.97],[4.276,'evade',0,.93],[4.49,'heavy',.35,1],
+        [4.49,'windEcho',.35,.97],[5.48,'evade',0,.93],[5.56,'perfect',0,1],
+      ]
+      const part=steps||bells||warnings?{eighth:.277}:score(region,mood)
       let step=0,cue=.025
       function schedule(through){
+        if(warnings){
+          while(step<sequence.length&&sequence[step][0]+.025<through){
+            const [t,name,pan,gain]=sequence[step++]
+            effect(name,patch(synth,'effects',t+.025,pan,gain))
+          }
+          return
+        }
         if(bells){
           while(step<song.length&&cue<through){
             const [key,span]=song[step++]
@@ -113,6 +129,12 @@ try{
         for(let i=0;i<view.length;i+=8192)bin+=String.fromCharCode(...view.subarray(i,i+8192))
         wav=btoa(bin)
       }
+      if(warnings)for(const [t,name,pan] of sequence.slice(0,5)){
+        let left=0,right=0
+        for(let k=Math.floor(hz*t);k<hz*(t+.43);k++){left+=l[k]**2;right+=r[k]**2}
+        if(Math.sqrt((left+right)/(.86*hz))<.001)throw Error('Silent '+name)
+        if(Math.abs(pan)>.6&&(right-left)*pan<=0)throw Error('Reversed pan '+name)
+      }
       if(steps)for(let i=0;i<surfaces.length;i++){
         const k=Math.round(.277*i*5*hz),end=k+Math.round(.277*4*hz)
         let power=0
@@ -144,11 +166,11 @@ try{
     [0,'title'],[2,'story'],[3,'battle'],[6,'boss'],[6,'fury'],[6,'ending'],[0,'home'],[0,'night'],
     [6,'fury',true],[0,'title',false,true],
   ]
-  const reel=process.env.BELLS_ONLY?[[0,'bells']]:process.env.STEPS_ONLY?[[0,'footsteps']]:[...clips,[0,'footsteps'],[0,'bells']]
+  const reel=process.env.WARNINGS_ONLY?[[0,'warnings']]:process.env.BELLS_ONLY?[[0,'bells']]:process.env.STEPS_ONLY?[[0,'footsteps']]:[...clips,[0,'footsteps'],[0,'bells'],[0,'warnings']]
   for(const [region,mood,effects=false,mute=false] of reel){
     const include=!!folder&&!mute&&!effects&&mood!=='story'&&mood!=='battle'
     const name=region+'-'+mood+(effects?'-hits':mute?'-mute':'')
-    const duration=mood==='bells'?13.4:mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
+    const duration=mood==='warnings'?6.76:mood==='bells'?13.4:mood==='footsteps'?10.15:include?Number(process.env.LENGTH||12):mute?1.5:5.4
     const {wav:audio,...stats}=await page.evaluate(o=>perform(o),{region,mood,duration,effects,mute,include})
     const {peak,rms,side,clipped,hz}=stats
     console.log(name,'peak',peak.toFixed(4),'rms',rms.toFixed(4),'side',side.toFixed(4),'clipped',clipped)

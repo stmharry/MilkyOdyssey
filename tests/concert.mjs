@@ -46,6 +46,9 @@ await withGame(async(page,shot,ctx)=>{
   await page.evaluate(()=>{
     v.tick(24)
     const g=game,play=g.audio.ring.bind(g.audio)
+    const tone=g.audio.play.bind(g.audio)
+    window.calls=[]
+    g.audio.play=(id,...args)=>{if(id.startsWith('wind')||id==='evade')calls.push(id);tone(id,...args)}
     window.heard=[]
     window.loot=0
     const find=g.book.find.bind(g.book)
@@ -76,6 +79,7 @@ await withGame(async(page,shot,ctx)=>{
         v.check(g.village.active?.id===where,'Seal not selected')
         v.use(where,0)
         v.check(!g.fight.boss&&!g.fight.trial,'Unexpected trial')
+        calls.length=0
         v.tick(3)
         v.use(where,null)
         v.check(g.director.current?.choices?.length===2,'Confirm')
@@ -90,6 +94,8 @@ await withGame(async(page,shot,ctx)=>{
         let steps=0
         while(steps++<400&&!(boss.state==='wind'&&boss.delay<.49))v.tick(1)
         v.check(steps<401,'No first tell')
+        v.check(calls.some(id=>/^wind(Arc|Well|Line)$/.test(id)),'Missing first attack cue')
+        calls.length=0
         loot=0
         return {coins:s.coins,flags:s.flags,found:s.found.filter(k=>k.startsWith('boss')),hp:boss.max}
       })
@@ -101,6 +107,9 @@ await withGame(async(page,shot,ctx)=>{
         v.tick(55)
         v.check(r.pending&&r.sign.mesh.visible,'No second tell')
         v.check(!b.warning.mesh.visible,'Tells overlap')
+        v.check(calls.filter(id=>id==='windEcho').length===1,'Missing second attack cue')
+        v.check(r.remaining>0&&r.remaining<r.span,'Wrong response clock')
+        if(game.fight.incoming.zone)v.check(game.fight.incoming.zone===r.zone,'Stale primary cue')
         return r.work.strike.name
       })
       await shot('ring'+i,.27)

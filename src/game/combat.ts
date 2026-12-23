@@ -7,10 +7,11 @@ import { clamp, distance, heading, smooth, turn, type XZ } from '../engine/math.
 import type { Cue } from '../engine/audio.ts'
 import { FightHUD } from '../ui/fight.ts'
 import type { Adventure } from './adventure.ts'
-import { blows, chain, chargeReady, chargeFull, targetScore, type Blow } from './attacks.ts'
+import { blows, bossSpace, chain, chargeReady, chargeFull, targetScore, type Blow } from './attacks.ts'
 import { active, reward } from './economy.ts'
 import { stopName } from './travel.ts'
 import { counsels } from './refrain.ts'
+import { Incoming } from './incoming.ts'
 import { Trial } from './trial.ts'
 import { Enemy } from './enemy.ts'
 import { prose } from './director.ts'
@@ -45,6 +46,7 @@ export class Combat {
     const guard=active(s,1,2)&&this.health<this.maxHP*.5?.75:1
     return 1-shell*guard
   }
+  readonly incoming=new Incoming()
   danger=0
   skillTime=0
   tutorial=14
@@ -129,6 +131,7 @@ export class Combat {
   spawn(kind:EnemyKind,id:string,at:XZ){
     const foe=new Enemy(this,kind,id,at)
     this.foes.push(foe);this.root.add(foe.root)
+    this.game.camera.lookPast(foe.actor.root,foe.top,foe.radius,false,true)
     return foe
   }
   signal(text:string,seconds=1.6){this.hud.message(text,seconds)}
@@ -175,14 +178,16 @@ export class Combat {
       g.party.reset()
       this.lock=boss;this.danger=5
       g.camera.reset(heading(g.motor.position,boss.position)-Math.PI)
-      this.signal(again&&g.here?'紅光落下後　·　再避開紫金光':g.here?'避開紅光　·　趁破勢使出終式':'紅光蓄勢時閃避　·　跳躍可躲避地震',2.6)
+      if(g.saveData.settings.guides)this.signal(again&&g.here?'紅光落下後　·　再避開紫金光':g.here?'避開紅光　·　趁破勢使出終式':'聽見木魚聲時閃避',2.6)
     },2.59)
   }
   clear(removeAll=false) {
     this.trial=undefined
+    this.incoming.clear()
     if(this.boss||removeAll){
       for(const f of [...this.foes]){
         if(!removeAll&&!f.boss)continue
+        this.game.camera.forget(f.actor.root)
         disposeTree(f.root);this.foes.splice(this.foes.indexOf(f),1)
       }
       this.boss=undefined
@@ -231,7 +236,7 @@ export class Combat {
       if(d<r&&d>.001){p.x+=dx*(r/d-1);p.z+=dz*(r/d-1)}
     }
     if(foe.state!=='strike'||foe.attack!=='charge'){
-      push(player.x,player.z,foe.radius+.26)
+      if(!foe.boss)push(player.x,player.z,foe.radius+.26)
       for(const other of this.foes)if(other!==foe&&other.alive)push(other.position.x,other.position.z,(other.radius+foe.radius)*.88)
     }
     if(!foe.boss){
@@ -245,6 +250,14 @@ export class Combat {
     const r=foe.boss?this.arena.radius-foe.radius:8.3
     const d=distance(center,p)
     if(d>r){p.x=center.x+(p.x-center.x)*r/d;p.z=center.z+(p.z-center.z)*r/d}
+    // Hold the guardian over its telegraph. Let a roll pass underneath,
+    // then ease the player out on the far side, swept against the scenery.
+    if(!foe.boss||foe.state==='strike'&&foe.attack==='charge')return
+    const m=this.game.motor,space=distance(player,p)
+    if(space>=bossSpace||m.roll||this.game.party.fusion.active||this.game.party.powers.moving)return
+    const yaw=space<.001?foe.yaw:heading(p,player)
+    const correction=this.x0.set(Math.sin(yaw),0,Math.cos(yaw)).multiplyScalar(Math.min(.34,bossSpace-space))
+    m.physics.move(player,correction,m.grounded)
   }
   perfect(){
     if(this.slowTime>0)return
@@ -294,6 +307,7 @@ export class Combat {
     g.ui.panel('defeat','暫歇一刻',g.place,`<article><p>旅伴扶著你，一起往回走。收集的物品、委託和蛙幣都還在。</p></article>${option('return','回到'+stopName[g.here],'home')}`,'return')
   }
   vanquished(foe:Enemy) {
+    this.game.camera.forget(foe.actor.root)
     const g=this.game,isBoss=foe.boss
     const replay=isBoss&&this.trial
     const amount=replay?replay.finish(g.saveData):isBoss?125:reward(g.saveData,foe.kind==='brute'?21:14)
@@ -496,14 +510,21 @@ export class Combat {
     const jump=this.jumpWindow>0&&!this.active&&!fused
     if(jump||fused)this.jumpWindow=0
     const before=m.roll
+    // The first roll step can already cross a rim. Judge the takeoff
+    // point, so rolling out of the last few centimetres still counts.
+    this.x0.copy(m.position)
     const rapid=active(g.saveData,2,1)||g.party.has('rabbit')
     const speed=this.active?2.58:this.charge>.36?3.24:6.32*(rapid?1.12:1)
     if(!g.party.powers.move(real,dx,dz))m.update(playerTime,{
       x:dx,z:dz,jump,jumpHeld:h.held('jump'),dodge:dodge&&this.active!=='finish',
       canGlide:g.party.has('rooster'),doubleJump:g.party.has('rabbit'),speed,rapid,face:this.active?this.aim:this.lock?heading(m.position,this.lock.position):this.charge>.15?this.aimedYaw:undefined,freeze:fused||this.flinch>0||this.active==='finish',
     })
-    if(!before&&m.roll>0){
-      for(const foe of this.foes)if(foe.testDodge())break
+    if(!before&&m.roll>0&&!m.diving&&!this.timeLock&&!this.slowTime){
+      const p=this.x0,y=p.y-g.world.land.floor(p.x,p.z)
+      const first=this.incoming.source
+      if(!first?.testDodge(p,y)){
+        for(const foe of this.foes)if(foe!==first&&foe.testDodge(p,y))break
+      }
     }
     if(this.boss?.alive&&distance(m.position,this.arena.center)>this.arena.radius+1.4){
       const p=m.position,c=this.arena.center,scale=(this.arena.radius+1.4)/distance(p,c)
@@ -516,6 +537,7 @@ export class Combat {
       if(foe.aggro)this.danger=4.48
       if(this.defeated)return
     }
+    this.incoming.update(this)
     if(this.winAt>0){
       this.winAt-=dt
       if(this.winAt<=0){

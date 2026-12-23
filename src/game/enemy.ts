@@ -5,7 +5,7 @@ import type { EnemyKind } from '../art/contracts.ts'
 import { enemyArt, bossNames } from '../art/enemies.ts'
 import { dropShadow } from '../art/mesh.ts'
 import { clamp, decay, distance, heading, mix, smooth, turn, type XZ } from '../engine/math.ts'
-import { inside, attacks, guardFor, hpFor, nextPattern, type Pattern, type Zone } from './attacks.ts'
+import { inside, evadeWindow, attacks, guardFor, hpFor, nextPattern, type Pattern, type Zone } from './attacks.ts'
 import type { Combat } from './combat.ts'
 
 export type EnemyState='idle'|'chase'|'wind'|'strike'|'recover'|'exposed'|'rage'|'dead'
@@ -32,7 +32,6 @@ export class Enemy {
   zone:Zone={origin:new T.Vector3(),strike:attacks.bite,yaw:0}
   private push=new T.Vector3()
   private hit=false
-  private reacted=false
   private age=0
   private ready=0
   private target=new T.Vector3()
@@ -65,6 +64,8 @@ export class Enemy {
   get yaw(){return this.actor.root.rotation.y}
   set yaw(angle:number){this.actor.root.rotation.y=angle}
   get part(){return this.duration>0?clamp(1-this.delay/this.duration):0}
+  private get diverted(){return this.fight.lure&&distance(this.target,this.fight.lure)<.5}
+  get wind(){return this.state==='wind'&&!this.hit&&!this.diverted?this.zone:undefined}
   get aggro(){return this.state!=='idle'&&this.alive}
   private transition(state:EnemyState,duration=0){
     if(state==='rage'||state==='dead'||state==='idle'||state==='exposed')this.refrain?.clear()
@@ -89,7 +90,7 @@ export class Enemy {
   }
   private windup(attack:Pattern,target:T.Vector3){
     const {game}=this.fight
-    this.hit=this.reacted=false
+    this.hit=false
     this.attack=attack
     const spec=attacks[attack]
     this.yaw=heading(this.position,target)
@@ -98,16 +99,16 @@ export class Enemy {
     this.zone={origin:center.clone(),yaw:this.yaw,strike:spec}
     this.transition('wind',spec.wind*(this.phase===2?.83:1))
     this.warning.draw(this.zone,game.world.land)
-    if(this.boss)this.fight.signal(spec.name+(spec.air?'　躍起或閃避':'　離開紅光'),this.duration)
-    this.fight.soundAt('charge',this.position,this.boss?.85:.46,this.phase===2?1.29:.92)
+    const cue=spec.shape==='cone'?'windArc':spec.shape==='lane'?'windLine':'windWell'
+    this.fight.soundAt(cue,this.position,(this.boss?1:.81)*(cue==='windLine'?.88:.97),this.phase===2?1.07:.96)
   }
   /** A clean roll starts inside the danger zone, just before the blow. */
-  testDodge() {
+  testDodge(p:XZ,height:number) {
     const f=this.fight
-    const p=f.game.motor.position
-    if(this.refrain?.dodge())return true
-    if(this.state==='wind'&&this.delay<.218&&!this.reacted&&inside(this.zone,p,f.altitude)){
-      this.reacted=this.hit=true
+    if(this.refrain?.dodge(p,height))return true
+    if(this.wind&&this.delay<evadeWindow&&inside(this.zone,p,height)){
+      this.hit=true
+      this.warning.mesh.visible=false
       f.perfect()
       return true
     }
@@ -227,7 +228,8 @@ export class Enemy {
         const s=this.zone.strike
         if(this.attack==='charge'){
           this.walk(this.yaw,s.depth/s.active,dt)
-          if(!this.hit&&distance(this.position,g.motor.position)<s.radius+.46&&f.altitude<2.17){
+          if(!this.hit&&distance(this.position,g.motor.position)<s.radius+.46&&f.altitude<2.17&&
+            inside(this.zone,g.motor.position,f.altitude)){
             this.hit=true;this.harm()
           }
         }else if(!this.hit&&this.part>=.093){
@@ -248,7 +250,7 @@ export class Enemy {
     this.updateHeight()
   }
   private harm(){
-    if(this.fight.lure&&distance(this.target,this.fight.lure)<.5)return
+    if(this.diverted)return
     const power=Math.ceil(this.zone.strike.power*(this.phase===2?1.09:1))
     this.fight.hurt(this,power)
   }

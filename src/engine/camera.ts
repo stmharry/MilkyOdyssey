@@ -24,7 +24,7 @@ export class Chase {
   private blend=1
   private lead=0
   private clearance=0
-  private sightlines=new Map<T.Object3D,{height:number,radius:number,host:boolean}>()
+  private sightlines=new Map<T.Object3D,{height:number,radius:number,host:boolean,moving:boolean}>()
   constructor(readonly view:T.PerspectiveCamera){}
   get opening(){return this.blend}
   cover(pos:T.Vector3,t:number) {
@@ -47,15 +47,15 @@ export class Chase {
   reset(yaw=0) {this.yaw=yaw;this.pitch=homePitch;this.initialized=false;this.blend=1;this.lift=this.lead=this.clearance=this.turning=0}
   /** Short props need a line of sight to the waist as well as the focus.
    * Ease over the prop without changing the player's chosen orbit. */
-  lookPast(node:T.Object3D,height:number,radius:number,host=false) {
-    this.sightlines.set(node,{height,radius,host})
+  lookPast(node:T.Object3D,height:number,radius:number,host=false,moving=false) {
+    this.sightlines.set(node,{height,radius,host,moving})
   }
   forget(node:T.Object3D){this.sightlines.delete(node)}
   private foreground(p:T.Vector3,tilt:number,yaw=this.yaw) {
     let offset=0
     const sx=Math.sin(yaw),sz=Math.cos(yaw)
     const limit=this.zoom*Math.cos(tilt)
-    for(const [obj,{height,radius,host}] of this.sightlines){
+    for(const [obj,{height,radius,host,moving}] of this.sightlines){
       if(!obj.visible)continue
       const dx=obj.position.x-p.x,dz=obj.position.z-p.z
       const depth=dx*sx+dz*sz
@@ -67,8 +67,20 @@ export class Chase {
         const lift=Math.atan2(p.y-obj.position.y+2.37-height,Math.max(1.49,-depth))
         offset=Math.max(offset,(clamp(lift,.265,.373)-tilt)*ease)
       }
-      if(depth<.18||depth>limit+radius)continue
+      if(depth<(moving?-.79:.18)||depth>limit+radius)continue
       const side=Math.abs(dx*sz-dz*sx)
+      if(moving){
+        // Let the player orbit behind a large attacker. The line of
+        // sight needs to clear the shoulder facing the player, not the
+        // centre of the model. This never turns the movement axes.
+        if(side>radius+1.28)continue
+        const shoulder=depth-radius*.73
+        const top=obj.position.y+height-p.y-1.12
+        const amount=smooth(-.79,1.38,depth)*(1-smooth(.69*radius,radius+1.28,side))
+        const angle=clamp(Math.atan2(top,Math.max(.52,shoulder)),0,1.315)
+        offset=Math.max(offset,(angle-tilt)*amount)
+        continue
+      }
       if(side>radius+1.07)continue
       const weight=smooth(.18,.85,depth)*(1-smooth(radius*.55,radius+.94,side))
       // A resident's dialogue anchor is at eye level. When the same
@@ -124,7 +136,7 @@ export class Chase {
     this.clearance=this.initialized?mix(this.clearance,shift,decay(shift>this.clearance?13:5,dt)):shift
     // A fast vertical drag can replace the same angle that the camera
     // already added to look over a roof. Never add both offsets in full.
-    this.clearance=Math.min(this.clearance,Math.max(0,1.182-preferred))
+    this.clearance=Math.min(this.clearance,Math.max(0,1.315-preferred))
     const tilt=preferred+this.clearance
     const weight=lock?Math.min(.29,1.8/Math.max(d,1)):0
     this.lead=mix(this.lead,!lock&&hero.grounded&&!reduced?clamp(hero.speed*.067,0,.4):0,decay(5,dt))

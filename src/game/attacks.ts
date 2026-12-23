@@ -1,6 +1,10 @@
 import { clamp, distance, type XZ } from '../engine/math.ts'
 import type { EnemyKind } from '../art/contracts.ts'
 
+export const evadeWindow=.218
+// Leave room for the guardian's muzzle, horns and arms. A close hero
+// remains inside the shortest guardian windup (crush, 2.85 m).
+export const bossSpace=2.76
 export type Pattern = 'bite'|'hook'|'crush'|'charge'|'quake'|'seal'|'bolt'|'circle'|'nova'|'echo'
 export interface Strike {
   name:string
