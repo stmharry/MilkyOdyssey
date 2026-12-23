@@ -1,6 +1,6 @@
 // This file is versioned with the build by scripts/offline.mjs.
-const version = 'milky-odyssey@0.3.0-f4c10388d661'
-const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-CFQLVJMk.woff2","assets/Shoretext-DCBwhNOF.woff2","assets/index-C6an5hq6.js","assets/index-Se516FsH.css","assets/physics-Bk9zrqjz.js","assets/three-D39TN6Bk.js","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/three.txt","manifest.webmanifest"]
+const version = 'milky-odyssey@0.3.1-fc759db5b2b9'
+const assets = ["apple-touch-icon.png","assets/Shorebrush-V49W2fz2.woff2","assets/Shoresong-J9qIfoMV.woff2","assets/Shoretext-B7gBwmdr.woff2","assets/grass_path_3_diff_1k-B8ds0KqN.jpg","assets/index-DKBxraIu.js","assets/index-VsKvwLmq.css","assets/leafy_grass_diff_1k-vig3bC4b.jpg","assets/physics-Bk9zrqjz.js","assets/rock_face_03_diff_1k-Clx6WbHJ.jpg","assets/sakura_bark_diff_1k-DVR2ktcH.jpg","assets/three-D_NEP04t.js","assets/wood_table_001_diff_1k-CPC0paOh.jpg","fonts/bakudai-OFL.txt","fonts/notosanstc-OFL.txt","fonts/notoseriftc-OFL.txt","icon-192.png","icon-512.png","icon.svg","index.html","licenses/rapier.txt","licenses/surfaces.txt","licenses/three.txt","manifest.webmanifest"]
 const base = new URL(self.registration.scope)
 const home = new URL('index.html', base)
 const scopePrefix = 'milky-odyssey@'
