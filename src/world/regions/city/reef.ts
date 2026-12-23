@@ -1,0 +1,159 @@
+import * as T from 'three'
+import { Craft, around, cos, finish, random, sin, TAU, type Point } from '../../../art/landmarks/craft.ts'
+import type { Prop } from '../../../art/contracts.ts'
+import { tint } from '../../../art/mesh.ts'
+import { ScenicMaterial } from '../../../engine/lens.ts'
+import type { Land, Wall } from '../../valley.ts'
+
+const gardens=[
+  [-7,11.6,1.74],[-4.8,3.1,1.3],[3.4,10.7,1.88],[3.4,.6,1.36],[8.7,6.7,2.08],[-5,-5,1.67],
+  [1.4,-6.6,1.33],[6.3,-3.7,2.25],[-10.2,-3.2,1.91],[9,14.2,1.62],
+  [-6.6,16.9,1.6],[5.3,17.7,1.74],[-17.1,13.9,1.44],[19,8.7,1.88],[-11.4,-9,2.42],
+  [-18.7,5,1.23],[-23.4,5.5,1.6],[17.4,-9.8,1.34],[22,2.9,1.65],
+]
+const floats=[[-7.3,15.4],[-13.6,16.4],[4.8,14.5],[9,11],[-6.2,-2.1],[4.7,-4.6],
+  [-11.6,-6.8],[-17.9,3.2],[20,5.3],[8.3,-10.2]]
+
+// Warm glass and a caged flame in the shape of a lotus bud.
+function lanterns(walls:Wall[]){
+  const b=new Craft(),l=new Craft()
+  for(const [x,z] of floats){
+    b.stack(x,z,[[-.38,.12,0x225971],[-.09,.39,0x247879],[.13,.39,0xb04b37],[.21,.36,0xffbc60],
+      [.24,.21,0x5e363c],[.27,.001,0x433345]],8)
+    b.stack(x,z,[[.78,.001,0x442840],[.79,.31,0xed9c4c],[.97,.13,0x298a86],[1.18,.012,0xffbf62]],8)
+    for(let j=0;j<4;j++){
+      const a=j*TAU/4
+      b.beam(around(a,.26,.21,x,z),around(a,.18,.82,x,z),.024,0x863d39,.019,4)
+    }
+    l.oval([x,.54,z],[.234,.346,.234],0xffd07b,undefined,8)
+    walls.push({x,z,y:.35,width:.65,depth:.65,height:1.21,round:true})
+  }
+  return finish(b,l)
+}
+
+function grasses(land:Land,time:{value:number}){
+  const blades=new Craft(),flex:number[]=[],r=random(313)
+  for(const [x,z,h] of gardens){
+    for(let i=0;i<21;i++){
+      const a=i*2.4,d=r(.25,1.46)
+      const [u,,v]=around(a,d,0,x,z)
+      const y=land.ground(u,v)-.09
+      const size=h*r(.23,.78),width=r(.05,.116)
+      const k=blades.positions.length/3
+      for(let j=0;j<=4;j++){
+        const t=j*.25,w=width*(1-.98*t**3)
+        const c=tint(i%4?0x42cfaf:0xb7dd80,.26+.86*t)
+        const arc=size*t*(.38*t+.12*sin(t*6+a))
+        for(const s of [-1,1]){
+          blades.vertex(u+arc*sin(a)+s*w*cos(a),y+size*t,v+arc*cos(a)-s*w*sin(a),c)
+          flex.push(t*t)
+        }
+        if(j)blades.quad(k+j*2-2,k+j*2-1,k+j*2+1,k+j*2)
+      }
+    }
+  }
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.tideTime=time
+    shader.vertexShader='attribute float flex; uniform float tideTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      transformed.xz+=flex*vec2(.19,.09)*sin(position.x+.72*position.z+tideTime*1.27);`)
+  }
+  const mesh=blades.mesh(mat,false)
+  mesh.geometry.setAttribute('flex',new T.Float32BufferAttribute(flex,1))
+  return mesh
+}
+
+// Expand each sprite in view space so its size follows perspective on
+// both portrait and landscape displays. The vents trail tiny rising rings.
+function particles(land:Land,time:{value:number}){
+  const pos:number[]=[],uv:number[]=[],phase:number[]=[],index:number[]=[],rng=random(368)
+  function sprite(x:number,y:number,z:number,seed:number){
+    const k=pos.length/3
+    for(let j=0;j<4;j++){
+      pos.push(x,y,z)
+      uv.push(j%2*2-1,j<2?-1:1)
+      phase.push(seed)
+    }
+    index.push(k,k+1,k+2,k+1,k+3,k+2)
+  }
+  for(const [x,z] of floats)sprite(x,.54,z,-1)
+  for(const [x,z] of gardens){
+    const y=land.ground(x,z)
+    if(y>-.84)continue
+    for(let k=0;k<10;k++)sprite(x+rng(-.42,.42),y+.12,z+rng(-.42,.42),rng())
+  }
+  const geo=new T.BufferGeometry()
+  geo.setIndex(index)
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('phase',new T.Float32BufferAttribute(phase,1))
+  geo.computeBoundingSphere()
+  geo.boundingSphere!.radius+=6
+  return new T.Mesh(geo,new ScenicMaterial({
+    uniforms:{tideTime:time},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+    vertexShader:`
+      attribute float phase;
+      uniform float tideTime;
+      varying vec2 corner;
+      varying float bright;
+      void main(){
+        corner=uv;
+        vec3 p=position;
+        float size=1.24;
+        bright=-.43-.05*sin(3.*p.x+tideTime*2.2);
+        if(phase>=0.){
+          float t=fract(phase+tideTime*(.136+.05*phase));
+          p.y*=1.-t;
+          p.xz+=vec2(.23,.09)*sin(12.*t+phase*45.);
+          size=(.037+.058*phase)*(.62+t);
+          bright=smoothstep(0.,.18,t)*(1.-smoothstep(.89,1.,t));
+        }else p.y+=.068*sin(tideTime*1.79);
+        vec4 v=modelViewMatrix*vec4(p,1.);
+        bright*=1.-smoothstep(20.,49.,-v.z);
+        v.xy+=corner*size;
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`
+      varying vec2 corner;
+      varying float bright;
+      void main(){
+        float d=length(corner);
+        if(bright<0.){
+          gl_FragColor=vec4(1.,.48,.13,-bright*pow(max(0.,1.-d),2.4));
+        }else{
+          float ring=1.-smoothstep(.02,.19,abs(d-.78));
+          float shine=1.-smoothstep(.08,.29,length(corner-vec2(-.36,.41)));
+          gl_FragColor=vec4(.63,1.,.99,bright*(ring*.36+shine*.72));
+        }
+      }`,
+  }))
+}
+
+export function reef(land:Land,walls:Wall[]):Prop{
+  const b=new Craft(),l=new Craft(),r=random(3033)
+  const colors=[0xff566d,0xff9744,0xd462dc,0xff7973]
+  for(const [j,[x,z,h]] of gardens.entries()){
+    const y=land.ground(x,z)-.14,a=r(-1,1)
+    const point=(u:number,v:number,w:number):Point=>[x+h*(u*cos(a)+w*sin(a)),y+h*v,z+h*(w*cos(a)-u*sin(a))]
+    const coral=colors[j%4]
+    for(let i=-3;i<=3;i++){
+      const u=i*.175,v=r(.83,1.14)-u*u,w=r(-.17,.17)
+      const base=point(u*.12,0,0),elbow=point(u*.68,v*.44,w),tip=point(u,v,w)
+      b.sweep([[...base,.074*h],[...elbow,.042*h],[...point(u,v*.67,w),.034*h],[...tip,.019*h]],
+        coral,0xffce88,5,1)
+      const fork=u+(i>0?.118:-.118)
+      b.sweep([[...elbow,.035*h],[...point(fork,v*.63,w+.067),.026*h],
+        [...point(fork,v*.83,w+.09),.009*h]],coral,0xff9e87,4,1)
+      if(!(i%2))l.oval(tip,[.05,.075,.05],0xffdfac,undefined,5)
+    }
+  }
+  const time={value:0}
+  const prop=finish(b,l),buoys=lanterns(walls)
+  prop.root.add(grasses(land,time),particles(land,time),buoys.root)
+  prop.update=t=>{
+    time.value=t
+    buoys.root.position.y=.068*sin(t*1.79)
+  }
+  return prop
+}
