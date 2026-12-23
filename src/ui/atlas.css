@@ -1,0 +1,124 @@
+#overlay[data-page=map] {
+  --atlas-pad: clamp(13px, 3.2vmin, 26px);
+  --atlas-height: calc(100dvh - var(--top) - var(--bottom) - 2 * var(--atlas-pad) - 4px);
+  --atlas-gap: clamp(12px, 4.5vmin, 40px);
+  --atlas-side: min(540px, var(--atlas-height), (100vw - var(--left) - var(--right) - 2 * var(--atlas-pad) - var(--atlas-gap) - 2px) * .54);
+}
+#overlay.interactive[data-page=map] > .panel {
+  position: relative;
+  padding: var(--atlas-pad);
+  justify-content: center;
+  width: min(100%, calc(var(--atlas-side) + var(--atlas-gap) + 2 * var(--atlas-pad) + 22em));
+  background: radial-gradient(ellipse at 31% 36%, #345555, transparent 62%), linear-gradient(142deg, #1b393e, #0f232f);
+}
+#overlay[data-page=map] #head {
+  padding-bottom: .7em;
+  margin-bottom: .7em;
+  border-bottom: 1px solid #fee1a54a;
+}
+#overlay[data-page=map] .pageTitle {
+  display: block;
+}
+#overlay[data-page=map] h2 {
+  font: normal clamp(27px, 6.8vmin, 46px)/1.25 Brush, var(--serif);
+}
+#overlay[data-page=map] #content {
+  padding: 0;
+}
+.cartography .atlasDial {
+  display: block;
+  width: var(--atlas-side);
+  height: var(--atlas-side);
+  max-height: none;
+  font-family: Text, sans-serif;
+}
+.cartography .atlasNotes {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: clamp(10px, 3.3vmin, 24px);
+}
+.cartography .atlasNotes h3 {
+  display: flex;
+  gap: .46em;
+  align-items: baseline;
+  line-height: 1.5;
+  letter-spacing: .046em;
+  text-wrap: pretty;
+}
+.cartography .atlasNotes svg {
+  width: 1.28em;
+  height: 1.28em;
+  max-height: none;
+  overflow: visible;
+}
+.cartography h3 svg {
+  align-self: flex-start;
+  margin-top: .09em;
+}
+.cartography .atlasKey {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .58em .3em;
+  color: #deece3;
+}
+.cartography .atlasKey span, .cartography .atlasDew, .cartography .atlasDew span {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+}
+.cartography .atlasDew {
+  color: #ffe3a7;
+  border-top: 1px solid #fee1a54a;
+  padding-top: .6em;
+  letter-spacing: .12em;
+}
+.cartography .atlasDew small {
+  font: 1.18em Georgia, serif;
+  margin-left: auto;
+}
+.cartography .atlasOpen {
+  background: linear-gradient(110deg, #ffda921a, #ffebc507);
+  letter-spacing: .12em;
+}
+.cartography .atlasOpen:is(:hover,:focus-visible) {
+  background: #ffd58333;
+}
+@media (orientation: landscape) {
+  #overlay.interactive[data-page=map] > .panel {
+    min-height: calc(var(--atlas-side) + 2 * var(--atlas-pad) + 2px);
+  }
+  #overlay[data-page=map] :is(#head,#content) {
+    margin-left: calc(var(--atlas-side) + var(--atlas-gap));
+  }
+  /* The panel anchors the dial, leaving the notes free to scroll. */
+  .cartography .atlasDial {
+    position: absolute;
+    left: var(--atlas-pad);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+@media (orientation: portrait) {
+  #overlay.interactive[data-page=map] > .panel {
+    width: min(100%, 540px);
+  }
+  #overlay[data-page=map] .atlasDial {
+    width: min(100%, 45dvh);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  #overlay[data-page=map] .cartography {
+    flex-direction: column;
+  }
+}
+@media (max-height: 380px) {
+  #overlay[data-page=map] #head {
+    padding-bottom: .35em;
+    margin-bottom: .45em;
+  }
+  .cartography .atlasNotes, .cartography .atlasKey {
+    row-gap: .3em;
+  }
+  .cartography .atlasDew { padding-top: .3em }
+}
