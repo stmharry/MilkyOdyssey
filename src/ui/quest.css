@@ -48,11 +48,21 @@
 #objective button svg{flex-shrink:0;fill:none;width:1.26em;height:1.26em}
 #objective button:active{background:#327061}
 #objective svg{width:1em;height:1em;color:#ffdb82;fill:#ffcd7d55}
-#markers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#waypoint{display:flex;flex-direction:column;align-items:center;position:absolute;filter:drop-shadow(0 1px 3px #0c181eb8);width:max-content;transform:translate(-50%,-100%);color:#fff2b4;font-size:clamp(11px,2vmin,15px);font-weight:600;text-shadow:0 1px 3px #161515}
+#markers{position:absolute;inset:0;pointer-events:none;container-type:size}
+/* WebKit 336444 leaves pieces of a moving filtered box at its old positions.
+   Move a single unfiltered layer. Percentages below measure the marker itself,
+   so the entire label fits even when the distance gains a digit. */
+#waypoint{
+  position:absolute;top:0;left:0;width:max-content;display:flex;flex-direction:column;align-items:center;
+  color:#fff2b4;font-size:clamp(11px,2vmin,15px);font-weight:600;text-shadow:0 1px 3px #161515;
+  --anchor:100%;will-change:transform;
+  transform:translate3d(
+    clamp(env(safe-area-inset-left) + 3px,var(--x) - 50%,100cqw - env(safe-area-inset-right) - 100% - 3px),
+    clamp(env(safe-area-inset-top) + 3px,var(--y) - var(--anchor),100cqh - env(safe-area-inset-bottom) - 100% - 3px),0);
+}
 #waypoint svg{height:1.7em;width:1.7em;color:#ffeab0;fill:#f7aa338c}
 #waypoint .mark{border-radius:5px;padding:.12em .61em;letter-spacing:.04em;background:#202b329c}
-#waypoint.edge svg{height:1.5em;fill:none}
+#waypoint.edge svg{height:1.5em;fill:none;will-change:transform}
 #questNotes .record{padding:.87em .34em .46em;border-bottom:1px solid #ffdda428}
 #questNotes .record:first-child{padding-top:0}
 #questNotes .record p{line-height:1.8;font-size:.98em}

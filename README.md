@@ -6,6 +6,10 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 奶蛋只有一顆 · v0.9.11
+
+轉動鏡頭時，橋上的路標不再留下一整排影子。奶蛋說牠一直都只有一顆。
+
 ## 先別動 · v0.9.10
 
 萬一畫面突然消失，旅程會暫停。畫面回來，繼續走剛才那一步。奶蛋說牠上星期二就停了。
@@ -135,6 +139,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
 
 Run `node tests/title-layout.mjs` against the production preview to check the title controls, Milky Egg and a transferred journey in all three languages. An optional URL selects the deployment to test. Use `LOGIC_ONLY=1 node tests/fight-hud.mjs` on the dev server for unchanged health labels, shield text, and the charge mark on both sides.
+
+Run `node tests/waypoint-trails.mjs` against the development server to check the first bridge crossing. The test holds the river still while panning the camera for the waypoint. It compares consecutive compositor frames with a clear view of the bank. A still screenshot can erase the bug. Set `WEBKIT_BIN` to test Linux WebKit, `TAB=1` for browser sizing or `SHOTS=test-results/bridge FRAMES=1` to keep the frames and measurements. Leave `LOGIC_ONLY` unset for this test.
 
 Run `OFFLINE=1 node tests/viewport.mjs` against the production preview for a simulated Home Screen launch, rotation, menu scrolling, return to play and offline restart. Supply a URL as the last argument to test a deployment. Use `TAB=1` for browser chrome and fullscreen, or `SHORT=1` in Chromium for a shortened initial containing block. Set `WEBKIT_BIN` for Linux WebKit. These checks simulate insets and lifecycle events. Test the Home Screen icon on a phone as well. With the previous release in `dist` and a preview on port 4182, `INSTALLED=1 node tests/upgrade.mjs` rebuilds in place and checks a cached journey offline.
 

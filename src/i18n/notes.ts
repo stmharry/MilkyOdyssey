@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  oneEgg:['奶蛋只有一顆','Just one egg','奶蛋只有一颗'],
+  oneEggText:[
+    '轉動鏡頭時，橋上的路標不再留下一整排影子。奶蛋說牠一直都只有一顆。',
+    'Turn the camera and the marker no longer leaves a line of shadows across the bridge. Milky Egg says there’s only ever been one of him.',
+    '转动镜头时，桥上的路标不再留下一整排影子。奶蛋说它一直都只有一颗。',
+  ],
   holdStill:['先別動','Hold still','先别动'],
   holdStillText:[
     '畫面突然消失時，大家會停在原地。畫面一回來，就能接著玩。奶蛋說牠上星期二就停了。',

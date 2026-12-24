@@ -49,7 +49,7 @@ await withGame(async page=>{
       g.ui.layout(settings)
       g.display.resize()
       g.camera.reset(0)
-      f.charge=.6
+      f.charge=right?1.1:.6
       renderFrame(.08)
       f.hud.update(1/60)
       const gauge=document.querySelector('#windup')
@@ -60,6 +60,12 @@ await withGame(async page=>{
         partnerSide:right?partner.right<centre:partner.left>centre}
     },right)
     assert.deepEqual(meter,{visible:true,stickSide:true,partnerSide:true})
+    // A moving CSS drop-shadow can leave stale, clipped copies on WebKit.
+    // Check both the positioned parent and the SVG, including full charge.
+    const filtered=await page.evaluate(()=>Array.from(
+      document.querySelectorAll(':is(#windup,#focus,#offscreen),:is(#windup,#focus,#offscreen) svg')
+    ).filter(e=>getComputedStyle(e).filter!=='none').map(e=>e.closest('[id]').id))
+    assert.deepEqual(filtered,[])
   }
 },{locale:'en',save:{schema:6,region:0,started:true,flags:['met','well','bellStart'],party:['frog','egg'],
   at:{x:-14.3,z:-19.9,yaw:.23},settings:{sound:false,quality:-1}}})

@@ -29,7 +29,8 @@
 .touch #battleHint{bottom:auto;top:var(--top);max-width:40vw}
 #combo{position:absolute;top:34%;left:var(--left);font:600 clamp(13px,2.16vmin,18px) var(--serif);color:#fff3b1;text-shadow:0 2px 5px #351a22,0 0 11px #563519}
 #combo strong{font:italic bold 2.14em Georgia,serif}
-#windup{position:absolute;width:clamp(28px,8vmin,57px);color:#fffadc;transform:translate(150%,-50%);filter:drop-shadow(0 1px 2px #13282470)}
+/* Moving indicators use SVG outlines instead of a filter on the projected box. */
+#windup{position:absolute;width:clamp(28px,8vmin,57px);color:#fffadc;transform:translate(150%,-50%)}
 /* The companion name can extend past the action buttons. Put the charge
    mark on the stick side, including when the player swaps hands. */
 @media(orientation:landscape){
@@ -38,10 +39,10 @@
 #windup svg{width:100%;height:auto;display:block}
 #windup .tip{fill:#445757}
 #windup.ready{color:#ffbf46}
-#windup.full{color:#fffbe3;filter:drop-shadow(0 0 4px #ffbc3a)}
+#windup.full{color:#fffbe3}
 #windup.full .tip{fill:#fff08b;stroke:#ffc057;stroke-width:2}
 #focus,.tag,.pop{position:absolute;transform:translate(-50%,-50%);color:#fff8c1}
-#focus svg{width:clamp(35px,6.1vmin,59px);height:auto;stroke-width:1.15;filter:drop-shadow(0 1px 3px #3c201687)}
+#focus svg{width:clamp(35px,6.1vmin,59px);height:auto;stroke-width:1.15}
 .tag{width:clamp(49px,8vmin,88px)}
 .tag .gauge{height:5px}
 .tag .guard{height:2px;margin-top:2px}
@@ -77,7 +78,7 @@
 #rollKey.evade,[data-action=dodge].evade{background:radial-gradient(#1b6268,#105156);border-color:#ecffef;color:#fffdeb;box-shadow:inset 0 0 0 2px #85f6e3,0 0 14px 3px #62e8ed}
 #rollKey.evade:before,[data-action=dodge].evade:before{background:#d9fff4}
 #offscreen{position:absolute;left:50%;top:50%;width:clamp(33px,6.4vmin,56px);color:#ffd28e}
-#offscreen svg{width:100%;height:auto;display:block;stroke:#3b1923;stroke-width:2;fill:currentColor;filter:drop-shadow(0 1px 2px #10091a84)}
+#offscreen svg{width:100%;height:auto;display:block;stroke:#3b1923;stroke-width:2;fill:currentColor}
 #offscreen.evade{color:#9bffec}
 @media(orientation:landscape){
  .touch .duel #signal,.touch #call{left:var(--clearLeft);right:var(--clearRight);transform:none;margin:auto;max-width:calc(100% - var(--clearLeft) - var(--clearRight))}

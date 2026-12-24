@@ -17,6 +17,7 @@ export async function withGame(check,options={}){
   const errors=[]
   try{
     const ctx=await browser.newContext({locale:options.locale??process.env.GAME_LOCALE??'zh-TW',deviceScaleFactor:options.scale??1,viewport:options.viewport??{width:884,height:415},hasTouch:options.touch??true,isMobile:options.touch??true})
+    if(options.standalone)await ctx.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}))
     const page=await ctx.newPage()
     page.setDefaultTimeout(65000)
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)})

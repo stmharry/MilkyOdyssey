@@ -6,6 +6,7 @@ import { chargeFull, chargeReady } from '../game/attacks.ts'
 import type { Combat } from '../game/combat.ts'
 import { clamp, distance, heading } from '../engine/math.ts'
 import { el, round, action } from './shell.ts'
+import { icon } from './icons.ts'
 import './fight.css'
 
 // An unchanged combat frame should leave text nodes and visibility alone.
@@ -53,9 +54,7 @@ export class FightHUD {
         <div id="rollKey" hidden></div>
         <div id="vitals" hidden><div class="gauge"><i></i></div><span></span></div>
         <div id="combo" hidden></div>
-        <div id="focus" hidden><svg viewBox="0 0 24 24" stroke="currentColor" fill="none">
-          <path d="M8 4H5L3 6v3m0 6v3l2 2h3m8 0h3l2-2v-3m0-6V6l-2-2h-3"/>
-        </svg></div>
+        <div id="focus" hidden>${icon('focus',true)}</div>
         <div id="windup" hidden aria-hidden="true">
           <svg viewBox="0 0 34 78" fill="none" stroke-linecap="round">
             <path d="M4 72 Q34 42 4 12" stroke="#192a30" stroke-width="6"/>

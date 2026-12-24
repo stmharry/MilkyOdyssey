@@ -22,6 +22,7 @@ const paths={
   interact:'M4 4h16q2 0 2 2v10l-2 2h-6l-6 4v-4H4l-2-2V6z M7 11h.1m4.9 0h.1m4.9 0h.1',
   scroll:'M5 4h13q4 0 3 5h-4M4 4q-3 0-2 4h4v10q0 3 3 3h9q4 0 3-5h-4V6 M6 16h11M9 9h5m-5 3h4',
   diamond:'M12 2l7 10-7 10-7-10z M12 8l2 4-2 4-2-4z',
+  focus:'M8 4H5L3 6v3m0 6v3l2 2h3m8 0h3l2-2v-3m0-6V6l-2-2h-3',
   compass:'M12 1v3m0 16v3M1 12h3m16 0h3M3 12a9 9 0 1 1 18 0 9 9 0 1 1-18 0M8 16l2-6 6-2-2 6z',
   plus:'M5 12h14M12 5v14',
   minus:'M5 12h14',
@@ -39,7 +40,11 @@ const paths={
   star:'M12 2q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10z',
 }
 export type Icon=keyof typeof paths
-export const icon=(name:Icon)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`
+export function icon(name:Icon,outline=false){
+  const path=paths[name]
+  const rim=outline?`<path d="${path}" fill="none" stroke="#17252bbb" stroke-width="3.6"/>`:''
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${rim}<path d="${path}"/></svg>`
+}
 
 export const compass=`<svg viewBox="0 0 200 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4">
 <path d="M0 16h75l8-3 5 3-5 3-8-3m125 0h-75l-8-3-5 3 5 3 8-3M88 16l12-12 12 12-12 12z"/>

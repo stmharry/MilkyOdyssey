@@ -138,9 +138,11 @@ export abstract class Locality {
     const p=this.objective.point,marker=el('waypoint'),scent=this.game.party.trace
     const at=scent?.position??p?.root.position
     if(!at||(!scent&&!this.book.data.settings.guides)||(scent?scent.id===this.active?.id:p===this.active)){
-      marker.hidden=true;return
+      if(!marker.hidden)marker.hidden=true
+      return
     }
-    marker.hidden=false
+    const entering=marker.hidden
+    if(entering)marker.hidden=false
     const {camera}=this.game.display
     const d=distance(at,this.game.motor.position)
     this.marker.copy(at);this.marker.y+=(scent?.94:p!.height)+1.17+Math.sin(t*2.8)*.069
@@ -156,13 +158,16 @@ export abstract class Locality {
       x=right?90.5:9.5
       y=45-Math.cos(theta)*10
     }
-    marker.style.left=x+'%';marker.style.top=y+'%'
-    if(this.frameAt<t||marker.classList.contains('edge')!==off||marker.classList.contains('scent')!==!!scent){
-      const changed=marker.classList.contains('edge')!==off
+    // Translate within the actual HUD, which can be shorter than the window.
+    // Keep the label and its icon in one layer as the camera pans.
+    marker.style.setProperty('--x',x+'cqw')
+    marker.style.setProperty('--y',y+'cqh')
+    const changed=marker.classList.contains('edge')!==off
+    if(entering||this.frameAt<t||changed||marker.classList.contains('scent')!==!!scent){
       marker.classList.toggle('scent',!!scent)
       this.frameAt=t+.128
       marker.classList.toggle('edge',off)
-      if(changed||!marker.firstElementChild)marker.innerHTML='<span class="mark"></span>'+icon(off?'arrow':'diamond')
+      if(changed||!marker.firstElementChild)marker.innerHTML='<span class="mark"></span>'+icon(off?'arrow':'diamond',!off)
       const label=Math.ceil(d)+' m'
       if(marker.firstElementChild!.textContent!==label)marker.firstElementChild!.textContent=label
     }
