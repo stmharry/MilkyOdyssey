@@ -21,6 +21,7 @@ export function stickScale(x:number,z:number,dead=.15){
   return l>dead?clamp((l-dead)/(1-dead))/l:0
 }
 const padButtons=Object.keys(buttons).map(Number)
+const moveStick=1,lookStick=2
 const editable=(e:EventTarget|null)=>e instanceof HTMLInputElement||e instanceof HTMLSelectElement||e instanceof HTMLTextAreaElement
 
 export class Input {
@@ -50,8 +51,8 @@ export class Input {
   private axisRepeat=0
   private title=new TitleGestures(key=>this.tap(key))
   private padBlocked=false
-  private padInUse=false
-  private waitForRest=false
+  private heldSticks=0
+  private blockedSticks=0
   constructor(readonly area:HTMLElement,unlock:()=>void) {
     this.stick=document.querySelector('#stick')!
     this.dot=document.querySelector('#stick b')!
@@ -216,7 +217,7 @@ export class Input {
   }
   clear(){
     this.title.reset()
-    this.waitForRest=this.padInUse
+    this.blockedSticks=this.heldSticks
     this.axisRepeat=0
     this.wheel=0
     this.haptics.stop()
@@ -256,7 +257,7 @@ export class Input {
     if(title){x+=this.title.x;z+=this.title.z}
     const pad=this.connectedPad()
     if(!pad){
-      this.waitForRest=this.padInUse=false
+      this.blockedSticks=this.heldSticks=0
       if(this.gamepad){
         this.haptics.disconnect()
         this.titleDevice=this.touch?'touch':'keys'
@@ -267,9 +268,12 @@ export class Input {
     if(pad){
       const [lx=0,lz=0,rx=0,rz=0]=pad.axes
       const move=stickScale(lx,lz),pan=stickScale(rx,rz)
-      this.padInUse=!!(move||pan)
-      if(!this.padInUse)this.waitForRest=false
-      const movement=this.waitForRest?0:move,look=this.waitForRest?0:pan
+      // Only a stick held across a screen or focus change must centre.
+      // Each can be released independently, even if the other is still held.
+      this.heldSticks=(move?moveStick:0)|(pan?lookStick:0)
+      this.blockedSticks&=this.heldSticks
+      const movement=(this.blockedSticks&moveStick)?0:move
+      const look=(this.blockedSticks&lookStick)?0:pan
       if(movement||look){this.titleDevice='pad';this.haptics.select(pad)}
       x+=lx*movement;z+=lz*movement
       this.dx+=rx*look*dt*580;this.dy+=rz*look*dt*450

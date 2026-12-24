@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  sticks:['各管各的','Free to look around','各管各的'],
+  sticksText:[
+    '進村、關上手札或切回遊戲時，只有當時推著的搖桿要先回正。左手還沒放開，右手也能轉動鏡頭。',
+    'Still holding the left stick when you enter the village, close the Journal or switch back to the game? You can turn the camera right away. Each stick resets separately.',
+    '进村、合上手札或切回游戏时，只有当时推着的摇杆要先回正。左手还没松开，右手也能转动镜头。',
+  ],
   oneEgg:['奶蛋只有一顆','Just one egg','奶蛋只有一颗'],
   oneEggText:[
     '轉動鏡頭時，橋上的路標不再留下一整排影子。奶蛋說牠一直都只有一顆。',

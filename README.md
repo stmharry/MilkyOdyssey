@@ -6,6 +6,10 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 各管各的 · v0.9.12
+
+進村、關上手札或切回遊戲時，只有當時推著的搖桿要先回正。左手還沒放開，右手也能轉動鏡頭。
+
 ## 奶蛋只有一顆 · v0.9.11
 
 轉動鏡頭時，橋上的路標不再留下一整排影子。奶蛋說牠一直都只有一顆。
@@ -137,6 +141,8 @@ Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and p
 - `npm run preview -- --port 4182` serves the built package. Use `npx playwright install chromium` and `node tests/browser.mjs` for the emulated touch and offline smoke check. Set `CHROMIUM_BIN` to an installed compatible Chromium executable if needed.
 
 Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatable phone-size opening views. `node tests/budget.mjs` counts geometry in the color, shadow and river passes. For a comparison at eight fixed village viewpoints, run `MEASURE=1 QUALITY=0 SHOTS=test-results/low node tests/views.mjs overlook slope bank bridge lane cliff market gate`. The two frames deliberately refresh the shadow map. Per-pass counts include instanced meshes. Use `node tests/approach.mjs` to replay the opening walk, `node tests/layout.mjs` for viewport and inset checks, and `node tests/controller.mjs` for synthetic controller input. Run `node --import tsx tests/sight.mjs` to check the camera against the village meshes at 60 updates per second. Set `RATE=30` to repeat at the fallback cadence. For simulation checks without screenshots, `LOGIC_ONLY=1` skips draw submission in the development browser harness.
+
+Run `LOGIC_ONLY=1 node tests/sticks.mjs` on the development server to check independent stick release, focus changes, lock-on and camera rotation. Run `node tests/pad-orbit.mjs` against the production preview or pass the deployed URL as an argument. It simulates a paired Joy-Con and checks the position and camera angle the game saves when opening the journal. Set `WEBKIT_BIN` to use a Playwright WebKit executable.
 
 Run `node tests/title-layout.mjs` against the production preview to check the title controls, Milky Egg and a transferred journey in all three languages. An optional URL selects the deployment to test. Use `LOGIC_ONLY=1 node tests/fight-hud.mjs` on the dev server for unchanged health labels, shield text, and the charge mark on both sides.
 
