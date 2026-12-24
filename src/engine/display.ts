@@ -2,6 +2,7 @@ import {GraphicsUnavailable} from '../i18n/loading.ts'
 import * as T from 'three'
 import { Pacing, resolution } from './pacing.ts'
 import { Lens } from './lens.ts'
+import { releaseResources } from '../art/mesh.ts'
 
 export class Display {
   scene=new T.Scene()
@@ -14,12 +15,7 @@ export class Display {
   private shadowTick=0
   private lens?:Lens
   constructor(readonly canvas:HTMLCanvasElement){
-    const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
-    if(!context)throw new GraphicsUnavailable()
-    this.renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:true})
-    this.renderer.shadowMap.enabled=true
-    this.renderer.shadowMap.type=T.PCFShadowMap
-    this.renderer.shadowMap.autoUpdate=false
+    this.renderer=this.createRenderer()
     this.resize()
     // The document defines the requested size. Observing the constrained
     // canvas itself would trigger another delivery while applying the limit.
@@ -89,7 +85,7 @@ export class Display {
     const limit=clipped?visible+'px':''
     if(surface.style.maxHeight!==limit)surface.style.maxHeight=limit
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight
-    if(!w||!h)return
+    if(!w||!h||this.renderer.getContext().isContextLost())return
     const {width,height}=resolution(w,h,devicePixelRatio,this.quality,this.pace.relief)
     if(this.canvas.width!==width||this.canvas.height!==height){
       this.renderer.setSize(width,height,false)
@@ -100,6 +96,31 @@ export class Display {
       this.camera.updateProjectionMatrix()
       this.dirty=true
     }
+  }
+  private createRenderer(){
+    const canvas=this.canvas
+    const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})
+    if(!context||context.isContextLost())throw new GraphicsUnavailable()
+    const renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:true})
+    renderer.shadowMap.enabled=true
+    renderer.shadowMap.type=T.PCFShadowMap
+    renderer.shadowMap.autoUpdate=false
+    return renderer
+  }
+  interrupt(){
+    // Dispose before restoration. Otherwise a later rotation can make old
+    // Three listeners delete framebuffers in the new WebGL context.
+    releaseResources(this.scene)
+    this.lens=undefined
+    this.renderer.dispose()
+  }
+  restore() {
+    this.renderer=this.createRenderer()
+    this.resize()
+    this.renderer.shadowMap.needsUpdate=true
+    this.shadowTick=0
+    this.pace.clear()
+    this.dirty=true
   }
   select(level:number) {
     this.pace.select(level);this.resize()

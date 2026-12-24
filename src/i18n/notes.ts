@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  holdStill:['先別動','Hold still','先别动'],
+  holdStillText:[
+    '畫面突然消失時，大家會停在原地。畫面一回來，就能接著玩。奶蛋說牠上星期二就停了。',
+    'If the picture goes out, everyone stops right where they are. Pick up there when it comes back. Milky Egg says he stopped last Tuesday.',
+    '画面突然消失时，大家会停在原地。画面一回来，就能接着玩。奶蛋说它上周二就停了。',
+  ],
   makeRoom:['借過一下','Excuse me','借过一下'],
   makeRoomText:[
     '手機直拿，音量鍵從奶蛋臉上搬走了。關掉聲音，看看牠有沒有聽到。從主畫面開啟時，遊戲會跟著螢幕調整大小。手機一轉，正在蓄力的拳頭就會收回來。橫著玩時，蓄力的金線跟著搖桿換邊。',

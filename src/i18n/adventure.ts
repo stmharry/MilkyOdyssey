@@ -1,7 +1,9 @@
 import {define} from './core.ts'
 
 export const t=define('adventure',{
-  restore:['正在恢復畫面，進度已保留。','Restoring the view. Your progress is saved.','正在恢复画面，进度已保存。'],
+  restore:['奶蛋說先別動。','Milky Egg says to hold still.','奶蛋说先别动。'],
+  restoring:['旅程已暫停，正在恢復畫面。','Journey paused. Restoring the picture.','旅程已暂停，正在恢复画面。'],
+  lastSave:['重新載入會回到上次存檔的地方。','Reloading takes you back to your last save.','重新加载会回到上次存档的地方。'],
   newer:['讀取新進度','Load latest progress','读取新进度'],
   invite:['邀請{name}同行','Invite {name} to join you','邀请{name}同行'],
   dew:['晨露','Dew','晨露'],

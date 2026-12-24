@@ -46,11 +46,13 @@ import { selectionKey } from './library.ts'
 import { TitleActing } from './title-acting.ts'
 import { Achievements } from './awards.ts'
 import { AwardAlbum } from '../ui/awards.ts'
+import { ViewRecovery } from './view-recovery.ts'
 import { Backups } from '../ui/backups.ts'
 
 const DT=1/60
 export class Adventure {
   display:Display
+  private recovery:ViewRecovery
   world:Landscape
   physics:Collision
   camera:Chase
@@ -90,7 +92,7 @@ export class Adventure {
   private normal=new T.Vector3()
   constructor(display:Display,world:Landscape) {
     this.display=display
-    const {scene,camera,canvas}=display
+    const {scene,camera}=display
     this.camera=new Chase(camera)
     const settings=this.book.data.settings
     if(settings.quality!==-1)this.display.select(settings.quality)
@@ -126,33 +128,33 @@ export class Adventure {
     this.configure()
     this.ui.alert(this.book.error)
     this.ui.screen('title',this.input)
+    this.recovery=new ViewRecovery(this)
     const checkSave=()=>{
       if(!this.book.checkForChanges())return
-      if(this.ui.mode==='playing'&&!this.travel.busy)this.pause()
+      if(this.ui.mode==='playing'&&!this.travel.busy)this.pause('menu',false)
       this.storageWarning()
     }
     addEventListener('storage',event=>{
       if(event.key===this.book.key||event.key===selectionKey||event.key===null)checkSave()
     })
+    const foreground=()=>{
+      checkSave()
+      this.last=0
+      this.audio.pause(this.recovery.active||document.hidden)
+    }
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden){
-        this.display.pace.pause()
-        if(this.ui.mode==='playing')this.pause()
-        else if(this.ui.mode!=='title')this.save()
-        this.audio.pause(true)
-      }else{checkSave();this.last=0;this.audio.pause(false)}
+      if(!document.hidden)foreground()
+      else if(!this.recovery.active)this.suspend()
     })
     // Leaving an idle title must not claim an active journey from another tab.
     addEventListener('pagehide',()=>{if(this.ui.mode!=='title')this.save();this.audio.pause(true)})
-    addEventListener('pageshow',()=>{checkSave();this.last=0;this.audio.pause(false)})
-    canvas.addEventListener('webglcontextlost',e=>{
-      e.preventDefault();this.save();this.ui.alert(tr('restore'))
-    })
-    canvas.addEventListener('webglcontextrestored',()=>location.reload())
+    addEventListener('pageshow',foreground)
     if(!document.fullscreenEnabled&&!document.documentElement.requestFullscreen)
       document.querySelector<HTMLElement>('[data-do="fullscreen"]')!.hidden=true
-    this.prepareApproach()
-    this.draw(0)
+    if(!this.recovery.active){
+      this.prepareApproach()
+      this.draw(0)
+    }
   }
   revealTitle(){
     // Sample held pad buttons and the stick before allowing any actions.
@@ -160,7 +162,7 @@ export class Adventure {
     this.input.frame(0)
     this.input.clear()
     this.ui.controller(this.input.labels)
-    this.ui.dom.inert=false
+    this.ui.dom.inert=this.recovery.active
     requestAnimationFrame(this.tick)
   }
   private prepareApproach(){
@@ -258,7 +260,9 @@ export class Adventure {
     this.elapsedSinceSave=0
     this.nextSave=this.played+7
     if(this.ui.mode!=='title')this.awards.reconcile()
+    const warning=this.book.error
     if(!this.book.write())this.storageWarning()
+    else if(warning&&!this.book.error&&el('alert').textContent===warning)this.ui.alert('')
   }
   private storageWarning(){
     this.ui.alert(this.book.error)
@@ -276,9 +280,17 @@ export class Adventure {
       icon('star')+label
     el('status').innerHTML=`<div class="place">${icon('hill')} ${this.place} <small aria-label="${tr('dew')}">${icon('dew')} ${this.dew.count} / ${this.dew.items.length}</small></div><div id="objective">${task}</div>`
   }
-  pause(page='menu') {
+  get suspended(){return document.hidden||this.recovery.active}
+  suspend(){
+    this.audio.pause(true)
     this.display.pace.pause()
-    if(page==='map'||this.ui.mode==='playing')this.awards.pause(page==='map')
+    this.input.clear()
+    if(this.ui.mode==='playing')this.pause('menu',false)
+    else if(this.ui.mode!=='title'&&!this.travel.busy)this.save()
+  }
+  pause(page='menu',manual=true) {
+    this.display.pace.pause()
+    if(manual&&(page==='map'||this.ui.mode==='playing'))this.awards.pause(page==='map')
     this.ui.screen('paused',this.input)
     this.save()
     if(page==='map') {
@@ -319,6 +331,7 @@ export class Adventure {
     if(!stored)this.ui.toast(menu('cantSave'))
   }
   command(id:string) {
+    if(this.recovery.active)return
     if(id==='menu'||id==='close'||id==='title')this.awards.close()
     if(this.ui.mode==='title'&&(id==='settings'||id==='changes'||id==='language')){
       this.cover.reset();this.shuffle=0
@@ -474,7 +487,7 @@ export class Adventure {
   }
   tick=(now:number)=>{
     requestAnimationFrame(this.tick)
-    if(document.hidden||this.travel.busy)return
+    if(this.suspended||this.travel.busy)return
     const still=this.ui.mode==='paused'||this.ui.mode==='title'&&!!this.ui.page
     if(still)this.display.pace.pause()
     else if(!this.display.sample(now))return

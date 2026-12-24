@@ -29,12 +29,16 @@ await withGame(async(page,shot)=>{
   const fits=async()=>{
     const issues=await page.evaluate(async()=>{
       await document.fonts.ready
-      return [...document.querySelectorAll('#cover .toolbar button,#cover h1,#cover .begin,#head button,#content')].flatMap(el=>{
+      return [...document.querySelectorAll('#cover .toolbar button,#cover h1,#cover h1 strong,#cover h1 .stamp,#cover .begin,#head button,#content')].flatMap(el=>{
         const box=el.getBoundingClientRect()
         // Icon buttons use a wider invisible hit target on touch.
         const hitArea=el.matches('.round')&&!el.textContent.trim()
-        if(!box.height||box.left>=-.6&&box.right<=innerWidth+.6&&box.bottom<=innerHeight+.6&&box.top>=-.6&&(hitArea||el.scrollWidth<=el.clientWidth+2))return []
-        return [[el.className||el.id,Math.round(box.x),Math.round(box.right),Math.round(box.bottom),el.scrollWidth,el.clientWidth]]
+        // The red seal extends beyond the English text on purpose.
+        // Check both lines and the rotated seal above in viewport space.
+        const wordmark=el.matches('html[lang=en] h1')&&getComputedStyle(el).overflowX==='visible'
+        const inBounds=box.left>=-.6&&box.right<=innerWidth+.6&&box.bottom<=innerHeight+.6&&box.top>=-.6
+        if(!box.height||inBounds&&(hitArea||wordmark||el.scrollWidth<=el.clientWidth+2))return []
+        return [[el.id||el.getAttribute('class')||el.tagName,Math.round(box.x),Math.round(box.right),Math.round(box.bottom),el.scrollWidth,el.clientWidth]]
       })
     })
     assert.deepEqual(issues,[])

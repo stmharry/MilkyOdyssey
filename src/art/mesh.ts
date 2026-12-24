@@ -146,6 +146,13 @@ export function dropShadow() {
 }
 
 export function disposeTree(root: T.Object3D) {
+  releaseResources(root)
+  root.removeFromParent()
+}
+
+// Three can upload the same meshes again after the browser replaces the
+// graphics context. Release GPU bindings without dismantling the scene.
+export function releaseResources(root: T.Object3D) {
   const material = new Set<T.Material>(), geometries = new Set<T.BufferGeometry>()
   root.traverse(o=>{
     const m = o as T.Mesh
@@ -156,5 +163,4 @@ export function disposeTree(root: T.Object3D) {
   })
   for(const g of geometries) g.dispose()
   for(const m of material) m.dispose()
-  root.removeFromParent()
 }

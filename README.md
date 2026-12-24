@@ -6,6 +6,12 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 先別動 · v0.9.10
+
+萬一畫面突然消失，旅程會暫停。畫面回來，繼續走剛才那一步。奶蛋說牠上星期二就停了。
+
+等了九秒還看不到奶蛙，可以再等，也可以選「重新載入」。重新載入會回到上次存檔的地方。如果看到存檔失敗的訊息，請先等畫面恢復。
+
 ## 借過一下 · v0.9.9
 
 直著拿手機，看看標題畫面山頂上的奶蛋。按一下左上角的聲音鍵。再按一次。牠剛才說聽不見。
@@ -131,6 +137,8 @@ Run `npm run dev -- --port 5182` followed by `node tests/views.mjs` for repeatab
 Run `node tests/title-layout.mjs` against the production preview to check the title controls, Milky Egg and a transferred journey in all three languages. An optional URL selects the deployment to test. Use `LOGIC_ONLY=1 node tests/fight-hud.mjs` on the dev server for unchanged health labels, shield text, and the charge mark on both sides.
 
 Run `OFFLINE=1 node tests/viewport.mjs` against the production preview for a simulated Home Screen launch, rotation, menu scrolling, return to play and offline restart. Supply a URL as the last argument to test a deployment. Use `TAB=1` for browser chrome and fullscreen, or `SHORT=1` in Chromium for a shortened initial containing block. Set `WEBKIT_BIN` for Linux WebKit. These checks simulate insets and lifecycle events. Test the Home Screen icon on a phone as well. With the previous release in `dist` and a preview on port 4182, `INSTALLED=1 node tests/upgrade.mjs` rebuilds in place and checks a cached journey offline.
+
+Run `OFFLINE=1 node tests/context-loss.mjs` against the production preview to interrupt WebGL on the title screen and mid-stride. Add `QUOTA=1` to check a failed save and the manual reload warning. On the development server, `node tests/interrupted-travel.mjs` finishes loading another region during an interruption. Use `LOGIC_ONLY=1 node tests/portrait-guide.mjs` to check the first movement tips against the player and both thumb zones.
 
 Use `LOGIC_ONLY=1 node tests/title-play.mjs` for input checks, including touch cancellation in Chromium. Add `SMALL=1 STILL=1` for a reduced-motion journey with 奶蛋 in the lead. Omit `LOGIC_ONLY` to use the renderer. On the release preview, `node tests/offline-awards.mjs` verifies a previous journey, title controls, the achievement album and an offline reload. The tests use fresh profiles.
 

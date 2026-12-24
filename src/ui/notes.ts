@@ -2,6 +2,7 @@ import {live} from '../i18n/core.ts'
 import {t} from '../i18n/notes.ts'
 
 export const releases=live(()=>[
+  {v:'0.9.10',name:t('holdStill'),desc:t('holdStillText')},
   {v:'0.9.9',name:t('makeRoom'),desc:t('makeRoomText')},
   {v:'0.9.8',name:t('waitForMe'),desc:t('waitForMeText')},
   {v:'0.9.7',name:t('morning'),desc:t('morningText')},

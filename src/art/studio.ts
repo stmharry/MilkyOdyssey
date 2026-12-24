@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { MeshBuilder, disposeTree, dropShadow } from './mesh.ts'
+import { MeshBuilder, disposeTree, dropShadow, releaseResources } from './mesh.ts'
 import { Wardrobe } from './gear.ts'
 import type { Pose } from './hero.ts'
 import type { Actor } from './contracts.ts'
@@ -72,6 +72,7 @@ export class Studio {
   private settle=true
   private gesture?:{id:number;x:number}
   private vel=0
+  release(){releaseResources(this.scene)}
   constructor(readonly panel:HTMLElement){
     const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),this.backdrop)
     backdrop.frustumCulled=false;backdrop.renderOrder=-20

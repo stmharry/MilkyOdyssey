@@ -94,6 +94,9 @@ export class Travel {
       // Paint the intertitle before parsing or building the next world.
       await nextFrame()
       const [result]=await Promise.all([this.read(i),nextFrame()])
+      // A late download must not replace the world or save an arrival
+      // while the window is hidden or its WebGL context is unavailable.
+      while(g.suspended)await nextFrame()
       pack=result
     }catch{
       this.busy=false
