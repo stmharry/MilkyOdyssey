@@ -59,9 +59,13 @@ if(preloads.length!==scans.length||scans.some(file=>!preloads.some(match=>match[
 if(total>=20_000_000)throw new Error('Initial download exceeds 20 MB')
 if(!html.includes('"/MilkyOdyssey/assets/'))throw new Error('Unexpected base path')
 const id=version+'-'+hash.digest('hex').slice(0,12)
-writeFileSync('dist/sw.js',template.replace('__CACHE__','milky-odyssey@'+id)
+const worker='sw-'+encodeURIComponent(version)+'.js'
+const script=template.replace('__CACHE__','milky-odyssey@'+id)
   .replace('__ROUTES__',JSON.stringify(routes))
-  .replace('__ASSETS__',JSON.stringify(assets)).replace('__INTEGRITY__',JSON.stringify(integrity)))
-writeFileSync('dist/build.json',JSON.stringify({version,id,assets,streamed,total,gzip}))
+  .replace('__ASSETS__',JSON.stringify(assets)).replace('__INTEGRITY__',JSON.stringify(integrity))
+writeFileSync('dist/'+worker,script)
+// Keep the upgrade endpoint for browsers still registered under the old URL.
+writeFileSync('dist/sw.js',script)
+writeFileSync('dist/build.json',JSON.stringify({version,id,worker,assets,streamed,total,gzip}))
 writeFileSync('dist/.nojekyll','')
 console.log('Build',id,'·',assets.length,'initial files ·',total,'raw bytes ·',gzip,'bytes estimated gzip ·',streamed.length,'streamed modules')

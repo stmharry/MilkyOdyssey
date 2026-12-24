@@ -1,6 +1,12 @@
 import {define} from './core.ts'
 
 export const t=define('notes',{
+  takeAlong:['帶著走','Take it with you','带着走'],
+  takeAlongText:[
+    '修正更新時可能拿到舊版離線檔案的問題。連線開啟新版後，可在「遊戲設定」確認哪些地區已經能離線遊玩。',
+    'An update could leave you with old offline files. Open the new version while online, then check Settings to see which regions are ready to play offline.',
+    '修复更新时可能收到旧版离线文件的问题。联网打开新版后，可在「游戏设置」确认哪些地区已经能离线游玩。',
+  ],
   sticks:['各管各的','Free to look around','各管各的'],
   sticksText:[
     '進村、關上手札或切回遊戲時，只有當時推著的搖桿要先回正。左手還沒放開，右手也能轉動鏡頭。',

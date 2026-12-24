@@ -27,7 +27,7 @@ try{
     if(!res.url().startsWith(base))return
     const request=res.request()
     const entry={url:res.url().slice(base.length),worker:!!request.serviceWorker(),fromWorker:res.fromServiceWorker(),status:res.status()}
-    if(entry.url.split('?')[0]==='sw.js')entry.contentLength=res.headers()['content-length']??null
+    if(entry.url===expected.worker)entry.contentLength=res.headers()['content-length']??null
     responses.push(request.sizes().then(s=>({...entry,bytes:s.responseBodySize})).catch(()=>({...entry,bytes:null})))
   }
   ctx.on('request',watch)
@@ -38,6 +38,7 @@ try{
   assert.ok((await page.locator('.version').innerText()).includes(expected.version))
   // Freeze the fresh title-screen sample before any further inspection.
   const script=await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL)
+  assert.equal(script,new URL(expected.worker,base).href)
   const worker=ctx.serviceWorkers().find(w=>w.url()===script)
   assert.ok(worker&&script.startsWith(base),'Missing controlling service worker')
   const [docStats,workerStats]=await Promise.all([page.evaluate(timings,base),worker.evaluate(timings,base)])

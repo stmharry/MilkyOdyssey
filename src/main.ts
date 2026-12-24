@@ -39,9 +39,10 @@ async function boot() {
   const game=new Adventure(display,world)
   advance(19)
   if(import.meta.env.PROD&&'serviceWorker' in navigator){
-    // A CDN can still serve the previous sw.js after this entry is live.
+    // During a rollout even a new query string can cache the previous
+    // sw.js. A release-specific file never contains another build's worker.
     const scope=import.meta.env.BASE_URL
-    const worker=scope+'sw.js?release='+encodeURIComponent(__VERSION__)
+    const worker=scope+'sw-'+encodeURIComponent(__VERSION__)+'.js'
     void navigator.serviceWorker.register(worker,{scope,updateViaCache:'none'})
       .catch(()=>game.ui.toast(t('offline')))
   }

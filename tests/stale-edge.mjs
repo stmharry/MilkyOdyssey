@@ -19,7 +19,11 @@ function fixture(version){
     const __VERSION__='${version}'
     const el=()=>document.createElement('div')
     const initPhysics=async()=> (await fetch('${asset}')).arrayBuffer()
-    const loadSurfaces=()=>{}, Adventure=class {}
+    const loadSurfaces=async()=>{}, warmLeaves=async()=>{}
+    class Display {}
+    class Landscape {}
+    class Adventure {revealTitle(){}}
+    const t=key=>key, GraphicsUnavailable=class extends Error {}
     ${version==='1.0.0'?"navigator.serviceWorker.register('sw.js')":entry}
   </script>`
   const integrity=[html,wasm].map(bytes=>'sha256-'+createHash('sha256').update(bytes).digest('base64'))
@@ -41,7 +45,9 @@ const server=createServer((req,res)=>{
     return reply('application/wasm',wasm,'public,max-age=600')
   }
   if(req.url===base+'sw.js')return reply('text/javascript',broken?next.worker:old.worker)
-  if(req.url===base+'sw.js?release='+next.version)return reply('text/javascript',next.worker)
+  // An early request can cache yesterday's bytes even at today's query URL.
+  if(req.url===base+'sw.js?release='+next.version)return reply('text/javascript',old.worker)
+  if(req.url===base+'sw-'+next.version+'.js')return reply('text/javascript',next.worker)
   if(req.url===base+'index.html')return reply('text/html',old.html)
   if(req.url===base+'index.html?release='+live.id)return reply('text/html',broken?old.html:live.html)
   res.writeHead(404).end()
@@ -56,6 +62,8 @@ try{
     transfers=0
     const ctx=await browser.newContext()
     const page=await ctx.newPage()
+    const errors=[]
+    page.on('pageerror',error=>{errors.push(error.message);console.error(error.message)})
     page.setDefaultTimeout(8000)
     const active=url=>page.waitForFunction(url=>{
       const sw=navigator.serviceWorker.controller
@@ -67,7 +75,7 @@ try{
       live=next
       await page.reload()
     }
-    await active('sw.js?release='+next.version)
+    await active('sw-'+next.version+'.js')
     if(first===next)assert.equal(transfers,1,'duplicate fresh asset transfer')
     const cache='milky-odyssey@'+next.id
     const read=()=>page.evaluate(async key=>(await (await caches.open(key)).match('index.html'))?.text(),cache)
@@ -95,6 +103,7 @@ try{
     await ctx.setOffline(true)
     await page.reload()
     assert.equal(await page.title(),next.version)
+    assert.deepEqual(errors,[])
     await ctx.close()
     console.log('Stale worker and index bypassed, offline reload passed from',first.version)
   }

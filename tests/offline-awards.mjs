@@ -96,7 +96,7 @@ try{
   assert.equal(await page.locator('.awardList li').count(),17)
   await shot('family')
   const worker=await page.evaluate(()=>navigator.serviceWorker.controller.scriptURL)
-  assert.equal(new URL(worker).searchParams.get('release'),build.version)
+  assert.equal(worker,new URL(build.worker,root).href)
   await ctx.setOffline(true)
   await page.reload({waitUntil:'domcontentloaded'})
   await loaded()

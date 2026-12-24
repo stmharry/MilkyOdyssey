@@ -9,7 +9,7 @@ const build=JSON.parse(readFileSync('dist/build.json'))
 const active='milky-odyssey@'+build.id
 const bad=active+'-incomplete'
 const probe='__interrupted-'+process.pid+'.js'
-const worker=readFileSync('dist/sw.js','utf8')
+const worker=readFileSync('dist/'+build.worker,'utf8')
   .replace(active,bad).replace('"icon-512.png"','"missing-icon-'+process.pid+'.png"')
 assert.ok(worker.includes(bad)&&worker.includes('missing-icon-'))
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,headless:true})
@@ -17,10 +17,10 @@ try{
   const context=await browser.newContext(),page=await context.newPage()
   page.setDefaultTimeout(30000)
   await page.goto(root+'licenses/surfaces.txt')
-  await page.evaluate(async()=>{
-    await navigator.serviceWorker.register('../sw.js',{scope:'../'})
+  await page.evaluate(async name=>{
+    await navigator.serviceWorker.register('../'+name,{scope:'../'})
     await navigator.serviceWorker.ready
-  })
+  },build.worker)
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated')
   writeFileSync('dist/'+probe,worker,{flag:'wx'})
   try{
@@ -44,7 +44,7 @@ try{
       }
       return {keys:await caches.keys(),controller:sw.controller?.scriptURL,state:candidate?.state}
     },probe)
-    assert.equal(result.controller,root+'sw.js')
+    assert.equal(result.controller,root+build.worker)
     assert.ok(result.keys.includes(active)&&!result.keys.includes(bad))
     assert.equal(result.state,'redundant')
     await context.setOffline(true)

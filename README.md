@@ -6,6 +6,10 @@ Choose a language on the title screen or go to Settings → Language. You can sw
 
 [前往奶蛙村](https://www.stmharry.io/MilkyOdyssey/) · [旅途紀錄](CHANGELOG.md) · [角色來源與創作筆記](docs/design.md) · [十七張臉](docs/expressions.md) · [站在奶蛙旁邊](docs/stature.md) · [山上那位](docs/sigma.md)
 
+## 帶著走 · v0.9.13
+
+修正更新時可能拿到舊版離線檔案的問題。連線開啟新版後，可在「遊戲設定」確認哪些地區已經能離線遊玩。
+
 ## 各管各的 · v0.9.12
 
 進村、關上手札或切回遊戲時，只有當時推著的搖桿要先回正。左手還沒放開，右手也能轉動鏡頭。
@@ -135,6 +139,8 @@ Requires WebGL 2, WebAssembly and a modern browser. Built with Three.js, TypeScr
 To refresh the committed font subsets, run `python scripts/fonts.py <ttf-directory>` with FontTools and Brotli installed.
 
 Use Node.js 24 or newer. Run `npm ci`, then `npm run dev`. The development and production base is `/MilkyOdyssey/`.
+
+Run `node tests/stale-edge.mjs` to simulate an update where a CDN returns the old worker even with a new query string. Once Pages has finished deploying, `node scripts/check-live.mjs` checks the normal entry page and the exact worker URL in addition to the release assets.
 
 - `npm test` runs focused checks for simulation, character rigs and saves.
 - `npm run build` checks types, builds the site and records the asset manifest and byte budget.
